@@ -1,7 +1,7 @@
 <a href="https://durvesh-n-gangan.github.io/durvesh-n-gangan/">
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="./assets/gitworld/live/gitworld-light-066b8b4b78.svg">
-  <img alt="My GitWorld: an animated city built from my GitHub activity. Click to try other themes." src="./assets/gitworld/live/gitworld-dark-066b8b4b78.svg" width="100%">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/gitworld/live/gitworld-light-2e1a30d192.svg">
+  <img alt="My GitWorld: an animated city built from my GitHub activity. Click to try other themes." src="./assets/gitworld/live/gitworld-dark-2e1a30d192.svg" width="100%">
 </picture>
 </a>
 <p align="right"><sub>Click the city to try other themes</sub></p>
