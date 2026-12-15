@@ -77,9 +77,13 @@ export const FEATURES = {
       const ph = phase && d != null ? clamp(d, 0, 14) / 14 : 0;
       let s = '';
       if (glow && ph < 0.5) s += E('circle', { cx: x, cy: y, r: r * 1.9, fill: color, opacity: 0.1 });
-      s += E('circle', { cx: x, cy: y, r, fill: color });
-      if (ph > 0.04) s += E('circle', { cx: x + 2 * r * (1 - ph) + 0.5, cy: y - 0.5, r: r + 0.6, fill: ctx.skyAt(y) });
-      return s;
+      // The dark part is cut out with a mask, so it works over any sky.
+      if (ph > 0.04) {
+        ctx.defs.push(E('mask', { id: 'moonph' }, E('rect', { x: x - r - 2, y: y - r - 2, width: 2 * r + 4, height: 2 * r + 4, fill: '#ffffff' }) +
+          E('circle', { cx: x + 2 * r * (1 - ph) + 0.5, cy: y - 0.5, r: r + 0.6, fill: '#000000' })));
+        return s + E('circle', { cx: x, cy: y, r, fill: color, mask: 'url(#moonph)' });
+      }
+      return s + E('circle', { cx: x, cy: y, r, fill: color });
     },
   },
   sun: {
@@ -255,7 +259,7 @@ export const FEATURES = {
         return { b, text, cx, w, x, top, box: { x0: x - 1, x1: x + w + 1, y0: top - 1, y1: top + H + 1 }, pole: { x0: cx - 1, x1: cx + 1, y0: top + H, y1: b.y } };
       };
       // Tower bodies, raised to the tip of any issue antenna.
-      const bodies = city.map((b) => ({ b, x0: b.x, x1: b.x + b.w, y0: b.y - (b.repo?.open_issues > 0 ? ROD - 2 : 0), y1: 210 }));
+      const bodies = city.map((b) => ({ b, x0: b.x - 1, x1: b.x + b.w + 1, y0: b.y - Math.max(b.deco || 0, b.repo?.open_issues > 0 ? ROD - 2 : 0), y1: 210 }));
       const keepOut = ctx.keepOut || [];
 
       // Pass 1: a sign over its own roof for every landmark.
@@ -291,6 +295,7 @@ export const FEATURES = {
         const c = colors[i % colors.length];
         return E('line', { x1: sp.cx, y1: sp.b.y, x2: sp.cx, y2: sp.top + H, stroke: rod, 'stroke-width': 1.5 }) +
           E('g', { style: anim('neon', 3 + ((i + 1) % 4) * 0.9, { delay: i + 1 }) },
+            (ctx.rich && ctx.t.mode !== 'light' ? E('rect', { x: sp.x - 2, y: sp.top - 2, width: sp.w + 4, height: H + 4, rx: 5, fill: 'none', stroke: c, 'stroke-width': 3, opacity: 0.25 }) : '') +
             E('rect', { x: sp.x, y: sp.top, width: sp.w, height: H, rx: 3, fill: bg, stroke: c, 'stroke-width': 1.5 }) +
             E('text', { x: sp.x + sp.w / 2, y: sp.top + 12, 'text-anchor': 'middle', 'font-family': MONO, 'font-size': 11, fill: c }, esc(sp.text)));
       }).join('');

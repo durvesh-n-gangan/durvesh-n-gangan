@@ -1,6 +1,7 @@
 // Scene renderer: turns (theme, data) into one standalone animated SVG.
 import { E, anim, pick, rng, hash, textW, twinkle, clamp, esc, r1 } from './svg.mjs';
 import { FEATURES, GROUNDS, SIGN } from './features.mjs';
+import { backdrop } from './backdrops.mjs';
 
 export const W = 900, H = 260, GY = 210;
 
@@ -209,15 +210,39 @@ export function render(themeIn, data) {
   ctx.topRow = { left: 10 + L.w, right: W - Rp.w - 10 };
   ctx.keepOut = feats.flatMap((f) => FEATURES[f.name].reserve?.(ctx, f.opts) || []);
 
-  // sky
+  // Richer drawing (gradient sky, deeper skyline, glow, shading, rooftop
+  // details) in every theme except pixel-art ones. Decoration only: none of
+  // it stands for data, and it draws from its own random stream so the
+  // data-driven parts of the city stay exactly as before.
+  const rich = (ctx.rich = t.rich !== false && !t.crisp);
+  const DR = rng(hash('deco:' + data.username + ':' + t.name));
+
+  // sky: one smooth gradient through the theme's colours (flat bands in
+  // pixel themes), or a painted backdrop for themes that have one.
   const n = t.sky.length;
-  t.sky.forEach((c, i) => p.push(E('rect', { x: 0, y: (i * GY) / n, width: W, height: GY / n + 1, fill: c })));
-  if (t.stars) for (let i = 0; i < 60; i++) p.push(E('circle', { cx: R() * W, cy: R() * 150, r: R() < 0.15 ? 1.5 : 0.8, fill: t.stars, class: 'tw', style: twinkle(R, 2, 3) }));
+  if (rich && n > 1) {
+    ctx.skyAt = (y) => { const f = clamp(y / GY, 0, 1) * (n - 1), i = Math.min(Math.floor(f), n - 2); return mixHex(t.sky[i], t.sky[i + 1], f - i); };
+    ctx.defs.push(E('linearGradient', { id: 'sky', x1: 0, y1: 0, x2: 0, y2: 1 }, t.sky.map((c, i) => E('stop', { offset: r1(i / (n - 1)), 'stop-color': c })).join('')));
+    p.push(E('rect', { x: 0, y: 0, width: W, height: GY + 1, fill: 'url(#sky)' }));
+  } else t.sky.forEach((c, i) => p.push(E('rect', { x: 0, y: (i * GY) / n, width: W, height: GY / n + 1, fill: c })));
+  if (t.backdrop) p.push(E('image', { href: backdrop(t.backdrop), x: 0, y: 0, width: W, height: GY + 1, preserveAspectRatio: 'xMidYMax slice' }));
+  // (Stars come from the same random stream as the windows: keep the calls
+  // even when a painted backdrop has its own stars, so nothing reshuffles.)
+  if (t.stars) for (let i = 0; i < 60; i++) { const st = E('circle', { cx: R() * W, cy: R() * 150, r: R() < 0.15 ? 1.5 : 0.8, fill: t.stars, class: 'tw', style: twinkle(R, 2, 3) }); if (!t.backdrop) p.push(st); }
   p.push(layer('sky'));
 
-  // far skyline (same shape in every theme)
+  // far skyline (same shape in every theme), with a fainter, taller layer
+  // behind it and a haze over the horizon in rich themes
+  if (rich) {
+    const XR = rng(hash('farther:' + data.username)), col = mixHex(t.far, ctx.skyAt(GY - 70), 0.55);
+    for (let fx = -6; fx < W;) { const w = 12 + XR() * 24, h = 55 + XR() * 85; p.push(E('rect', { x: fx, y: GY - h, width: w, height: h, fill: col })); fx += w + XR() * 2; }
+  }
   const FR = rng(hash('far:' + data.username));
   for (let fx = 0; fx < W;) { const w = 18 + FR() * 30, h = 30 + FR() * 70; p.push(E('rect', { x: fx, y: GY - h, width: w, height: h, fill: t.far })); fx += w; }
+  if (rich) {
+    ctx.defs.push(E('linearGradient', { id: 'haze', x1: 0, y1: 0, x2: 0, y2: 1 }, E('stop', { offset: 0, 'stop-color': ctx.skyAt(GY), 'stop-opacity': 0 }) + E('stop', { offset: 1, 'stop-color': ctx.skyAt(GY), 'stop-opacity': t.mode === 'light' ? 0.35 : 0.5 })));
+    p.push(E('rect', { x: 0, y: 110, width: W, height: GY - 110, fill: 'url(#haze)' }));
+  }
   p.push(layer('back'));
 
   // buildings + windows
@@ -234,9 +259,12 @@ export function render(themeIn, data) {
   const levelOf = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4);
   const fill = (days) => (days == null ? 0.35 : clamp(1 - (Math.log10(1 + days) / Math.log10(401)) * 0.95, 0.05, 1));
   const density = clamp(t.lit * 1.9, 0.35, 0.95);
+  const glow = {}; // lit windows that glow, by colour (dark rich themes)
   for (const b of city) {
     b.fill = t.buildings === 'language' ? (b.repo?.language_color || pick(R, t.fillers)) : pick(R, t.buildings);
     p.push(E('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: b.fill }));
+    // Shade the right edge so towers read as solid blocks.
+    if (rich) p.push(E('rect', { x: b.x + b.w - Math.min(5, b.w * 0.12), y: b.y, width: Math.min(5, b.w * 0.12), height: b.h, fill: '#000000', opacity: 0.16 }));
     if (!b.small) {
       const ws = t.windowSize, step = ws + 4.5;
       const counts = b.repo?.day_counts;
@@ -262,8 +290,28 @@ export function render(themeIn, data) {
         if (c) {
           p.push(E('rect', { x: wx, y: wy, width: ws, height: ws * 1.25, fill: c, class: flick ? 'tw' : undefined, style: flick ? 'animation-duration:1.6s' : undefined }));
           ctx.windows.push({ x: wx, y: wy, s: ws, c });
+          if (rich && t.mode !== 'light' && !flick) glow[c] = (glow[c] || '') + `M${r1(wx)} ${r1(wy)}h${r1(ws)}v${r1(ws * 1.25)}h${r1(-ws)}z`;
         } else if (t.dwin) p.push(E('rect', { x: wx, y: wy, width: ws, height: ws * 1.25, fill: t.dwin }));
       });
+      if (rich) {
+        // A ledge along the roof, and maybe a water tank, AC units or a
+        // stair hut on the roof's left side (the centre holds the name sign's
+        // rod, the right corner the issue antenna).
+        p.push(E('rect', { x: b.x - 1, y: b.y - 2, width: b.w + 2, height: 3, fill: mixHex(b.fill, '#ffffff', 0.2) }));
+        b.deco = 2;
+        const kind = b.w >= 24 ? Math.floor(DR() * 4) : 0, x0 = b.x + 3, ink = mixHex(b.fill, '#000000', 0.35), lite = mixHex(b.fill, '#ffffff', 0.25);
+        if (kind === 1) {
+          p.push(E('path', { d: `M${r1(x0 + 1)} ${r1(b.y - 2)}v-3M${r1(x0 + 6)} ${r1(b.y - 2)}v-3`, stroke: ink, 'stroke-width': 1 }) +
+            E('rect', { x: x0, y: b.y - 10, width: 7, height: 5, rx: 1, fill: ink }) + E('polygon', { points: `${r1(x0 - 0.5)},${r1(b.y - 10)} ${r1(x0 + 3.5)},${r1(b.y - 12.5)} ${r1(x0 + 7.5)},${r1(b.y - 10)}`, fill: lite }));
+          b.deco = 13;
+        } else if (kind === 2) {
+          p.push(E('rect', { x: x0, y: b.y - 5, width: 5, height: 3, fill: lite }) + E('rect', { x: x0 + 6, y: b.y - 6, width: 4, height: 4, fill: ink }));
+          b.deco = 6;
+        } else if (kind === 3) {
+          p.push(E('rect', { x: x0, y: b.y - 8, width: 8, height: 6, fill: ink }) + E('rect', { x: x0 + 5, y: b.y - 6, width: 2, height: 4, fill: lite }));
+          b.deco = 8;
+        }
+      }
       if (t.topDome && R() < 0.4) p.push(E('path', { d: `M${r1(b.x + 2)} ${r1(b.y)}a${r1(b.w / 2 - 2)} ${r1(b.w / 2 - 2)} 0 0 1 ${r1(b.w - 4)} 0z`, fill: t.topDome, opacity: 0.4 }));
       // An antenna with a blinking light (in the theme's beacon colour) means
       // exactly one thing: this repo has open issues. More issues, faster
@@ -284,6 +332,12 @@ export function render(themeIn, data) {
       else if (t.smallRoof === 'tri') p.push(E('polygon', { points: `${r1(b.x - 2)},${r1(b.y)} ${r1(b.x + b.w / 2)},${r1(b.y - 10)} ${r1(b.x + b.w + 2)},${r1(b.y)}`, fill: t.roof || b.fill }));
       p.push(E('rect', { x: b.x + b.w / 2 - 3, y: b.y + b.h - 9, width: 6, height: 9, fill: door }));
     }
+  }
+  // Lit windows glow softly into the night (one blurred layer, static).
+  const glowPaths = Object.entries(glow).map(([c, d]) => E('path', { d, fill: c })).join('');
+  if (glowPaths) {
+    ctx.defs.push(E('filter', { id: 'wglow', x: -0.1, y: -0.1, width: 1.2, height: 1.2 }, E('feGaussianBlur', { stdDeviation: 2.2 })));
+    p.push(E('g', { filter: 'url(#wglow)', opacity: 0.75 }, glowPaths));
   }
   p.push(layer('mid'));
 
