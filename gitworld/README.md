@@ -1,6 +1,6 @@
 # GitWorld generator
 
-Draws an animated city from your GitHub activity, in 22 switchable themes.
+Draws an animated city from your GitHub activity, in 23 switchable themes.
 Everything is one script: `generate.mjs` plus the files in `src/`. No packages to install.
 
 ## Set up (once)
@@ -31,7 +31,9 @@ Clicking the city on the profile opens `index.html` (served by GitHub Pages: Set
 
 ## Themes
 
-`classic-blue` `synthwave` `neon-rain` `winter-night` `diwali` `pastel-day` `github-light` `sakura-dusk` `golden-hour` `gameboy` `mars-colony` `underwater` `matrix` `aurora` `cyberpunk` `autumn` `halloween` `new-year` `holi` `noir` `desert-oasis` `lunar-base`
+`classic-blue` `synthwave` `neon-rain` `winter-night` `diwali` `pastel-day` `github-light` `sakura-dusk` `golden-hour` `gameboy` `mars-colony` `underwater` `matrix` `aurora` `cyberpunk` `autumn` `halloween` `new-year` `holi` `noir` `desert-oasis` `lunar-base` `3d-city`
+
+**3d-city** draws every tower as a solid block (lit roof, shaded side, shadow on the plaza); the fronts stay flat so every day-window still shows. **golden-hour**, **aurora** and **mars-colony** paint a backdrop behind the city: procedural paintings made by `gitworld/art/paint.py` (needs numpy and Pillow), committed as small JPEGs and embedded in the SVG. Every theme except the pixel-art Game Boy one also gets a gradient sky, a deeper skyline, glowing windows and rooftop details; those are decoration and stand for nothing.
 
 ## What the city shows
 
@@ -44,7 +46,11 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Tower colors (synthwave) | Each repo's main language |
 | Lit windows | One window = one day of that repo, read like a calendar (bottom-left = oldest, top-right = today). Lit = you committed that day; colour strength = commits that day (1, 2-3, 4-6, 7+), in the theme's colours (a theme can set its own 4 `levels`). Today's window flickers if you committed today. Repos whose daily history can't be read light up by how recently they were pushed |
 | Windows (github-light) | Your real contribution calendar, in GitHub's greens |
-| Moon phase (classic-blue) | Days since your last contribution, full moon = today |
+| Moon phase (classic-blue, 3d-city) | Days since your last contribution, full moon = today. Name signs keep out of its way |
+| Tram (every theme) | One carriage per open pull request across your repos (up to 6); no open PRs, no tram |
+| Giant monster behind the skyline (every theme) | Your repos have 8 or more open issues between them |
+| Dragon (every theme but underwater) | Your streak is 7 days or more |
+| Rocket on a roof (every theme) | That repo published a release in the last 7 days |
 | Shooting star | A repo got a new star in the last 14 days |
 | Monsters / ghosts | Open issues on your repos |
 | Cars (1-3), coins (up to 10), bubbles (up to 24) | Contributions in the last 7 days |
@@ -69,4 +75,4 @@ Then run `python3 -m http.server` in the repo folder and open `http://localhost:
 
 ## Add your own theme
 
-Copy any theme in `src/themes.mjs`, give it a new `name`, change the colors, and pick features from `src/features.mjs`. Add the name to the dropdown in `.github/workflows/gitworld.yml` if you want it there too.
+Copy any theme in `src/themes.mjs`, give it a new `name`, change the colors, and pick features from `src/features.mjs`. A theme can also set `backdrop: '<name>'` (a painting in `gitworld/art/`), `depth: { dx, dy }` for 3D blocks, `rich: false` to stay flat, or `events: { tram: false }` (`tram`, `kaiju`, `dragon`, `rocket`) to switch a big moment off. Add the name to the dropdown in `.github/workflows/gitworld.yml` if you want it there too.

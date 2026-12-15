@@ -2,6 +2,8 @@
 // of features from features.mjs. Add a new theme by copying one below.
 //
 // backdrop: '<name>' paints gitworld/art/<name>.jpg behind the city.
+// depth: { dx, dy } draws towers as 3D blocks. rich: false keeps it flat.
+// events: { tram: false } switches a big moment off (tram, kaiju, dragon, rocket).
 // Label placeholders: {user} {contributions} {streak} {repos} {stars}
 // {followers} {issues} {prs} {week} {lang} {year} {month} {last}
 
@@ -100,7 +102,7 @@ export const THEMES = [
   {
     name: 'gameboy', label: 'Game Boy 8-bit', mode: 'light', crisp: true, windowSize: 5, windowGap: 9,
     sky: ['#9bbc0f'], far: '#8bac0f', buildings: ['#306230'], win: ['#9bbc0f', '#8bac0f'], lit: 0.5, dwin: '#0f380f',
-    roof: '#0f380f', antenna: '#0f380f', beacon: '#9bbc0f', hero: '#9bbc0f', monster: '#8bac0f', lane: '#306230', cars: ['#9bbc0f', '#8bac0f'],
+    roof: '#0f380f', antenna: '#0f380f', beacon: '#9bbc0f', dragon: '#0f380f', hero: '#9bbc0f', monster: '#8bac0f', lane: '#306230', cars: ['#9bbc0f', '#8bac0f'],
     ground: { type: 'road', base: '#0f380f', edge: '#306230' },
     features: [['clouds', { color: '#8bac0f', pixel: true, count: 4, speed: 60, y: 22 }], 'coins', ['signs', { colors: ['#9bbc0f', '#8bac0f'], bg: '#0f380f', issue: '#9bbc0f' }]],
     pill: { bg: '#0f380f', fg: '#9bbc0f' }, left: 'hi-score {contributions}', right: '{week} contributions this week',
@@ -116,7 +118,7 @@ export const THEMES = [
     pill: { bg: '#1a0a08', fg: '#ffb38a' }, right: 'last push {last} · rocket flies if < 7d',
   },
   {
-    name: 'underwater', label: 'Underwater city', mode: 'dark', road: false,
+    name: 'underwater', label: 'Underwater city', mode: 'dark', road: false, events: { dragon: false },
     sky: ['#021b2e', '#03263f', '#043252', '#053e66', '#064a79'], far: '#06405f',
     buildings: ['#0f4c5c', '#12606f', '#0d5566'], win: ['#7fdbff', '#b3f0ff'], lit: 0.38, dwin: '#0a3a48',
     smallRoof: 'dome', domeColor: '#7fdbff', topDome: '#7fdbff', antenna: '#5fb3c7', beacon: '#7fdbff',

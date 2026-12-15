@@ -723,7 +723,7 @@ export const FEATURES = {
     // A dragon flies over the city while you keep a streak of 7 days or more.
     draw(ctx, o = {}) {
       if ((ctx.data.streak || 0) < 7) return '';
-      const { t } = ctx, col = o.color || t.beacon, y = 44;
+      const { t } = ctx, col = o.color || t.dragon || t.beacon, y = 44;
       let body = '';
       for (let k = 0; k < 9; k++) body += E('circle', { cx: -k * 6, cy: y + Math.sin(k * 0.9) * 3, r: 3.4 - k * 0.3, fill: col });
       const head = E('path', { d: `M2 ${y - 3}l10 2l-2 3l-8 1z`, fill: col }) + E('circle', { cx: 4, cy: y - 2, r: 0.9, fill: t.pill.bg });
