@@ -1,6 +1,7 @@
 // All city themes. A theme is only settings: colors, ground type and a list
 // of features from features.mjs. Add a new theme by copying one below.
 //
+// backdrop: '<name>' paints gitworld/art/<name>.jpg behind the city.
 // Label placeholders: {user} {contributions} {streak} {repos} {stars}
 // {followers} {issues} {prs} {week} {lang} {year} {month} {last}
 
@@ -88,12 +89,12 @@ export const THEMES = [
     pill: { bg: '#2b2350', fg: '#ffc2d1' }, right: '{streak}d streak · trees bloom as it grows',
   },
   {
-    name: 'golden-hour', label: 'Golden hour', mode: 'dark',
+    name: 'golden-hour', label: 'Golden hour', mode: 'dark', backdrop: 'golden-hour',
     sky: ['#4b2a6b', '#7a3a7a', '#a8487a', '#d45d72', '#f17d63', '#ffa95a'], far: '#6e2f5c',
     buildings: ['#2c1630', '#33193a', '#3a1c40'], win: ['#ffd27a', '#ffb35c'], lit: 0.16, roof: '#2c1630', antenna: '#2c1630', beacon: '#ffd27a',
     hero: '#ffd27a', monster: '#ff6b6b', lane: '#ffb35c',
     ground: { type: 'bands', colors: ['#24112a', '#1f0e24', '#1a0b1f'] },
-    features: [['sun', { x: 470, y: 150, r: 40, color: '#ffe3a3', glow: 0.3 }], 'glare', ['birds', { color: '#2c1630', y: 60 }], ['signs', { colors: ['#ffd27a', '#ffb35c', '#ffe3a3'], bg: '#2c1630' }]],
+    features: ['glare', ['birds', { color: '#2c1630', y: 60 }], ['signs', { colors: ['#ffd27a', '#ffb35c', '#ffe3a3'], bg: '#2c1630' }]],
     pill: { bg: '#2c1630', fg: '#ffd27a' }, right: '{followers} followers flying by',
   },
   {
@@ -105,7 +106,7 @@ export const THEMES = [
     pill: { bg: '#0f380f', fg: '#9bbc0f' }, left: 'hi-score {contributions}', right: '{week} contributions this week',
   },
   {
-    name: 'mars-colony', label: 'Mars colony', mode: 'dark',
+    name: 'mars-colony', label: 'Mars colony', mode: 'dark', backdrop: 'mars-colony',
     sky: ['#1a0a08', '#2e120c', '#4a1c12', '#6b2a17', '#8f3b1d', '#b5532a'], stars: '#ffd2b8', far: '#7a3018',
     buildings: ['#5a2a1c', '#6b3322', '#7a3b27'], win: ['#ffb38a', '#fff1d6'], lit: 0.35, dwin: '#4a2216',
     smallRoof: 'dome', domeColor: '#ffcfa8', topDome: '#ffcfa8', antenna: '#c9d1d9', beacon: '#7ee787',
@@ -135,7 +136,7 @@ export const THEMES = [
     pill: { bg: '#000000', fg: '#00ff66' }, left: '{user}@gitworld:~$ {contributions} contributions', right: 'uptime {streak}d',
   },
   {
-    name: 'aurora', label: 'Aurora night', mode: 'dark',
+    name: 'aurora', label: 'Aurora night', mode: 'dark', backdrop: 'aurora',
     sky: ['#020814', '#041021', '#06182e', '#08203a', '#0a2944'], stars: '#cfe8ff', far: '#0b2238',
     buildings: ['#132f4a', '#173857', '#1b4063'], win: ['#ffe7a8', '#c6f6ff'], beacon: '#9fffd8', lit: 0.35, dwin: '#122a42', roof: '#dfe9f5',
     hero: '#ffd27a', monster: '#b38aff', lane: '#c3ccdb',

@@ -239,7 +239,7 @@ export function render(themeIn, data) {
 
   // far skyline (same shape in every theme), with a fainter, taller layer
   // behind it and a haze over the horizon in rich themes
-  if (rich) {
+  if (rich && !t.backdrop) {
     const XR = rng(hash('farther:' + data.username)), col = mixHex(t.far, ctx.skyAt(GY - 70), 0.55);
     for (let fx = -6; fx < W;) { const w = 12 + XR() * 24, h = 55 + XR() * 85; p.push(E('rect', { x: fx, y: GY - h, width: w, height: h, fill: col })); fx += w + XR() * 2; }
   }
