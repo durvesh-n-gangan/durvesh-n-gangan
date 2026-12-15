@@ -78,6 +78,11 @@ export const FEATURES = {
   moon: {
     layer: 'sky',
     // Moon phase = days since your last contribution (full moon = today).
+    // Name signs keep out of its way so the phase stays readable.
+    reserve(ctx, o = {}) {
+      const { x = 250, y = 58, r = 11 } = o;
+      return [{ x0: x - r - 2, x1: x + r + 2, y0: y - r - 2, y1: y + r + 2 }];
+    },
     draw(ctx, o = {}) {
       const { x = 250, y = 58, r = 11, color = '#ffd866', glow = true, phase = true } = o;
       const d = ctx.data.days_since_last;
@@ -261,12 +266,14 @@ export const FEATURES = {
       const H = SIGN.h, ROD = SIGN.rod, rods = [ROD, ROD + H + 4], city = ctx.city;
       const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
       const label = (name, len) => (len >= name.length ? name : name.slice(0, len - 1) + '…');
+      // In 3D themes the rod stands in the middle of the roof face.
+      const D = ctx.t.depth || { dx: 0, dy: 0 };
       const spotAt = (b, text, r, lo = 6, hi = 894) => {
-        const cx = b.x + b.w / 2, w = Math.min(textW(text) + 10, hi - lo), x = clamp(cx - w / 2, lo, hi - w), top = b.y - r - H;
-        return { b, text, cx, w, x, top, box: { x0: x - 1, x1: x + w + 1, y0: top - 1, y1: top + H + 1 }, pole: { x0: cx - 1, x1: cx + 1, y0: top + H, y1: b.y } };
+        const base = b.y - D.dy / 2, cx = b.x + b.w / 2 + D.dx / 2, w = Math.min(textW(text) + 10, hi - lo), x = clamp(cx - w / 2, lo, hi - w), top = base - r - H;
+        return { b, text, cx, base, w, x, top, box: { x0: x - 1, x1: x + w + 1, y0: top - 1, y1: top + H + 1 }, pole: { x0: cx - 1, x1: cx + 1, y0: top + H, y1: base } };
       };
       // Tower bodies, raised to the tip of any issue antenna.
-      const bodies = city.map((b) => ({ b, x0: b.x - 1, x1: b.x + b.w + 1, y0: b.y - Math.max(b.deco || 0, b.repo?.open_issues > 0 ? ROD - 2 : 0), y1: 210 }));
+      const bodies = city.map((b) => ({ b, x0: b.x - 1, x1: b.x + b.w + 1 + D.dx, y0: b.y - D.dy - Math.max(b.deco || 0, b.repo?.open_issues > 0 ? ROD - 2 : 0), y1: 210 }));
       const keepOut = ctx.keepOut || [];
 
       // Pass 1: a sign over its own roof for every landmark.
@@ -300,7 +307,7 @@ export const FEATURES = {
 
       return signs.map((sp, i) => {
         const c = colors[i % colors.length];
-        return E('line', { x1: sp.cx, y1: sp.b.y, x2: sp.cx, y2: sp.top + H, stroke: rod, 'stroke-width': 1.5 }) +
+        return E('line', { x1: sp.cx, y1: sp.base, x2: sp.cx, y2: sp.top + H, stroke: rod, 'stroke-width': 1.5 }) +
           E('g', { style: anim('neon', 3 + ((i + 1) % 4) * 0.9, { delay: i + 1 }) },
             (ctx.rich && ctx.t.mode !== 'light' ? E('rect', { x: sp.x - 2, y: sp.top - 2, width: sp.w + 4, height: H + 4, rx: 5, fill: 'none', stroke: c, 'stroke-width': 3, opacity: 0.25 }) : '') +
             E('rect', { x: sp.x, y: sp.top, width: sp.w, height: H, rx: 3, fill: bg, stroke: c, 'stroke-width': 1.5 }) +
@@ -827,6 +834,16 @@ export const GROUNDS = {
       const y = 211 + (210 - w.y) * 0.32;
       if (y < 257) s += E('rect', { x: w.x, y, width: w.s, height: 2.5, fill: w.c, opacity: 0.4, ...wob(i) });
     });
+    return s;
+  },
+  // A paved plaza seen from above at an angle: a tiled pavement in front of
+  // the towers, the road, and a far kerb.
+  plaza(ctx, { base = '#1b1838', walk = '#2c2850', road = '#14122a', line = '#3a3566', kerb = '#4a4580' }) {
+    let s = E('rect', { x: 0, y: 210, width: 900, height: 50, fill: base }) + E('rect', { x: 0, y: 210, width: 900, height: 11, fill: walk });
+    let d = '';
+    for (let x = 0; x < 920; x += 22) d += `M${x} 210l-7 11`;
+    s += E('path', { d: d + 'M0 215.5h900', stroke: line, 'stroke-width': 1 });
+    s += E('rect', { x: 0, y: 221, width: 900, height: 2, fill: kerb }) + E('rect', { x: 0, y: 223, width: 900, height: 26, fill: road }) + E('rect', { x: 0, y: 249, width: 900, height: 2, fill: kerb });
     return s;
   },
   sand(ctx, { base = '#c2a36b', edge = '#a88a55' }) {

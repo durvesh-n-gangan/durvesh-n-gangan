@@ -135,6 +135,13 @@ export function layoutCity(data) {
   return slots;
 }
 
+// The roof and right side of a block in an oblique 3D view, drawn before its
+// front face (the next block's front then hides what it should).
+function blockFaces(x, y, w, h, fill, dx, dy) {
+  return E('polygon', { points: `${r1(x + w)},${r1(y)} ${r1(x + w + dx)},${r1(y - dy)} ${r1(x + w + dx)},${r1(y + h - dy)} ${r1(x + w)},${r1(y + h)}`, fill: mixHex(fill, '#000000', 0.4) }) +
+    E('polygon', { points: `${r1(x)},${r1(y)} ${r1(x + dx)},${r1(y - dy)} ${r1(x + w + dx)},${r1(y - dy)} ${r1(x + w)},${r1(y)}`, fill: mixHex(fill, '#ffffff', 0.22) });
+}
+
 function fmt(tpl, d) {
   return tpl.replace(/\{(\w+)\}/g, (_, k) => {
     const v = {
@@ -244,7 +251,12 @@ export function render(themeIn, data) {
     for (let fx = -6; fx < W;) { const w = 12 + XR() * 24, h = 55 + XR() * 85; p.push(E('rect', { x: fx, y: GY - h, width: w, height: h, fill: col })); fx += w + XR() * 2; }
   }
   const FR = rng(hash('far:' + data.username));
-  for (let fx = 0; fx < W;) { const w = 18 + FR() * 30, h = 30 + FR() * 70; p.push(E('rect', { x: fx, y: GY - h, width: w, height: h, fill: t.far })); fx += w; }
+  for (let fx = 0; fx < W;) {
+    const w = 18 + FR() * 30, h = 30 + FR() * 70;
+    if (t.depth) p.push(blockFaces(fx, GY - h, w, h, t.far, t.depth.dx * 0.6, t.depth.dy * 0.6));
+    p.push(E('rect', { x: fx, y: GY - h, width: w, height: h, fill: t.far }));
+    fx += w;
+  }
   if (rich) {
     ctx.defs.push(E('linearGradient', { id: 'haze', x1: 0, y1: 0, x2: 0, y2: 1 }, E('stop', { offset: 0, 'stop-color': ctx.skyAt(GY), 'stop-opacity': 0 }) + E('stop', { offset: 1, 'stop-color': ctx.skyAt(GY), 'stop-opacity': t.mode === 'light' ? 0.35 : 0.5 })));
     p.push(E('rect', { x: 0, y: 110, width: W, height: GY - 110, fill: 'url(#haze)' }));
@@ -269,9 +281,12 @@ export function render(themeIn, data) {
   const glow = {}; // lit windows that glow, by colour (dark rich themes)
   for (const b of city) {
     b.fill = t.buildings === 'language' ? (b.repo?.language_color || pick(R, t.fillers)) : pick(R, t.buildings);
+    // 3D themes: a lit roof and a shaded side behind the front face, which
+    // stays flat so every day-window shows.
+    if (t.depth) p.push(blockFaces(b.x, b.y, b.w, b.h, b.fill, t.depth.dx, t.depth.dy));
     p.push(E('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: b.fill }));
     // Shade the right edge so towers read as solid blocks.
-    if (rich) p.push(E('rect', { x: b.x + b.w - Math.min(5, b.w * 0.12), y: b.y, width: Math.min(5, b.w * 0.12), height: b.h, fill: '#000000', opacity: 0.16 }));
+    if (rich && !t.depth) p.push(E('rect', { x: b.x + b.w - Math.min(5, b.w * 0.12), y: b.y, width: Math.min(5, b.w * 0.12), height: b.h, fill: '#000000', opacity: 0.16 }));
     if (!b.small) {
       const ws = t.windowSize, step = ws + 4.5;
       const counts = b.repo?.day_counts;
@@ -300,11 +315,12 @@ export function render(themeIn, data) {
           if (rich && t.mode !== 'light' && !flick) glow[c] = (glow[c] || '') + `M${r1(wx)} ${r1(wy)}h${r1(ws)}v${r1(ws * 1.25)}h${r1(-ws)}z`;
         } else if (t.dwin) p.push(E('rect', { x: wx, y: wy, width: ws, height: ws * 1.25, fill: t.dwin }));
       });
+      const roofStart = p.length; // roof things sit on the 3D roof's middle
       if (rich || released(b.repo)) {
         // A ledge along the roof, and maybe a water tank, AC units or a
         // stair hut on the roof's left side (the centre holds the name sign's
         // rod, the right corner the issue antenna).
-        if (rich) p.push(E('rect', { x: b.x - 1, y: b.y - 2, width: b.w + 2, height: 3, fill: mixHex(b.fill, '#ffffff', 0.2) }));
+        if (rich && !t.depth) p.push(E('rect', { x: b.x - 1, y: b.y - 2, width: b.w + 2, height: 3, fill: mixHex(b.fill, '#ffffff', 0.2) }));
         b.deco = 2;
         const kind = rich && b.w >= 24 ? Math.floor(DR() * 4) : 0, x0 = b.x + 3, ink = mixHex(b.fill, '#000000', 0.35), lite = mixHex(b.fill, '#ffffff', 0.25);
         if (released(b.repo)) {
@@ -340,6 +356,7 @@ export function render(themeIn, data) {
         p.push(E('line', { x1: cx, y1: b.y, x2: cx, y2: tip, stroke: t.antenna, 'stroke-width': 1.5 }) +
           E('circle', { cx, cy: tip - 1, r: 2.4, fill: t.beacon, class: 'tw beacon', style: `animation-duration:${speed}s` }));
       }
+      if (t.depth && p.length > roofStart) p.push(E('g', { transform: `translate(${r1(t.depth.dx / 2)} ${r1(-t.depth.dy / 2)})` }, p.splice(roofStart).join('')));
     } else {
       const door = t.windowMode === 'contrib' ? t.win[1] : t.win[0];
       if (t.smallRoof === 'dome') p.push(E('path', { d: `M${r1(b.x)} ${r1(b.y)}a${r1(b.w / 2)} ${r1(b.w / 2)} 0 0 1 ${r1(b.w)} 0z`, fill: t.domeColor || b.fill, opacity: t.domeColor ? 0.6 : 1 }));
@@ -357,6 +374,9 @@ export function render(themeIn, data) {
 
   // ground, street, traffic
   p.push(GROUNDS[t.ground.type](ctx, t.ground));
+  // 3D themes: light from the upper left casts each tower's shadow down and
+  // to the right across the pavement.
+  if (t.depth) p.push(E('path', { d: city.map((b) => `M${r1(b.x)} ${GY}h${r1(b.w)}l14 9h${r1(-b.w)}z`).join(''), fill: '#000000', opacity: 0.28 }));
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: 'M0 236h900', stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
