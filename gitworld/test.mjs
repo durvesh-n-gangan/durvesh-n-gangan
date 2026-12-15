@@ -87,6 +87,26 @@ for (const [name, raw] of Object.entries(fixtures)) {
     if (/open issue|issues?:/.test(svg.replace(/<title>[\s\S]*?<\/title>/, '').replace(/ghosts = open issues/, ''))) { fails++; console.error(`FAIL ${t.name}: issue text still drawn`); }
   }
   console.log('issue antennas and blink speed checked in every theme');
+
+  // Name signs stand above the roofs: every public repo gets one (even when
+  // the street is crowded), and no sign covers any tower or another sign.
+  const crowd = Array.from({ length: 22 }, (_, i) => ({ ...repo(['Everyday-Object-Catalog', 'AWS_Route53_Clone', 'AnimeRecommender', 'x', 'Github_repo_rebuild'][i % 5] + i, 300 + ((i * 7919) % 40) * 900), open_issues: i % 3 }));
+  for (const [label, repos] of [['roomy', all], ['crowded', crowd]]) {
+    const d = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 5, calendar: [], repos, recent_commits: [], languages: [] }, { todayISO: today });
+    const towers = layoutCity(d);
+    for (const t of THEMES) {
+      const svg = render(t, d);
+      const signs = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="16" rx="3"[^>]*\/><text[^>]*>([^<]*)<\/text>/g)]
+        .map((m) => ({ x0: +m[1], y0: +m[2], x1: +m[1] + +m[3], y1: +m[2] + 16, text: m[4] }));
+      if (signs.length !== towers.length) { fails++; console.error(`FAIL ${t.name} ${label}: ${towers.length} public towers but ${signs.length} signs`); }
+      const over = (a, b) => a.x0 < b.x1 - 0.5 && a.x1 > b.x0 + 0.5 && a.y0 < b.y1 - 0.5 && a.y1 > b.y0 + 0.5;
+      for (const s of signs) {
+        if (towers.some((b) => over(s, { x0: b.x, x1: b.x + b.w, y0: b.y, y1: 210 }))) { fails++; console.error(`FAIL ${t.name} ${label}: sign "${s.text}" covers a tower`); }
+        if (signs.some((o) => o !== s && over(s, o))) { fails++; console.error(`FAIL ${t.name} ${label}: sign "${s.text}" overlaps another sign`); }
+      }
+    }
+  }
+  console.log('name signs checked in every theme: one per public repo, above the roofs, no overlaps');
 }
 
 // Private repos: unnamed towers with issue antennas; their names never

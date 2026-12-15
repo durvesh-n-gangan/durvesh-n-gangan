@@ -23,7 +23,19 @@ const spread = (arr, n) => {
 };
 const MONO = 'monospace';
 
+// Name signs: 16px tall, standing on a rod this far above the roof.
+export const SIGN = { h: 16, rod: 14 };
+
 const SANS = 'Segoe UI, Helvetica, Arial, sans-serif';
+
+// Left x for something `w` wide in the top row, just left of the top-right
+// label, or null when it would run into the top-left label.
+const topRow = (ctx, w) => {
+  const r = ctx.topRow;
+  if (!r) return null;
+  const x = r.right - 8 - w;
+  return x >= r.left + 8 ? x : null;
+};
 
 function falling(ctx, { count, shape, colors, name, dur = [6, 7], startY = 40 }) {
   const R = ctx.R;
@@ -222,26 +234,66 @@ export const FEATURES = {
     },
   },
 
-  // ---------- mid (on buildings) ----------
+  // ---------- mid (on and above buildings) ----------
   signs: {
     layer: 'mid',
-    // Neon signs with your real repo names on the landmark towers.
+    // Neon signs with your real repo names, held up on a rod above each
+    // landmark tower's roof so they never cover its day-windows.
+    // Pass 1 gives every landmark a sign about as wide as its own roof (it
+    // hangs past the edges only over a neighbour low enough that neither its
+    // roof nor its sign reach that height), so no tower ever loses its name.
+    // Pass 2 then widens each sign, left to right, to the longest name (up to
+    // 18 letters) that touches no other tower, antenna, sign, rod or label,
+    // on the short rod or, if that is crowded, a tall one.
     draw(ctx, o = {}) {
-      const { colors = ['#ff4fd8', '#36e2ff', '#ffd36b', '#7ee787', '#ffa657', '#a371f7'], bg = '#05060c' } = o;
-      let s = '', i = 0;
-      for (const b of landmarks(ctx)) {
-        // Signs may hang a little past the tower edges.
-        const max = Math.floor((b.w + 12) / 6.7);
-        if (max < 4) continue;
-        let name = b.repo.name;
-        if (name.length > max) name = name.slice(0, max - 1) + '…';
-        const w = textW(name) + 10, x = clamp(b.x + b.w / 2 - w / 2, 6, 894 - w), y = b.y + 12, c = colors[i % colors.length];
-        i++;
-        s += E('g', { style: anim('neon', 3 + (i % 4) * 0.9, { delay: i }) },
-          E('rect', { x, y, width: w, height: 16, rx: 3, fill: bg, stroke: c, 'stroke-width': 1.5 }) +
-          E('text', { x: x + w / 2, y: y + 12, 'text-anchor': 'middle', 'font-family': MONO, 'font-size': 11, fill: c }, esc(name)));
-      }
-      return s;
+      const { colors = ['#ff4fd8', '#36e2ff', '#ffd36b', '#7ee787', '#ffa657', '#a371f7'], bg = '#05060c', rod = ctx.t.antenna } = o;
+      const H = SIGN.h, ROD = SIGN.rod, rods = [ROD, ROD + H + 4], city = ctx.city;
+      const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+      const label = (name, len) => (len >= name.length ? name : name.slice(0, len - 1) + '…');
+      const spotAt = (b, text, r, lo = 6, hi = 894) => {
+        const cx = b.x + b.w / 2, w = Math.min(textW(text) + 10, hi - lo), x = clamp(cx - w / 2, lo, hi - w), top = b.y - r - H;
+        return { b, text, cx, w, x, top, box: { x0: x - 1, x1: x + w + 1, y0: top - 1, y1: top + H + 1 }, pole: { x0: cx - 1, x1: cx + 1, y0: top + H, y1: b.y } };
+      };
+      // Tower bodies, raised to the tip of any issue antenna.
+      const bodies = city.map((b) => ({ b, x0: b.x, x1: b.x + b.w, y0: b.y - (b.repo?.open_issues > 0 ? ROD - 2 : 0), y1: 210 }));
+      const keepOut = ctx.keepOut || [];
+
+      // Pass 1: a sign over its own roof for every landmark.
+      const signs = [];
+      city.forEach((b, k) => {
+        if (!b.repo || b.repo.private || b.repo.profile) return;
+        const reach = (n, side) => {
+          if (!n) return 6;
+          const gap = side < 0 ? b.x - (n.x + n.w) : n.x - (b.x + b.w);
+          return n.y - ROD - H >= b.y - ROD ? 6 : Math.max(0, gap / 2 - 0.5);
+        };
+        const lo = Math.max(6, b.x - reach(city[k - 1], -1)), hi = Math.min(894, b.x + b.w + reach(city[k + 1], 1));
+        const max = Math.floor((hi - lo - 8) / 6.71);
+        if (max < 3) return;
+        signs.push(spotAt(b, label(b.repo.name, max), ROD, lo, hi));
+      });
+
+      // Pass 2: widen where there is room.
+      signs.forEach((cur, i) => {
+        const name = cur.b.repo.name, others = signs.filter((_, j) => j !== i);
+        const free = (sp) => sp.top >= 30 &&
+          !bodies.some((q) => q.b !== sp.b && hit(q, sp.box)) && !keepOut.some((q) => hit(q, sp.box)) &&
+          !others.some((q) => hit(q.box, sp.box) || hit(q.pole, sp.box) || hit(q.box, sp.pole));
+        for (let len = Math.min(name.length, 18); len >= 3; len--) {
+          const text = label(name, len);
+          if (textW(text) + 10 <= cur.w) return; // no wider than it already is
+          const sp = rods.map((r) => spotAt(cur.b, text, r)).find(free);
+          if (sp) { signs[i] = sp; return; }
+        }
+      });
+
+      return signs.map((sp, i) => {
+        const c = colors[i % colors.length];
+        return E('line', { x1: sp.cx, y1: sp.b.y, x2: sp.cx, y2: sp.top + H, stroke: rod, 'stroke-width': 1.5 }) +
+          E('g', { style: anim('neon', 3 + ((i + 1) % 4) * 0.9, { delay: i + 1 }) },
+            E('rect', { x: sp.x, y: sp.top, width: sp.w, height: H, rx: 3, fill: bg, stroke: c, 'stroke-width': 1.5 }) +
+            E('text', { x: sp.x + sp.w / 2, y: sp.top + 12, 'text-anchor': 'middle', 'font-family': MONO, 'font-size': 11, fill: c }, esc(sp.text)));
+      }).join('');
     },
   },
   snowCaps: {
@@ -609,26 +661,51 @@ export const FEATURES = {
   },
 
   // ---------- ui ----------
+  // Each ui feature here also has reserve(): the box it will cover, which
+  // name signs keep out of.
   greeting: {
     layer: 'ui',
+    // In the top row between the two labels when it fits there, otherwise
+    // big in the sky.
+    place(ctx, o = {}) {
+      const { text = `hello ${ctx.data.year}` } = o;
+      const w = String(text).length * 12, r = ctx.topRow;
+      const at = r && r.right - r.left >= w + 24 ? { x: (r.left + r.right) / 2, y: 24, size: 20 } : { x: 450, y: 58, size: 26 };
+      const half = (String(text).length * at.size * 0.6) / 2;
+      return { text, ...at, box: { x0: at.x - half, x1: at.x + half, y0: at.y - at.size, y1: at.y + 5 } };
+    },
+    reserve(ctx, o) { return [this.place(ctx, o).box]; },
     draw(ctx, o = {}) {
-      const { text = `hello ${ctx.data.year}`, color = '#ffe8a3' } = o;
-      return E('text', { x: 450, y: 58, 'text-anchor': 'middle', 'font-family': SANS, 'font-size': 26, 'font-weight': 600, fill: color, class: 'tw', style: 'animation-duration:4s' }, esc(text));
+      const { color = '#ffe8a3' } = o, at = this.place(ctx, o);
+      return E('text', { x: at.x, y: at.y, 'text-anchor': 'middle', 'font-family': SANS, 'font-size': at.size, 'font-weight': 600, fill: color, class: 'tw', style: 'animation-duration:4s' }, esc(at.text));
     },
   },
   langLegend: {
     layer: 'ui',
-    // One row of language swatches under the top-right label, above the
-    // rooftops, so it never covers a building's name sign.
+    // Swatches of your top languages (up to 4) in the top row, left of the
+    // top-right label, dropping languages until they fit there. If not even
+    // one fits, all of them go on a second row under that label.
+    place(ctx, o = {}) {
+      const all = (ctx.data.languages || []).slice(0, 4).map((l) => ({ l, w: textW(l.name.toLowerCase()) + 24 }));
+      const sum = (items) => items.reduce((s, i) => s + i.w, 0) + 6;
+      for (let n = all.length; n > 0; n--) {
+        const items = all.slice(0, n), total = sum(items), row = topRow(ctx, total + 4);
+        if (row != null) return { items, total, x: row + 4, y: o.y ?? 19 };
+      }
+      const total = sum(all);
+      return { items: all, total, x: 890 - total, y: o.y ?? 46 };
+    },
+    reserve(ctx, o) {
+      const p = this.place(ctx, o);
+      return p.items.length ? [{ x0: p.x - 4, x1: p.x + p.total, y0: p.y - 11, y1: p.y + 7 }] : [];
+    },
     draw(ctx, o = {}) {
-      const { fg = '#ffe1fb', bg = '#1a0b3b', y = 46 } = o;
-      const langs = (ctx.data.languages || []).slice(0, 4);
-      if (!langs.length) return '';
-      const items = langs.map((l) => ({ l, w: textW(l.name.toLowerCase()) + 24 }));
-      const total = items.reduce((s, i) => s + i.w, 0) + 6;
-      let x = 890 - total;
-      let s = E('rect', { x: x - 4, y: y - 11, width: total + 4, height: 18, rx: 5, fill: bg, opacity: 0.85 });
-      for (const { l, w } of items) {
+      const { fg = '#ffe1fb', bg = '#1a0b3b' } = o;
+      const p = this.place(ctx, o);
+      if (!p.items.length) return '';
+      let x = p.x, y = p.y;
+      let s = E('rect', { x: x - 4, y: y - 11, width: p.total + 4, height: 18, rx: 5, fill: bg, opacity: 0.85 });
+      for (const { l, w } of p.items) {
         s += E('rect', { x: x + 4, y: y - 6, width: 9, height: 9, rx: 2, fill: l.color || '#8b949e' }) +
           E('text', { x: x + 17, y: y + 2, 'font-family': MONO, 'font-size': 11, fill: fg }, esc(l.name.toLowerCase()));
         x += w;
@@ -638,8 +715,14 @@ export const FEATURES = {
   },
   contribLegend: {
     layer: 'ui',
+    // 'less' starts 34px left of x; 'more' ends about 95px right of x.
+    place(ctx, o = {}) {
+      const row = topRow(ctx, 129);
+      return { x: o.x ?? (row != null ? row + 34 : 714), y: o.y ?? (row != null ? 12 : 44) };
+    },
+    reserve(ctx, o) { const { x, y } = this.place(ctx, o); return [{ x0: x - 34, x1: x + 95, y0: y - 2, y1: y + 12 }]; },
     draw(ctx, o = {}) {
-      const { fg = '#57606a', x = 714, y = 44 } = o;
+      const { fg = '#57606a' } = o, { x, y } = this.place(ctx, o);
       const L = ['#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39'];
       return E('text', { x: x - 34, y: y + 9, 'font-family': MONO, 'font-size': 11, fill: fg }, 'less') +
         L.map((c, i) => E('rect', { x: x + i * 13, y, width: 10, height: 10, rx: 2, fill: c })).join('') +

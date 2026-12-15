@@ -20,7 +20,7 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **Order:** the buildings stand in the order I created the repos, my oldest on the left and my newest on the right. A new repo joins at the right end.
 - **Height:** bigger and more-starred repos are taller.
 - **Width:** has no meaning; it only varies so the skyline looks natural.
-- **Name sign:** public repos show their name (long names are shortened). Private repos and this profile repo have no name.
+- **Name sign:** public repos show their name on a sign held up on a rod above the roof, so it never covers a window (long names are shortened). Private repos and this profile repo have no name.
 
 **Windows**
 - **Every window is one day** of that repo. Read a building like a calendar: the bottom-left window is the oldest day, then left to right along each floor and floor by floor upward. The top-right window is today.
@@ -29,7 +29,7 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - If a repo's daily history isn't available, its lights rise from the ground floor as high as the repo is recent instead.
 
 **On the rooftops**
-- **An antenna with a blinking light** means that repo has open issues. The more issues, the faster it blinks. No antenna means no open issues.
+- **An antenna with a blinking light** (on the roof's right corner) means that repo has open issues. The more issues, the faster it blinks. No antenna means no open issues.
 
 **On the street**
 - **The little creatures** are open issues on my public repos (up to 6).

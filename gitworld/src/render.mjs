@@ -1,6 +1,6 @@
 // Scene renderer: turns (theme, data) into one standalone animated SVG.
 import { E, anim, pick, rng, hash, textW, twinkle, clamp, esc, r1 } from './svg.mjs';
-import { FEATURES, GROUNDS } from './features.mjs';
+import { FEATURES, GROUNDS, SIGN } from './features.mjs';
 
 export const W = 900, H = 260, GY = 210;
 
@@ -201,6 +201,14 @@ export function render(themeIn, data) {
   const layer = (name) => feats.filter((f) => FEATURES[f.name].layer === name).map((f) => FEATURES[f.name].draw(ctx, f.opts)).join('');
   const p = [];
 
+  // The two top labels, measured first so ui features can sit between them
+  // and name signs can keep out of everything the ui layer will cover.
+  const L = pill(10, 8, fmt(t.left, data), t.pill.bg, t.pill.fg);
+  const rt = fmt(t.right, data);
+  const Rp = pill(W - (textW(rt) + 16) - 10, 8, rt, t.pill.bg, t.pill.fg);
+  ctx.topRow = { left: 10 + L.w, right: W - Rp.w - 10 };
+  ctx.keepOut = feats.flatMap((f) => FEATURES[f.name].reserve?.(ctx, f.opts) || []);
+
   // sky
   const n = t.sky.length;
   t.sky.forEach((c, i) => p.push(E('rect', { x: 0, y: (i * GY) / n, width: W, height: GY / n + 1, fill: c })));
@@ -260,12 +268,15 @@ export function render(themeIn, data) {
       // An antenna with a blinking light (in the theme's beacon colour) means
       // exactly one thing: this repo has open issues. More issues, faster
       // blink: 1 issue every 1.6s, down to 0.4s at 6 or more. No issues, no
-      // antenna.
+      // antenna. It stands near the roof's right corner and stays shorter than
+      // the rod of the name sign above the roof's centre, so the sign never
+      // hides the light.
       const issues = b.repo?.open_issues || 0;
       if (issues > 0) {
-        const cx = b.x + b.w / 2, speed = r1(Math.max(0.4, 1.6 - (Math.min(issues, 6) - 1) * 0.24));
-        p.push(E('line', { x1: cx, y1: b.y, x2: cx, y2: b.y - 14, stroke: t.antenna, 'stroke-width': 1.5 }) +
-          E('circle', { cx, cy: b.y - 15, r: 2.4, fill: t.beacon, class: 'tw beacon', style: `animation-duration:${speed}s` }));
+        const cx = b.x + b.w - Math.min(5, b.w / 4), tip = b.y - (SIGN.rod - 6);
+        const speed = r1(Math.max(0.4, 1.6 - (Math.min(issues, 6) - 1) * 0.24));
+        p.push(E('line', { x1: cx, y1: b.y, x2: cx, y2: tip, stroke: t.antenna, 'stroke-width': 1.5 }) +
+          E('circle', { cx, cy: tip - 1, r: 2.4, fill: t.beacon, class: 'tw beacon', style: `animation-duration:${speed}s` }));
       }
     } else {
       const door = t.windowMode === 'contrib' ? t.win[1] : t.win[0];
@@ -286,9 +297,6 @@ export function render(themeIn, data) {
   p.push(layer('front'));
 
   // labels
-  const L = pill(10, 8, fmt(t.left, data), t.pill.bg, t.pill.fg);
-  const rt = fmt(t.right, data);
-  const Rp = pill(W - (textW(rt) + 16) - 10, 8, rt, t.pill.bg, t.pill.fg);
   p.push(L.svg, Rp.svg, layer('ui'));
 
   const title = `${data.username}'s GitWorld (${t.label})`;
