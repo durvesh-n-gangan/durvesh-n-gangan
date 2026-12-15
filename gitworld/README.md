@@ -47,10 +47,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Lit windows | One window = one day of that repo, read like a calendar (bottom-left = oldest, top-right = today). Lit = you committed that day; colour strength = commits that day (1, 2-3, 4-6, 7+), in the theme's colours (a theme can set its own 4 `levels`). Today's window flickers if you committed today. Repos whose daily history can't be read light up by how recently they were pushed |
 | Windows (github-light) | Your real contribution calendar, in GitHub's greens |
 | Moon phase (classic-blue, 3d-city) | Days since your last contribution, full moon = today. Name signs keep out of its way |
-| Tram (every theme) | One carriage per open pull request across your repos (up to 6); no open PRs, no tram |
+| Tram (every theme but underwater, whose submarines already show them) | One carriage per open pull request across your repos (up to 6); no open PRs, no tram |
 | Giant monster behind the skyline (every theme) | Your repos have 8 or more open issues between them |
 | Dragon (every theme but underwater) | Your streak is 7 days or more |
-| Rocket on a roof (every theme) | That repo published a release in the last 7 days |
+| Rocket on a roof (every theme but mars-colony, whose big rocket means a push) | That repo published a release in the last 7 days |
 | Shooting star | A repo got a new star in the last 14 days |
 | Monsters / ghosts | Open issues on your repos |
 | Cars (1-3), coins (up to 10), bubbles (up to 24) | Contributions in the last 7 days |

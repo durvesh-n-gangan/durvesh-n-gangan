@@ -32,8 +32,8 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **An antenna with a blinking light** (on the roof's right corner) means that repo has open issues. The more issues, the faster it blinks. No antenna means no open issues.
 
 **Big moments** (they only show up when the data says so)
-- **A rocket** waiting on a roof and launching again and again: that repo published a release in the last 7 days.
-- **A tram** along the bottom edge: one carriage per open pull request (up to 6).
+- **A rocket** waiting on a roof and launching again and again: that repo published a release in the last 7 days (not in Mars colony, where the big rocket means a push).
+- **A tram** along the bottom edge: one carriage per open pull request (up to 6). Underwater shows them as submarines instead.
 - **A giant monster** stomping behind the skyline: my repos have 8 or more open issues between them.
 - **A dragon** flying over the city: I've kept a streak of 7 days or more.
 
