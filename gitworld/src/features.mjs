@@ -28,6 +28,13 @@ export const SIGN = { h: 16, rod: 14 };
 
 const SANS = 'Segoe UI, Helvetica, Arial, sans-serif';
 
+// Darken (or, with '#ffffff', lighten) a hex colour toward `to` by k.
+const mixColor = (hex, k, to = '#000000') => {
+  const rgb = (h) => { h = h.replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+  const [a, b] = [rgb(hex), rgb(to)];
+  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * k).toString(16).padStart(2, '0')).join('');
+};
+
 // Left x for something `w` wide in the top row, just left of the top-right
 // label, or null when it would run into the top-left label.
 const topRow = (ctx, w) => {
@@ -662,6 +669,59 @@ export const FEATURES = {
     draw(ctx, o = {}) {
       const { color = '#d9d9e0', opacity = 0.07 } = o;
       return [150, 182, 200].map((y, i) => E('rect', { x: -300, y, width: 1500, height: 16 + i * 6, rx: 10, fill: color, opacity, style: anim('fogm', 30 + i * 10, { timing: 'ease-in-out', dir: 'alternate', delay: i * 7 }) })).join('');
+    },
+  },
+
+  // ---------- events ----------
+  // Big moments every theme shows on its own (a theme can switch any off
+  // with events: { name: false }). Each appears only when its data says so.
+  tram: {
+    layer: 'street',
+    // A tram on its own track along the bottom edge: one carriage per open
+    // pull request across your repos (up to 6). No open PRs, no tram.
+    draw(ctx) {
+      const n = Math.min(6, ctx.data.prs || 0);
+      if (!n) return '';
+      const { t } = ctx, body = t.pill.fg, glass = t.pill.bg, y = 247;
+      let rail = E('path', { d: 'M0 256.5h900', stroke: mixColor(body, 0.5), 'stroke-width': 1 });
+      for (let x = 4; x < 900; x += 12) rail += E('rect', { x, y: 255, width: 5, height: 3, fill: mixColor(body, 0.35) });
+      let car = '';
+      for (let k = 0; k <= n; k++) {
+        const x = k * 25, head = k === 0;
+        car += E('rect', { x, y, width: 23, height: 9, rx: head ? 4 : 2, fill: body }) +
+          [0, 1, 2].map((j) => E('rect', { x: x + 3 + j * 6.5, y: y + 2, width: 4.5, height: 3.5, fill: glass })).join('') +
+          E('circle', { cx: x + 5, cy: y + 9.5, r: 1.4, fill: glass }) + E('circle', { cx: x + 18, cy: y + 9.5, r: 1.4, fill: glass });
+      }
+      car += E('rect', { x: -3, y: y + 5, width: 3, height: 2, fill: '#fff6c2' });
+      return rail + E('g', { style: anim('tram', 26, { delay: 6 }) }, car);
+    },
+  },
+  kaiju: {
+    layer: 'back',
+    // A giant monster stomping behind the skyline when your repos have 8 or
+    // more open issues between them.
+    draw(ctx) {
+      if ((ctx.data.issues || 0) < 8) return '';
+      const { t } = ctx, X = 610, col = t.mode === 'light' ? mixColor(t.far, 0.3) : mixColor(t.far, 0.18, '#ffffff');
+      const d = `M${X - 38} 210L${X - 34} 150Q${X - 32} 122 ${X - 14} 114L${X - 20} 92Q${X - 26} 72 ${X - 8} 66L${X + 8} 68Q${X + 15} 74 ${X + 11} 84L${X + 2} 92L${X + 6} 100Q${X + 30} 108 ${X + 40} 140L${X + 44} 186Q${X + 80} 196 ${X + 118} 204L${X + 46} 210Z`;
+      const spikes = [0, 1, 2, 3, 4].map((k) => { const sx = X + 8 + k * 8, sy = 104 + k * 9; return `M${sx} ${sy}l7 -9l2 11z`; }).join('');
+      const arm = `M${X - 18} 128l-14 10l3 3l14 -8z`;
+      return E('g', { transform: `translate(${X} 210) scale(1.3) translate(${-X} -210)` }, E('g', { style: anim('stomp', 5, { timing: 'ease-in-out', dir: 'alternate' }) },
+        E('path', { d: d + spikes + arm, fill: col }) +
+        E('circle', { cx: X - 6, cy: 75, r: 2.2, fill: t.beacon, class: 'tw', style: 'animation-duration:2.4s' })));
+    },
+  },
+  dragon: {
+    layer: 'front',
+    // A dragon flies over the city while you keep a streak of 7 days or more.
+    draw(ctx, o = {}) {
+      if ((ctx.data.streak || 0) < 7) return '';
+      const { t } = ctx, col = o.color || t.beacon, y = 44;
+      let body = '';
+      for (let k = 0; k < 9; k++) body += E('circle', { cx: -k * 6, cy: y + Math.sin(k * 0.9) * 3, r: 3.4 - k * 0.3, fill: col });
+      const head = E('path', { d: `M2 ${y - 3}l10 2l-2 3l-8 1z`, fill: col }) + E('circle', { cx: 4, cy: y - 2, r: 0.9, fill: t.pill.bg });
+      const wing = E('path', { d: `M-8 ${y - 1}q-6 -16 -18 -14q6 6 4 12z`, fill: mixColor(col, 0.75), class: 'fb', style: 'transform-origin:bottom;' + anim('flap', 0.6, { timing: 'ease-in-out' }) });
+      return E('g', { style: anim('drift', 24, { delay: 4 }) }, E('g', { transform: `translate(0 ${y}) scale(1.6) translate(0 ${-y})` }, wing + body + head));
     },
   },
 

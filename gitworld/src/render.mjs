@@ -4,6 +4,7 @@ import { FEATURES, GROUNDS, SIGN } from './features.mjs';
 import { backdrop } from './backdrops.mjs';
 
 export const W = 900, H = 260, GY = 210;
+const EVENTS = ['tram', 'kaiju', 'dragon'];
 
 // Blend two hex colours: t = 0 gives a, t = 1 gives b.
 function mixHex(a, b, t) {
@@ -46,6 +47,8 @@ const CSS = `
 @keyframes auro{from{transform:translateX(-20px) skewX(6deg)}to{transform:translateX(30px) skewX(-8deg)}}
 @keyframes fogm{from{transform:translateX(-120px)}to{transform:translateX(160px)}}
 @keyframes spin{to{transform:rotate(360deg)}}
+@keyframes tram{from{transform:translateX(920px)}to{transform:translateX(-200px)}}
+@keyframes stomp{from{transform:translateX(-10px)}to{transform:translateX(10px)}}
 `;
 
 const DEFAULTS = {
@@ -199,6 +202,9 @@ export function render(themeIn, data) {
   const city = layoutCity(data).map((b) => ({ ...b }));
   const ctx = { t, R, data, city, windows: [], defs: [], css: [], skyAt: (y) => t.sky[clamp(Math.floor((y / GY) * t.sky.length), 0, t.sky.length - 1)] };
   const feats = t.features.map((f) => (Array.isArray(f) ? { name: f[0], opts: f[1] || {} } : { name: f, opts: {} }));
+  // Data events every theme shows unless it switches them off.
+  const on = (e) => t.events !== false && t.events?.[e] !== false;
+  for (const e of EVENTS) if (on(e)) feats.push({ name: e, opts: {} });
   const layer = (name) => feats.filter((f) => FEATURES[f.name].layer === name).map((f) => FEATURES[f.name].draw(ctx, f.opts)).join('');
   const p = [];
 
@@ -259,6 +265,7 @@ export function render(themeIn, data) {
   const levelOf = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4);
   const fill = (days) => (days == null ? 0.35 : clamp(1 - (Math.log10(1 + days) / Math.log10(401)) * 0.95, 0.05, 1));
   const density = clamp(t.lit * 1.9, 0.35, 0.95);
+  const released = (r) => on('rocket') && r?.last_release_at && (todayMs - Date.parse(r.last_release_at)) / DAY <= 7.5;
   const glow = {}; // lit windows that glow, by colour (dark rich themes)
   for (const b of city) {
     b.fill = t.buildings === 'language' ? (b.repo?.language_color || pick(R, t.fillers)) : pick(R, t.buildings);
@@ -293,14 +300,21 @@ export function render(themeIn, data) {
           if (rich && t.mode !== 'light' && !flick) glow[c] = (glow[c] || '') + `M${r1(wx)} ${r1(wy)}h${r1(ws)}v${r1(ws * 1.25)}h${r1(-ws)}z`;
         } else if (t.dwin) p.push(E('rect', { x: wx, y: wy, width: ws, height: ws * 1.25, fill: t.dwin }));
       });
-      if (rich) {
+      if (rich || released(b.repo)) {
         // A ledge along the roof, and maybe a water tank, AC units or a
         // stair hut on the roof's left side (the centre holds the name sign's
         // rod, the right corner the issue antenna).
-        p.push(E('rect', { x: b.x - 1, y: b.y - 2, width: b.w + 2, height: 3, fill: mixHex(b.fill, '#ffffff', 0.2) }));
+        if (rich) p.push(E('rect', { x: b.x - 1, y: b.y - 2, width: b.w + 2, height: 3, fill: mixHex(b.fill, '#ffffff', 0.2) }));
         b.deco = 2;
-        const kind = b.w >= 24 ? Math.floor(DR() * 4) : 0, x0 = b.x + 3, ink = mixHex(b.fill, '#000000', 0.35), lite = mixHex(b.fill, '#ffffff', 0.25);
-        if (kind === 1) {
+        const kind = rich && b.w >= 24 ? Math.floor(DR() * 4) : 0, x0 = b.x + 3, ink = mixHex(b.fill, '#000000', 0.35), lite = mixHex(b.fill, '#ffffff', 0.25);
+        if (released(b.repo)) {
+          // This repo published a release in the last 7 days: a rocket
+          // launches from its roof, again and again.
+          const rk = E('path', { d: `M${r1(x0)} ${r1(b.y - 3)}v-7q0-5 3-8q3 3 3 8v7z`, fill: '#f4f6fb' }) + E('path', { d: `M${r1(x0)} ${r1(b.y - 6)}l-2 4h2zM${r1(x0 + 6)} ${r1(b.y - 6)}l2 4h-2z`, fill: '#e2484f' }) +
+            E('path', { d: `M${r1(x0 + 1)} ${r1(b.y - 3)}q2 7 4 0z`, fill: '#ffb347', class: 'fb', style: 'transform-origin:top;' + anim('flame', 0.2, { timing: 'ease-in-out' }) });
+          p.push(E('rect', { x: x0 - 2, y: b.y - 3, width: 10, height: 1.5, fill: ink }) + E('g', { style: anim('launch', 7, { timing: 'ease-in', delay: DR() * 7 }) }, rk));
+          b.deco = 21;
+        } else if (kind === 1) {
           p.push(E('path', { d: `M${r1(x0 + 1)} ${r1(b.y - 2)}v-3M${r1(x0 + 6)} ${r1(b.y - 2)}v-3`, stroke: ink, 'stroke-width': 1 }) +
             E('rect', { x: x0, y: b.y - 10, width: 7, height: 5, rx: 1, fill: ink }) + E('polygon', { points: `${r1(x0 - 0.5)},${r1(b.y - 10)} ${r1(x0 + 3.5)},${r1(b.y - 12.5)} ${r1(x0 + 7.5)},${r1(b.y - 10)}`, fill: lite }));
           b.deco = 13;
