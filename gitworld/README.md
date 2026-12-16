@@ -83,6 +83,9 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Parking meter (between the first two lamps) | "Paid" (green) once you've contributed today. Otherwise, while your streak is alive, its needle counts down to midnight in your `timezone` in four steps, red and blinking in the last 3 hours. No streak: its red flag is up |
 | Perched birds (every theme) | Perch on the roof of the repo you pushed to most recently (not the profile repo), clear of signs, cranes and flags |
 | Drifting background | The hills and the far skyline drift slowly from side to side |
+| Scooters | One parked outside each repo you committed to yesterday (private ones too), clear of lamps, lights, the meter and the market |
+| Stadium (behind the city, clear of signs and the Ferris wheel) | Its scoreboard shows your contributions so far this year against last year's total. Needs one extra GitHub lookup; without it, no stadium |
+| Rooftops and glass | Rounded water tanks, AC units with fans and vents, stair huts with a lit door; windows catch a faint glint of the sky |
 | Subway | Runs in a tunnel cut away under the street: one carriage per repo you pushed to in the last 7 days (up to 8; the profile repo doesn't count, since the bot pushes to it every hour). The more you contributed in the last 7 days, the faster it runs. No pushes this week, no train |
 | Departure board (on the subway tunnel's wall) | Lists the public repos you pushed to today; private ones only as a count ("+2 private"), never by name. "none yet today" otherwise |
 | Giant monster behind the skyline (every theme) | Your repos have 8 or more open issues between them |

@@ -495,6 +495,30 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('round 13 checked: wheel cabins, parking meter, birds, drift');
 }
 
+// Round 14: scooters outside repos committed to yesterday, the stadium
+// scoreboard (this year so far against last year), window glints.
+{
+  const day = '2026-12-17', yday = '2026-12-16';
+  const rp = (name, days, x = {}) => ({ name, fork: false, stars: 0, size_kb: 3000, created_at: '2025-02-01T00:00:00Z', pushed_at: '2026-12-16T09:00:00Z', commit_days: days, ...x });
+  const repos = [rp('alpha', [[yday, 2]]), rp('beta', [['2026-12-10', 1]]), rp('gamma', [[yday, 1], [day, 1]]), rp('durvesh-n-gangan', [[yday, 5]], { profile: true })];
+  const priv = [{ id: 'p9', size_kb: 2000, stars: 0, open_issues: 0, created_at: '2025-01-01T00:00:00Z', pushed_at: '2026-12-16T09:00:00Z', commit_days: [[yday, 3]] }];
+  const calendar = [{ date: '2025-12-30', count: 40 }, { date: '2026-01-02', count: 5 }, { date: '2026-06-01', count: 7 }, { date: day, count: 1 }];
+  const mk = (last) => derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 53, calendar, repos, private_towers: priv, recent_commits: [], last_year: last }, { todayISO: day });
+  const d = mk({ year: 2025, total: 321 });
+  for (const t of THEMES) {
+    const svg = render(t, d);
+    const st = svg.match(/class="stadium" data-now="(\d+)" data-last="(\d+)"/);
+    if (!st || st[1] !== '13' || st[2] !== '321') { fails++; console.error(`FAIL ${t.name}: scoreboard should read 13 against 321, got ${st && st.slice(1)}`); }
+    if (t.road) {
+      const sc = svg.match(/class="scooters" data-count="(\d+)"/)?.[1];
+      if (sc !== '3') { fails++; console.error(`FAIL ${t.name}: 3 scooters (alpha, gamma, the private repo) expected, got ${sc}`); }
+    }
+    if (t.dwin && !t.crisp && !/<pattern id="glint"/.test(svg)) { fails++; console.error(`FAIL ${t.name}: windows have no glint`); }
+  }
+  if (/class="stadium"/.test(render(THEMES[0], mk(null))) || /class="stadium"/.test(render(THEMES[0], mk({ year: 2023, total: 5 })))) { fails++; console.error('FAIL stadium without last year\'s total'); }
+  console.log('round 14 checked: scooters, scoreboard, glints');
+}
+
 {
   const { layoutCity, PHONE } = await import('./src/render.mjs');
   const { cityMap } = await import('./src/summary.mjs');

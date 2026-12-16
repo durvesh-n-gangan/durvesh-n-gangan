@@ -327,24 +327,61 @@ function drawCrossing(t, ctx) {
 // this year (up to 16). It stands where the skyline is lowest, away from the
 // sun or moon, and turns slowly while the cabins hang upright.
 const WHEEL_SLOT = '<g class="wheel-slot"/>';
+// The spot behind the city where the skyline is lowest, for something
+// `half` wide that rises `up` above the roofs: clear of name signs, the sun
+// or moon, and anything already placed there.
+function lowSpot(t, ctx, half, up) {
+  const disc = t.features.map((f) => (Array.isArray(f) ? f : [f, {}])).find(([k]) => k === 'sun' || k === 'moon' || k === 'planet');
+  const avoid = disc ? sx(disc[1]?.x ?? 120) : null;
+  let best = null;
+  for (let cx = half + 20; cx <= W - half - 20; cx += 6) {
+    if (avoid != null && Math.abs(cx - avoid) < half + 34) continue;
+    if ((ctx.backSpots || []).some(([a, b]) => cx + half > a - 8 && cx - half < b + 8)) continue;
+    const top = Math.min(...ctx.city.filter((b) => b.x < cx + half && b.x + b.w > cx - half).map((b) => b.y), GY);
+    if ((ctx.signBoxes || []).some((q) => q.x1 > cx - half - 2 && q.x0 < cx + half + 2 && q.y1 > top - up - 2 && q.y0 < top)) continue;
+    if (!best || top > best.top) best = { cx, top };
+  }
+  return best;
+}
+
+// A stadium behind the city with a scoreboard: your contributions so far
+// this year against last year's total. Needs last year's total from GitHub;
+// without it there's no stadium.
+function drawStadium(t, ctx) {
+  const year = +(ctx.data.today || '').slice(0, 4), last = ctx.data.last_year;
+  if (!last || last.year !== year - 1 || !ctx.city?.length) return '';
+  const now = (ctx.data.calendar || []).filter((d) => d.date.startsWith(String(year))).reduce((a, d) => a + (d.count || 0), 0);
+  const half = 27, spot = lowSpot(t, ctx, half, 40);
+  if (!spot) return '';
+  (ctx.backSpots ||= []).push([spot.cx - half, spot.cx + half]);
+  const { cx } = spot, top = spot.top, night = t.mode !== 'light';
+  const shell = night ? mixHex(t.far, '#ffffff', 0.18) : mixHex(t.far, '#000000', 0.12), rim = mixHex(shell, '#ffffff', 0.3);
+  // the bowl's upper rim with its stands, and two floodlight masts
+  let s = E('path', { d: `M${cx - half} ${top + 6}v-9q0 -9 ${half} -10q${half} 1 ${half} 10v9z`, fill: shell });
+  // rows of seats along the stands, and the rim
+  for (const k of [3, 7]) s += E('path', { d: `M${cx - half + 2} ${top - k + 4}q${half - 2} -${11 - k} ${2 * half - 4} 0`, stroke: mixHex(shell, '#000000', 0.25), 'stroke-width': 0.6, fill: 'none', opacity: 0.7 });
+  s += E('path', { d: `M${cx - half} ${top - 3}q0 -9 ${half} -10q${half} 1 ${half} 10`, stroke: rim, 'stroke-width': 0.9, fill: 'none' });
+  for (const mx of [cx - half + 4, cx + half - 4]) {
+    s += E('path', { d: `M${mx} ${top - 4}v-20`, stroke: rim, 'stroke-width': 1 }) + E('rect', { x: mx - 3, y: top - 27, width: 6, height: 3, rx: 0.6, fill: rim });
+    if (night) s += E('path', { d: `M${mx - 3} ${top - 24}l-6 20h18l-6 -20z`, fill: t.lamp || '#ffe08a', opacity: 0.1 }) + E('rect', { x: mx - 2.4, y: top - 26.4, width: 4.8, height: 1.8, fill: t.lamp || '#ffe08a' });
+  }
+  // the scoreboard on legs: this year in the theme's light colour, last year dimmer
+  const bw = 40, bx = cx - bw / 2, by = top - 38, led = t.lamp || '#ffb02e', dim = mixHex(led, '#0b0d10', 0.45);
+  s += E('path', { d: `M${cx - 8} ${by + 15}v${top - by - 15}M${cx + 8} ${by + 15}v${top - by - 15}`, stroke: shell, 'stroke-width': 1 }) +
+    E('rect', { x: bx, y: by, width: bw, height: 15, rx: 1.2, fill: '#0b0d10', stroke: rim, 'stroke-width': 0.6 }) +
+    E('text', { x: bx + 3, y: by + 6.4, 'font-family': 'monospace', 'font-size': 5.6, fill: led }, `${year}`) + E('text', { x: bx + bw - 3, y: by + 6.4, 'font-family': 'monospace', 'font-size': 5.6, fill: led, 'text-anchor': 'end' }, `${now}`) +
+    E('text', { x: bx + 3, y: by + 12.6, 'font-family': 'monospace', 'font-size': 5.6, fill: dim }, `${year - 1}`) + E('text', { x: bx + bw - 3, y: by + 12.6, 'font-family': 'monospace', 'font-size': 5.6, fill: dim, 'text-anchor': 'end' }, `${last.total}`);
+  return E('g', { class: 'stadium', 'data-now': now, 'data-last': last.total }, s);
+}
 function drawWheel(t, ctx) {
   const year = (ctx.data.today || '').slice(0, 4);
   const made = [...(ctx.data.repos || []), ...(ctx.data.private_towers || [])].filter((r) => !r.profile && !r.fork && (r.created_at || '').slice(0, 4) === year).length;
   const n = Math.min(16, made);
   if (!n || !ctx.city?.length) return '';
   const R0 = W < 900 ? 24 : 32;
-  const disc = t.features.map((f) => (Array.isArray(f) ? f : [f, {}])).find(([k]) => k === 'sun' || k === 'moon' || k === 'planet');
-  const avoid = disc ? sx(disc[1]?.x ?? 120) : null;
-  let best = null;
-  for (let cx = R0 + 20; cx <= W - R0 - 20; cx += 6) {
-    if (avoid != null && Math.abs(cx - avoid) < R0 + 34) continue;
-    const top = Math.min(...ctx.city.filter((b) => b.x < cx + R0 && b.x + b.w > cx - R0).map((b) => b.y), GY), cy = top - 4;
-    // the part above the roofs must be clear of name signs and their rods
-    const hit = (ctx.signBoxes || []).some((q) => q.x1 > cx - R0 - 2 && q.x0 < cx + R0 + 2 && q.y1 > cy - R0 - 2 && q.y0 < top);
-    if (hit) continue;
-    if (!best || top > best.top) best = { cx, top };
-  }
+  const best = lowSpot(t, ctx, R0, R0 + 4);
   if (!best) return '';
+  (ctx.backSpots ||= []).push([best.cx - R0, best.cx + R0]);
   const cx = best.cx, cy = r1(best.top - 4), night = t.mode !== 'light';
   const steel = night ? mixHex(t.far, '#ffffff', 0.32) : mixHex(t.far, '#000000', 0.25), lampC = t.lamp || '#ffe08a';
   let legs = E('path', { d: `M${r1(cx - R0 * 0.55)} ${GY}L${cx} ${cy}L${r1(cx + R0 * 0.55)} ${GY}`, stroke: steel, 'stroke-width': 1.6, fill: 'none' });
@@ -391,6 +428,38 @@ function drawMeter(t, ctx) {
   s += E('rect', { x: x - 2.4, y: 208.6, width: 4.8, height: 1.6, rx: 0.4, fill: col, ...(state === 'urgent' ? { class: 'tw', style: 'animation-duration:1s' } : {}) });
   if (state === 'expired') s += E('path', { d: `M${x + 3.4} 203.4v-4.2h3.2l-0.8 1.1l0.8 1.1h-3.2`, fill: '#ff4d4d', stroke: pole, 'stroke-width': 0.4 });
   return E('g', { class: 'meter', 'data-state': state, 'data-left': left ?? undefined }, s);
+}
+
+// A scooter parked outside every repo you committed to yesterday, beside its
+// building and clear of lamps, traffic lights, the crossing, the meter and
+// the market.
+function drawScooters(t, ctx) {
+  const T = Date.parse((ctx.data.today || '2000-01-01') + 'T12:00:00Z'), y = new Date(T - 864e5).toISOString().slice(0, 10);
+  const blocked = [...LAMP_XS.map(sx).map((x) => [x, 6]), [crossX() + 10, 6], [meterX(), 7], ...(ctx.city || []).map(signalX).filter((x) => x != null).map((x) => [x, 6])];
+  const market = ctx.svgMarket || [];
+  const cols = ['#e5484d', '#3b82f6', '#f59e0b', '#2f9e5b', '#c39bff'];
+  let s = '', n = 0;
+  for (const b of ctx.city || []) {
+    const r = b.repo;
+    if (!r || r.profile) continue;
+    const did = r.day_counts ? (r.day_counts[y] || 0) > 0 : (r.pushed_at || '').slice(0, 10) === y;
+    if (!did) continue;
+    const mid = b.x + b.w / 2;
+    const x = [mid, mid - 9, mid + 9, b.x + 7, b.x + b.w - 7].map(r1).find((c) => c > b.x + 3 && c < b.x + b.w - 3 &&
+      !blocked.some(([q, w]) => Math.abs(q - c) < w + 4) && !market.some((q) => Math.abs(q - c) < 13));
+    if (x == null) continue;
+    n++;
+    const c = t.crisp ? t.win[n % t.win.length] : cols[hash('scooter:' + (r.name || b.key)) % cols.length], tyre = '#1b1f24', g0 = 220.6;
+    // a little moped facing left: wheels, a curved body, seat, handlebar, headlight
+    s += E('g', { class: 'scooter' },
+      E('circle', { cx: x - 3, cy: g0 - 1.3, r: 1.3, fill: tyre }) + E('circle', { cx: x + 3.2, cy: g0 - 1.3, r: 1.3, fill: tyre }) +
+      E('path', { d: `M${r1(x - 3.6)} ${r1(g0 - 2.6)}h4.4q1.6 0 2.4 -2.2h1.2q0.4 2.8 -1.2 3.6h-6.6z`, fill: c }) +
+      E('rect', { x: r1(x + 1.4), y: r1(g0 - 6.2), width: 3, height: 1, rx: 0.5, fill: '#2b2f36' }) +
+      E('path', { d: `M${r1(x - 3.4)} ${r1(g0 - 2.6)}l-0.6 -3.8M${r1(x - 4.6)} ${r1(g0 - 6.4)}h2`, stroke: mixHex(c, '#000000', 0.4), 'stroke-width': 0.6, 'stroke-linecap': 'round' }) +
+      E('circle', { cx: r1(x - 4.4), cy: r1(g0 - 4.6), r: 0.5, fill: t.lamp || '#fff6c2' }) +
+      E('path', { d: `M${r1(x + 0.6)} ${r1(g0 - 0.8)}l0.8 0.8`, stroke: tyre, 'stroke-width': 0.4 }));
+  }
+  return n ? E('g', { class: 'scooters', 'data-count': n }, s) : '';
 }
 
 // Birds perch on the roof of the repo you pushed to most recently (not the
@@ -445,6 +514,7 @@ function drawMarket(t, ctx) {
     if (blocked.some((b) => Math.abs(b - x) < 12)) continue;
     spots.push(r1(x));
   }
+  ctx.svgMarket = spots;
   const cols = t.crisp ? t.win : ['#e5484d', '#2f9e5b', '#3b82f6', '#f59e0b'], wood = t.crisp ? mixHex(t.win[0], '#000000', 0.5) : '#7a5232';
   const goods = t.crisp ? t.win : ['#ff6b6b', '#ffd166', '#7bd389', '#ff9f43', '#c39bff'];
   const s = spots.map((x, i) => {
@@ -803,6 +873,18 @@ function draw(themeIn, data) {
         } else if (t.dwin) addWin('dark:' + t.dwin, box(wx, wy));
       });
       for (const [c, d] of wins) p.push(c.startsWith('dark:') ? E('path', { d, fill: c.slice(5) }) : E('path', { d, fill: c, opacity: asleep ? 0.5 : undefined }));
+      // The sky shows faintly in the glass: a small diagonal glint in the top
+      // corner of every window, drawn as one repeating pattern laid over the
+      // building's window grid (a few bytes, however many windows).
+      if (t.dwin && !t.crisp && grid.length) {
+        if (!ctx.glint) {
+          ctx.glint = true;
+          ctx.defs.push(E('pattern', { id: 'glint', width: t.windowGap, height: r1(ws + 4.5), patternUnits: 'userSpaceOnUse' },
+            E('path', { d: `M0 0h${r1(ws * 0.7)}l${r1(-ws * 0.7)} ${r1(ws * 0.9)}z`, fill: mixHex(ctx.skyAt(110), '#ffffff', t.mode === 'light' ? 0.55 : 0.3) })));
+        }
+        const xs = grid.map((g) => g[0]), ys = grid.map((g) => g[1]), gx = Math.min(...xs), gy = Math.min(...ys);
+        p.push(E('rect', { class: 'glint', transform: `translate(${r1(gx)} ${r1(gy)})`, width: r1(Math.max(...xs) - gx + ws), height: r1(Math.max(...ys) - gy + ws), fill: 'url(#glint)', opacity: t.mode === 'light' ? 0.22 : 0.28 }));
+      }
       if (rich || released(b.repo)) {
         // A ledge along the roof, and maybe a water tank, AC units or a
         // stair hut on the roof's left side (the centre holds the name sign's
@@ -818,15 +900,25 @@ function draw(themeIn, data) {
           p.push(E('rect', { x: x0 - 2, y: b.y - 3, width: 10, height: 1.5, fill: ink }) + E('g', { style: anim('launch', 7, { timing: 'ease-in', delay: DR() * 7 }) }, rk));
           b.deco = 21;
         } else if (kind === 1) {
-          p.push(E('path', { d: `M${r1(x0 + 1)} ${r1(b.y - 2)}v-3M${r1(x0 + 6)} ${r1(b.y - 2)}v-3`, stroke: ink, 'stroke-width': 1 }) +
-            E('rect', { x: x0, y: b.y - 10, width: 7, height: 5, rx: 1, fill: ink }) + E('polygon', { points: `${r1(x0 - 0.5)},${r1(b.y - 10)} ${r1(x0 + 3.5)},${r1(b.y - 12.5)} ${r1(x0 + 7.5)},${r1(b.y - 10)}`, fill: lite }));
+          // a wooden water tank on legs: rounded staves with two hoops and a cone roof
+          p.push(E('path', { d: `M${r1(x0 + 1)} ${r1(b.y - 2)}l0.5 -3.4M${r1(x0 + 6)} ${r1(b.y - 2)}l-0.5 -3.4M${r1(x0 + 3.5)} ${r1(b.y - 2)}v-3.4M${r1(x0 + 1.2)} ${r1(b.y - 3.6)}h4.6`, stroke: ink, 'stroke-width': 0.8 }) +
+            E('path', { d: `M${r1(x0 + 0.2)} ${r1(b.y - 5.4)}v-4.4q0 -0.8 0.8 -0.8h5q0.8 0 0.8 0.8v4.4q-3.3 1.2 -6.6 0z`, fill: ink }) +
+            E('path', { d: `M${r1(x0 + 0.2)} ${r1(b.y - 6.6)}q3.3 0.9 6.6 0M${r1(x0 + 0.2)} ${r1(b.y - 8.9)}q3.3 0.9 6.6 0`, stroke: lite, 'stroke-width': 0.5, fill: 'none' }) +
+            E('path', { d: `M${r1(x0 - 0.4)} ${r1(b.y - 10.4)}q3.9 -3 7.8 0z`, fill: lite }));
           b.deco = 13;
         } else if (kind === 2) {
-          p.push(E('rect', { x: x0, y: b.y - 5, width: 5, height: 3, fill: lite }) + E('rect', { x: x0 + 6, y: b.y - 6, width: 4, height: 4, fill: ink }));
+          // two AC units: one with a round fan grille, one with vent slats and a pipe
+          p.push(E('rect', { x: x0, y: b.y - 5.2, width: 5.2, height: 3.4, rx: 0.5, fill: lite }) + E('circle', { cx: r1(x0 + 2.6), cy: r1(b.y - 3.5), r: 1.2, fill: ink }) +
+            E('path', { d: `M${r1(x0 + 1.6)} ${r1(b.y - 3.5)}h2M${r1(x0 + 2.6)} ${r1(b.y - 4.5)}v2`, stroke: lite, 'stroke-width': 0.3 }) +
+            E('rect', { x: x0 + 6, y: b.y - 6, width: 4, height: 4.2, rx: 0.5, fill: ink }) +
+            E('path', { d: `M${r1(x0 + 6.6)} ${r1(b.y - 5)}h2.8M${r1(x0 + 6.6)} ${r1(b.y - 4)}h2.8M${r1(x0 + 6.6)} ${r1(b.y - 3)}h2.8M${r1(x0 + 10)} ${r1(b.y - 3)}h1q0.6 0 0.6 0.6v1.2`, stroke: lite, 'stroke-width': 0.4, fill: 'none' }));
           b.deco = 6;
         } else if (kind === 3) {
-          p.push(E('rect', { x: x0, y: b.y - 8, width: 8, height: 6, fill: ink }) + E('rect', { x: x0 + 5, y: b.y - 6, width: 2, height: 4, fill: lite }));
-          b.deco = 8;
+          // a stair hut with a roof slab, a door with a lamp over it, and a vent pipe
+          p.push(E('rect', { x: x0, y: b.y - 8, width: 8, height: 6, fill: ink }) + E('rect', { x: x0 - 0.5, y: b.y - 8.8, width: 9, height: 1, rx: 0.3, fill: lite }) +
+            E('rect', { x: x0 + 4.6, y: b.y - 6, width: 2.2, height: 4, rx: 0.3, fill: lite }) + E('circle', { cx: r1(x0 + 5.7), cy: r1(b.y - 6.8), r: 0.45, fill: t.mode === 'light' ? lite : t.lamp || '#ffe08a' }) +
+            E('path', { d: `M${r1(x0 + 1.6)} ${r1(b.y - 8.8)}v-1.8h1.2`, stroke: ink, 'stroke-width': 0.8, fill: 'none' }));
+          b.deco = 9;
         }
       }
       if (t.topDome && R() < 0.4) p.push(E('path', { d: `M${r1(b.x + 2)} ${r1(b.y)}a${r1(b.w / 2 - 2)} ${r1(b.w / 2 - 2)} 0 0 1 ${r1(b.w - 4)} 0z`, fill: t.topDome, opacity: 0.4 }));
@@ -865,7 +957,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'));
   p.push(layer('over')); // name signs, above everything that moves
@@ -873,7 +965,7 @@ function draw(themeIn, data) {
   // Cranes are sized by where the name signs landed, so they're drawn now,
   // into the spot their layer kept for them.
   const wi = p.indexOf(WHEEL_SLOT);
-  if (wi >= 0) p[wi] = drawWheel(t, ctx);
+  if (wi >= 0) p[wi] = drawWheel(t, ctx) + drawStadium(t, ctx);
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 
