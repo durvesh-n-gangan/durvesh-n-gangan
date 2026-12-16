@@ -481,7 +481,6 @@ def halloween():
     rng = np.random.default_rng(89)
     img = gradient([(0, '#0b0516'), (0.45, '#211035'), (0.8, '#3a1a52'), (1, '#5a2a4a')])
     img = stars(img, rng, 0.0009, 0.5, '#ffcf99', 10)
-    img = glow(img, 1440, 120, 260, '#ff9a3c', 0.18)  # around the theme's moon
     img = clouds(img, rng, '#4a2a5e', 40, 240, 0.55, 520, 22, 0.56)
     haze = '#4a2650'
     img = ridges(img, rng, [(300, 80, '#2a1438', 0.3, 520), (350, 60, '#1a0c26', 0.0, 380)], haze, ridged=False)
@@ -534,7 +533,6 @@ def noir():
     rng = np.random.default_rng(103)
     img = gradient([(0, '#0a0a0b'), (0.5, '#19191c'), (0.85, '#2c2c31'), (1, '#3a3a40')])
     img = clouds(img, rng, '#2a2a2e', 20, 250, 0.9, 520, 60, 0.45, under='#4a4a50')
-    img = glow(img, 1280, 100, 200, '#cfcfcf', 0.12)  # moonlit cloud around the theme's moon
     # a suspension bridge in the fog
     deck = 330
     img = mix(img, hexrgb('#1c1c20'), ((YY > deck) & (YY < deck + 8)) * 1.0)
@@ -560,7 +558,7 @@ def noir():
 def desert_oasis():
     rng = np.random.default_rng(107)
     img = gradient([(0, '#ffd59a'), (0.5, '#ffbf84'), (0.85, '#ffa46e'), (1, '#f8926a')])
-    img = glow(img, 1520, 140, 360, '#fff1c9', 0.35)  # around the theme's sun
+    img = mix(img, hexrgb('#fff1c9'), np.exp(-((YY - 60) / 160) ** 2) * 0.2)  # bright high sky
     img = mix(img, hexrgb('#fff0d8'), np.exp(-((YY - 330) / 40) ** 2) * 0.25)  # heat haze
     haze = '#ffc890'
     for k, (base, amp, col, hk) in enumerate([(310, 60, '#e8a46a', 0.45), (350, 50, '#dc9058', 0.2), (390, 40, '#cc7c48', 0.0)]):

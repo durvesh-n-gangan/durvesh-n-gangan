@@ -367,6 +367,7 @@ export function render(themeIn, data) {
     p.push(drawCars(t, ctx), drawHero(t, ctx), drawMonsters(t, ctx));
   }
   p.push(layer('front'));
+  p.push(layer('over')); // name signs, above everything that moves
 
   // labels
   p.push(L.svg, Rp.svg, layer('ui'));

@@ -61,6 +61,36 @@ function falling(ctx, { count, shape, colors, name, dur = [6, 7], startY = 40 })
   return s;
 }
 
+// Where a sun, moon or planet goes: the theme's spot if that sky is open,
+// else the nearest open patch of sky, clear of every tower, the space each
+// name sign needs above its roof, and the two top labels. (Its position is
+// decoration; what it shows, like the moon's phase, is not.) Fixed discs
+// (o.fixed) stay put, e.g. a sun setting behind the towers.
+function skySpot(ctx, key, o) {
+  ctx.spots ??= {};
+  if (ctx.spots[key]) return ctx.spots[key];
+  const { x, y, r, fixed } = o, W = 900, m = r * 1.25 + 4;
+  if (fixed || !ctx.city) return (ctx.spots[key] = { x, y, r });
+  const signed = (b) => b.repo && !b.repo.private && !b.repo.profile;
+  const zones = ctx.city.map((b) => ({ x0: b.x - (signed(b) ? 10 : 2), x1: b.x + b.w + (signed(b) ? 10 : 2), y0: b.y - (signed(b) ? SIGN.rod + SIGN.h + 4 : 4) }));
+  const tr = ctx.topRow || { left: 0, right: W };
+  const ok = (cx, cy) => cy - m >= 2 && cx - m >= 4 && cx + m <= W - 4 &&
+    !zones.some((z) => cx + m > z.x0 && cx - m < z.x1 && cy + m > z.y0) &&
+    !(cy - m < 32 && (cx - m < tr.left + 4 || cx + m > tr.right - 4));
+  const search = (test, ys) => {
+    for (let d = 0; d < W; d += 6) for (const cx of d ? [x - d, x + d] : [x]) for (const cy of ys) if (test(cx, cy)) return { x: cx, y: cy, r };
+  };
+  // No open sky (a crowded city, or a big sun): let it sit lower, partly
+  // behind the towers, as long as it stays out from under every sign.
+  const signs = ctx.city.filter(signed).map((b) => ({ x0: b.x - 10, x1: b.x + b.w + 10, y0: b.y - SIGN.rod - SIGN.h - 4, y1: b.y }));
+  const behind = (cx, cy) => cy - m >= 2 && cx - m >= 4 && cx + m <= W - 4 &&
+    !signs.some((z) => cx + m > z.x0 && cx - m < z.x1 && cy + m > z.y0 && cy - m < z.y1) &&
+    !ctx.city.some((b) => cx + r > b.x && cx - r < b.x + b.w && cy > b.y - 2) && // top half shows
+    !(cy - m < 32 && (cx - m < tr.left + 4 || cx + m > tr.right - 4));
+  return (ctx.spots[key] = search(ok, [y, y - 6, y + 6, y + 12]) || search(behind, [y, y + 12, y + 24, y + 40, y + 60]) || { x, y, r });
+}
+const discBox = ({ x, y, r }) => [{ x0: x - r - 3, x1: x + r + 3, y0: y - r - 3, y1: y + r + 3 }];
+
 export const FEATURES = {
   // ---------- sky ----------
   lightning: {
@@ -79,12 +109,9 @@ export const FEATURES = {
     layer: 'sky',
     // Moon phase = days since your last contribution (full moon = today).
     // Name signs keep out of its way so the phase stays readable.
-    reserve(ctx, o = {}) {
-      const { x = 250, y = 58, r = 11 } = o;
-      return [{ x0: x - r - 2, x1: x + r + 2, y0: y - r - 2, y1: y + r + 2 }];
-    },
+    reserve(ctx, o = {}) { return discBox(skySpot(ctx, 'moon', { x: 250, y: 58, r: 11, ...o })); },
     draw(ctx, o = {}) {
-      const { x = 250, y = 58, r = 11, color = '#ffd866', glow = true, phase = true } = o;
+      const { r = 11, color = '#ffd866', glow = true, phase = true } = o, { x, y } = skySpot(ctx, 'moon', { x: 250, y: 58, r: 11, ...o });
       const d = ctx.data.days_since_last;
       const ph = phase && d != null ? clamp(d, 0, 14) / 14 : 0;
       let s = '';
@@ -100,8 +127,9 @@ export const FEATURES = {
   },
   sun: {
     layer: 'sky',
+    reserve(ctx, o = {}) { return o.fixed ? [] : discBox(skySpot(ctx, 'sun', { x: 120, y: 50, r: 18, ...o })); },
     draw(ctx, o = {}) {
-      const { x = 120, y = 50, r = 18, color = '#ffd166', glow = 0.18, rays = null } = o;
+      const { r = 18, color = '#ffd166', glow = 0.18, rays = null } = o, { x, y } = skySpot(ctx, 'sun', { x: 120, y: 50, r: 18, ...o });
       let s = '';
       if (glow) s += E('circle', { cx: x, cy: y, r: r * 1.7, fill: color, opacity: glow });
       if (rays) {
@@ -203,8 +231,9 @@ export const FEATURES = {
   },
   earth: {
     layer: 'sky',
+    reserve(ctx, o = {}) { return discBox(skySpot(ctx, 'earth', { x: 700, y: 62, r: 26, ...o })); },
     draw(ctx, o = {}) {
-      const { x = 700, y = 62, r = 26 } = o;
+      const { r = 26 } = o, { x, y } = skySpot(ctx, 'earth', { x: 700, y: 62, r: 26, ...o });
       return E('circle', { cx: x, cy: y, r: r * 1.35, fill: '#4da3ff', opacity: 0.12 }) +
         E('circle', { cx: x, cy: y, r, fill: '#2f7bd8' }) +
         E('path', { d: `M${x - 14} ${y - 10}q8-8 16-2q6 6-2 10q-8 2-6 10q-10-2-8-18zM${x + 6} ${y + 6}q10-4 14 4q-4 10-14 8z`, fill: '#4fbf6a' }) +
@@ -252,22 +281,24 @@ export const FEATURES = {
 
   // ---------- mid (on and above buildings) ----------
   signs: {
-    layer: 'mid',
+    layer: 'over',
     // Neon signs with your real repo names, held up on a rod above each
     // landmark tower's roof so they never cover its day-windows.
     // Pass 1 gives every landmark a sign about as wide as its own roof (it
     // hangs past the edges only over a neighbour low enough that neither its
     // roof nor its sign reach that height), so no tower ever loses its name.
     // Pass 2 then widens each sign, left to right, to the longest name (up to
-    // 18 letters) that touches no other tower, antenna, sign, rod or label,
-    // on the short rod or, if that is crowded, a tall one.
+    // 24 letters) that touches no other tower, antenna, sign, rod or label,
+    // on the short rod or, if that is crowded, a tall one. A wide sign may
+    // slide sideways on its rod into open sky.
+    // Signs are drawn above everything that moves, so they stay readable.
     draw(ctx, o = {}) {
       const { colors = ['#ff4fd8', '#36e2ff', '#ffd36b', '#7ee787', '#ffa657', '#a371f7'], bg = '#05060c', rod = ctx.t.antenna } = o;
       const H = SIGN.h, ROD = SIGN.rod, rods = [ROD, ROD + H + 4], city = ctx.city;
       const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
       const label = (name, len) => (len >= name.length ? name : name.slice(0, len - 1) + '…');
-      const spotAt = (b, text, r, lo = 6, hi = 894) => {
-        const base = b.y, cx = b.x + b.w / 2, w = Math.min(textW(text) + 10, hi - lo), x = clamp(cx - w / 2, lo, hi - w), top = base - r - H;
+      const spotAt = (b, text, r, lo = 6, hi = 894, shift = 0) => {
+        const base = b.y, cx = b.x + b.w / 2, w = Math.min(textW(text) + 10, hi - lo), x = clamp(cx - w / 2 + shift, lo, hi - w), top = base - r - H;
         return { b, text, cx, base, w, x, top, box: { x0: x - 1, x1: x + w + 1, y0: top - 1, y1: top + H + 1 }, pole: { x0: cx - 1, x1: cx + 1, y0: top + H, y1: base } };
       };
       // Tower bodies, raised to the tip of any issue antenna.
@@ -295,11 +326,18 @@ export const FEATURES = {
         const free = (sp) => sp.top >= 30 &&
           !bodies.some((q) => q.b !== sp.b && hit(q, sp.box)) && !keepOut.some((q) => hit(q, sp.box)) &&
           !others.some((q) => hit(q.box, sp.box) || hit(q.pole, sp.box) || hit(q.box, sp.pole));
-        for (let len = Math.min(name.length, 18); len >= 3; len--) {
-          const text = label(name, len);
-          if (textW(text) + 10 <= cur.w) return; // no wider than it already is
-          const sp = rods.map((r) => spotAt(cur.b, text, r)).find(free);
-          if (sp) { signs[i] = sp; return; }
+        for (let len = Math.min(name.length, 24); len >= 3; len--) {
+          const text = label(name, len), w = textW(text) + 10;
+          if (w <= cur.w) return; // no wider than it already is
+          // centred first, then slid left or right (the rod stays on the roof
+          // and at least 6px inside the sign)
+          const shifts = [0];
+          for (let d = 6; d <= w / 2 - 6; d += 6) shifts.push(-d, d);
+          for (const r of rods) for (const sh of shifts) {
+            const sp = spotAt(cur.b, text, r, 6, 894, sh);
+            if (sp.cx < sp.x + 6 || sp.cx > sp.x + sp.w - 6) continue;
+            if (free(sp)) { signs[i] = sp; return; }
+          }
         }
       });
 

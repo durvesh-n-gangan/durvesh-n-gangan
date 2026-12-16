@@ -161,7 +161,7 @@ export const THEMES = [
     buildings: ['#4a3340', '#553a48', '#5f4150'], win: ['#ffd27a', '#ffb35c'], lit: 0.45, dwin: '#3f2c38', beacon: '#ffd27a',
     hero: '#ffd27a', monster: '#c8452c', lane: '#eea05f',
     ground: { type: 'road', base: '#6b4a2c', road: '#4a4250', edge: '#8a5a32' },
-    features: [['sun', { x: 760, y: 150, r: 22, color: '#ffcf7a', glow: 0.22 }], ['trees', { trunk: '#4a2e1c', canopy: ['#e8743b', '#f2a541', '#c8452c', '#d9902f'] }], 'leaves', ['signs', { colors: ['#ffcf7a', '#eea05f', '#ffd27a'], bg: '#3b2a4f' }]],
+    features: [['sun', { x: 760, y: 150, r: 22, color: '#ffcf7a', glow: 0.22, fixed: true }], ['trees', { trunk: '#4a2e1c', canopy: ['#e8743b', '#f2a541', '#c8452c', '#d9902f'] }], 'leaves', ['signs', { colors: ['#ffcf7a', '#eea05f', '#ffd27a'], bg: '#3b2a4f' }]],
     pill: { bg: '#3b2a4f', fg: '#ffcf7a' }, right: 'autumn · {repos} repos',
   },
   {
