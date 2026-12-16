@@ -117,6 +117,20 @@ function skySpot(ctx, key, o) {
 }
 const discBox = ({ x, y, r }) => [{ x0: x - r - 3, x1: x + r + 3, y0: y - r - 3, y1: y + r + 3 }];
 
+// Roofs that get a crane: repos created in the last 30 days, unless they
+// launched a release rocket this week.
+export function hasCrane(b, todayISO) {
+  const today = Date.parse((todayISO || '2000-01-01') + 'T12:00:00Z'), DAY = 864e5;
+  const recent = (iso, days) => !!iso && (today - Date.parse(iso)) / DAY <= days && (today - Date.parse(iso)) >= -DAY;
+  return b.w >= 20 && recent(b.repo?.created_at, 30) && !recent(b.repo?.last_release_at, 7.5);
+}
+function craneSpots(ctx) {
+  if (ctx.cranes) return ctx.cranes;
+  return (ctx.cranes = (ctx.city || []).filter((b) => hasCrane(b, ctx.data.today))
+    .map((b) => ({ b, m: r1(b.x + 6), L: r1(Math.min(b.w - 16, 30)), top: r1(b.y - 30), base: r1(b.y - 2) })));
+}
+export const isNewRepo = (ctx, b) => craneSpots(ctx).some((c) => c.b === b);
+
 export const FEATURES = {
   // ---------- sky ----------
   lightning: {
@@ -777,6 +791,53 @@ export const FEATURES = {
       return rail + E('g', { style: anim('tram', 26, { delay: 6 }) }, car);
     },
   },
+  crane: {
+    layer: 'mid',
+    // A construction crane on the roof of every repo created in the last 30
+    // days (a release rocket takes the roof instead, if it has one). Name
+    // signs keep out of its way.
+    reserve(ctx) { return craneSpots(ctx).map((c) => ({ x0: c.m - 11, x1: c.m + c.L + 3, y0: c.top - 5, y1: c.base })); },
+    draw(ctx) {
+      const col = ctx.t.crane || '#f5b301', ink = mixColor(col, 0.45);
+      return craneSpots(ctx).map(({ m, L, top, base }, k) => {
+        let s = '';
+        // lattice mast
+        s += E('path', { d: `M${m - 1.5} ${base}V${top}M${m + 1.5} ${base}V${top}`, stroke: col, 'stroke-width': 1 });
+        let z = '';
+        for (let y = base; y > top + 3; y -= 4) z += `M${m - 1.5} ${y}L${m + 1.5} ${y - 4}`;
+        s += E('path', { d: z, stroke: col, 'stroke-width': 0.6 });
+        // jib, counter-jib, cab and counterweight
+        s += E('path', { d: `M${m - 9} ${top}H${m + L}M${m} ${top - 5}L${m + L} ${top}M${m} ${top - 5}L${m - 9} ${top}`, stroke: col, 'stroke-width': 1, fill: 'none' });
+        s += E('rect', { x: m - 9, y: top, width: 4, height: 3.5, fill: ink });
+        s += E('rect', { x: m - 2.5, y: top + 1, width: 5, height: 4, rx: 0.8, fill: col });
+        // hook and load, swinging
+        const hx = r1(m + L * 0.72);
+        s += E('g', { style: `transform-box:view-box;transform-origin:${hx}px ${top}px;` + anim('sway', 3 + k * 0.4, { timing: 'ease-in-out' }) },
+          E('path', { d: `M${hx} ${top}v12`, stroke: ink, 'stroke-width': 0.6 }) + E('rect', { x: hx - 3, y: top + 12, width: 6, height: 3.5, fill: col }));
+        return E('g', { class: 'crane' }, s);
+      }).join('');
+    },
+  },
+  hills: {
+    layer: 'sky',
+    // Hills behind the city drawn from your contributions over the past
+    // year: one point per week, oldest on the left, this week on the right.
+    draw(ctx) {
+      const cal = ctx.data.calendar || [];
+      if (cal.length < 14) return '';
+      const weeks = [];
+      for (let i = cal.length; i > 0 && weeks.length < 53; i -= 7) weeks.unshift(cal.slice(Math.max(0, i - 7), i).reduce((a, d) => a + (d.count || 0), 0));
+      const max = Math.max(1, ...weeks), n = weeks.length;
+      const pts = weeks.map((w, i) => [r1(-10 + (i * 920) / (n - 1)), r1(210 - 40 - 100 * Math.sqrt(w / max))]);
+      let d = `M-10 211L${pts[0][0]} ${pts[0][1]}`;
+      for (let i = 1; i < n; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; d += `Q${x0} ${y0} ${r1((x0 + x1) / 2)} ${r1((y0 + y1) / 2)}`; }
+      d += `L${pts[n - 1][0]} ${pts[n - 1][1]}L910 211Z`;
+      const { t } = ctx, light = t.mode === 'light';
+      const fill = t.hills || mixColor(ctx.skyAt(120), light ? 0.16 : 0.3, light ? '#000000' : '#ffffff');
+      const ridge = d.replace(/L910 211Z$/, '').replace(/^M-10 211L/, 'M');
+      return E('g', { class: 'hills', opacity: light ? 0.5 : 0.55 }, E('path', { d, fill }) + E('path', { d: ridge, fill: 'none', stroke: mixColor(fill, 0.25, '#ffffff'), 'stroke-width': 1 }));
+    },
+  },
   kaiju: {
     layer: 'back',
     // A giant monster stomping behind the skyline when your repos have 8 or
@@ -906,7 +967,7 @@ export const GROUNDS = {
     ctx.windows.forEach((w, i) => {
       if (i % 2) return;
       const y = 211 + (210 - w.y) * 0.32;
-      if (y < 257) s += E('rect', { x: w.x, y, width: w.s, height: 2.5, fill: w.c, opacity: 0.4, ...wob(i) });
+      if (y < 257) s += E('rect', { x: w.x, y, width: w.s, height: 2.5, fill: w.c, opacity: ctx.asleep ? 0.2 : 0.4, ...wob(i) });
     });
     return s;
   },

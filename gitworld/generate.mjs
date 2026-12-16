@@ -24,6 +24,7 @@ import { fetchRaw, derive } from './src/data.mjs';
 import { demoRaw } from './src/demo.mjs';
 import { selectThemes, localDate } from './src/select.mjs';
 import { checkSvg } from './src/check.mjs';
+import { cityState, commitMessage } from './src/summary.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -84,7 +85,13 @@ for (const [mode, name] of [['dark', pick.dark], ['light', pick.light]]) {
 }
 // Keep only the current versions.
 for (const f of readdirSync(liveDir)) if (!Object.values(liveFiles).includes(f)) unlinkSync(join(liveDir, f));
-writeFileSync(join(out, 'themes.json'), JSON.stringify({ user: data.username, date: today, live: pick, themes: THEMES.map((t) => ({ name: t.name, label: t.label, mode: t.mode || 'dark' })) }, null, 2));
+// What changed since the last redraw, for the bot's commit message.
+const statePath = join(out, 'themes.json');
+let prevState = null;
+try { prevState = JSON.parse(readFileSync(statePath, 'utf8')).state || null; } catch {}
+const state = useDemo ? null : cityState(data);
+if (state && process.env.RUNNER_TEMP) writeFileSync(join(process.env.RUNNER_TEMP, 'gitworld-commit.txt'), commitMessage(prevState, state));
+writeFileSync(statePath, JSON.stringify({ user: data.username, date: today, live: pick, themes: THEMES.map((t) => ({ name: t.name, label: t.label, mode: t.mode || 'dark' })), ...(state ? { state } : {}) }, null, 2));
 
 // THEMES.md: a gallery page anyone can browse on GitHub, kept in sync with the code.
 const rel = (cfg.output_dir || 'assets/gitworld').replace(/^\.?\/*/, '');

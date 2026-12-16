@@ -1,0 +1,55 @@
+// What changed in the city since the last redraw, for the bot's commit
+// message. Built from public facts only: public repo names and counts,
+// never a private repo's name or id.
+import { layoutCity, lastPushed } from './render.mjs';
+import { hasCrane } from './features.mjs';
+
+export function cityState(data) {
+  const city = layoutCity(data), pub = (b) => !b.repo.private && !b.repo.profile;
+  const cal = data.calendar || [], today = cal.find((d) => d.date === data.today)?.count || 0;
+  const visit = lastPushed(city);
+  return {
+    contributions: data.contributions || 0,
+    streak: data.streak || 0,
+    lamps: cal.slice(-7).filter((d) => d.count > 0).length,
+    awake: today > 0,
+    named: city.filter(pub).map((b) => b.repo.name).sort(),
+    unnamed: city.filter((b) => !pub(b)).length,
+    cranes: city.filter((b) => pub(b) && hasCrane(b, data.today)).map((b) => b.repo.name).sort(),
+    privateCranes: city.filter((b) => !pub(b) && hasCrane(b, data.today)).length,
+    visit: visit ? (pub(visit) ? visit.repo.name : 'a private repo') : null,
+    issues: data.issues || 0,
+    prs: data.prs || 0,
+  };
+}
+
+const list = (names) => (names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+export function commitMessage(prev, next) {
+  const fallback = 'chore: redraw gitworld city';
+  if (!prev) return fallback;
+  const out = [];
+  const d = next.contributions - (prev.contributions || 0);
+  if (d > 0) out.push(`+${d} contribution${d === 1 ? '' : 's'}`);
+  if (!prev.awake && next.awake) out.push('lights on');
+  if (next.streak !== prev.streak) out.push(next.streak === 0 ? 'streak ended' : `${next.streak}-day streak`);
+  if (next.lamps !== prev.lamps) out.push(`${next.lamps} lamp${next.lamps === 1 ? '' : 's'} lit`);
+  const joined = next.named.filter((n) => !(prev.named || []).includes(n)), left = (prev.named || []).filter((n) => !next.named.includes(n));
+  if (joined.length) out.push(`${list(joined)} joined the street`);
+  if (left.length) out.push(`${list(left)} left the street`);
+  const up = next.cranes.filter((n) => !(prev.cranes || []).includes(n)), down = (prev.cranes || []).filter((n) => !next.cranes.includes(n) && next.named.includes(n));
+  if (up.length) out.push(`crane up on ${list(up)}`);
+  if (down.length) out.push(`crane down on ${list(down)}`);
+  if (next.privateCranes > (prev.privateCranes || 0)) out.push('crane up on a private repo');
+  if (next.visit && next.visit !== prev.visit) out.push(`walker visits ${next.visit}`);
+  if (next.issues !== (prev.issues || 0)) out.push(`${next.issues} open issue${next.issues === 1 ? '' : 's'}`);
+  if (next.prs !== (prev.prs || 0)) out.push(`${next.prs} open pull request${next.prs === 1 ? '' : 's'}`);
+  if (!out.length) return fallback;
+  let subject = 'chore(city): ';
+  for (const [i, part] of out.entries()) {
+    const add = (i ? ', ' : '') + part;
+    if ((subject + add).length > 72) { subject += ', …'; break; }
+    subject += add;
+  }
+  return out.length > 1 ? `${subject}\n\n${out.map((x) => `- ${x}`).join('\n')}\n` : subject + '\n';
+}

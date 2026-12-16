@@ -24,12 +24,14 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **Name sign:** public repos show their name on a sign held up on a rod above the roof, so it never covers a window; a long name wraps onto two lines (long names are shortened). Private repos and this profile repo have no name.
 
 **Windows**
+- **The city sleeps until I contribute:** until my first contribution of the day, the windows are dimmed and don't glow. Once I contribute, every light comes on.
 - **Every window is one day** of that repo. Read a building like a calendar: the bottom-left window is the oldest day, then left to right along each floor and floor by floor upward. The top-right window is today.
 - **A lit window** means I committed to that repo that day. The more commits that day (1, 2–3, 4–6, 7+), the stronger its colour. Dark windows are days without commits.
 - **Today's window flickers** if I committed today. Bigger buildings show more days.
 - If a repo's daily history isn't available, its lights rise from the ground floor as high as the repo is recent instead.
 
 **On the rooftops**
+- **A construction crane** stands on any repo I created in the last 30 days.
 - **An antenna with a blinking light** (on the roof's right corner) means that repo has open issues. The more issues, the faster it blinks. No antenna means no open issues.
 
 **Big moments** (they only show up when the data says so)
@@ -37,6 +39,9 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **A tram** along the bottom edge: one carriage per open pull request (up to 6). Underwater shows them as submarines instead.
 - **A giant monster** stomping behind the skyline: my repos have 8 or more open issues between them.
 - **A dragon** flying over the city: I've kept a streak of 7 days or more.
+
+**Behind the city**
+- **The hills** are my contributions over the past year, one point per week: oldest on the left, this week on the right. Busy weeks are peaks.
 
 **On the street**
 - **The little creatures** are open issues on my public repos (up to 6).

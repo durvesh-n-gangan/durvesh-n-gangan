@@ -1,10 +1,10 @@
 // Scene renderer: turns (theme, data) into one standalone animated SVG.
 import { E, anim, pick, rng, hash, textW, twinkle, clamp, esc, r1 } from './svg.mjs';
-import { FEATURES, GROUNDS, SIGN } from './features.mjs';
+import { FEATURES, GROUNDS, SIGN, isNewRepo } from './features.mjs';
 import { backdrop } from './backdrops.mjs';
 
 export const W = 900, H = 260, GY = 210;
-const EVENTS = ['tram', 'kaiju', 'dragon'];
+const EVENTS = ['tram', 'kaiju', 'dragon', 'crane'];
 
 // Blend two hex colours: t = 0 gives a, t = 1 gives b.
 function mixHex(a, b, t) {
@@ -156,7 +156,8 @@ export function describe(data, label) {
   return `${data.username}'s GitWorld${label ? ` (${label})` : ''}: an animated city drawn from their GitHub activity. ` +
     `${plural(n, 'building')} for the ${n === total ? '' : `${n} most recently pushed of `}${plural(total, 'repository', 'repositories')}. ` +
     `${plural(data.contributions || 0, 'contribution')} in the last year, a ${data.streak || 0}-day streak, and contributions on ${week} of the last 7 days (${plural(week, 'streetlamp')} lit). ` +
-    `${plural(data.issues || 0, 'open issue')}, ${plural(data.prs || 0, 'open pull request')}.`;
+    `${plural(data.issues || 0, 'open issue')}, ${plural(data.prs || 0, 'open pull request')}.` +
+    ((data.calendar || []).find((d) => d.date === data.today)?.count ? '' : ' The lights are dimmed until the first contribution of the day.');
 }
 
 function fmt(tpl, d) {
@@ -210,7 +211,7 @@ function drawLamps(t, ctx) {
 // the repo you pushed to most recently (its door lights up while you're
 // inside), come back out and walk off to the right. Your profile repo is
 // skipped: the bot pushes to it every hour.
-function lastPushed(city) {
+export function lastPushed(city) {
   let best = null, bt = -Infinity;
   for (const b of city) {
     const ts = Date.parse(b.repo?.pushed_at);
@@ -303,6 +304,8 @@ export function render(themeIn, data) {
   // (Stars come from the same random stream as the windows: keep the calls
   // even when a painted backdrop has its own stars, so nothing reshuffles.)
   if (t.stars) for (let i = 0; i < 60; i++) { const st = E('circle', { cx: R() * W, cy: R() * 150, r: R() < 0.15 ? 1.5 : 0.8, fill: t.stars, class: 'tw', style: twinkle(R, 2, 3) }); if (!t.backdrop) p.push(st); }
+  // Hills from your year of contributions sit behind the sun, moon and city.
+  if (on('hills')) p.push(FEATURES.hills.draw(ctx));
   p.push(layer('sky'));
 
   // far skyline (same shape in every theme), with a fainter, taller layer
@@ -338,6 +341,10 @@ export function render(themeIn, data) {
   const density = clamp(t.lit * 1.9, 0.35, 0.95);
   const released = (r) => on('rocket') && r?.last_release_at && (todayMs - Date.parse(r.last_release_at)) / DAY <= 7.5;
   const glow = {}; // lit windows that glow, by colour (dark rich themes)
+  // The city sleeps until your first contribution of the day: lit windows
+  // stay dimmed and don't glow; once you contribute, every light comes on.
+  const todayN = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
+  const asleep = (ctx.asleep = on('lights') && todayN === 0);
   for (const b of city) {
     b.fill = t.buildings === 'language' ? (b.repo?.language_color || pick(R, t.fillers)) : pick(R, t.buildings);
     p.push(E('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: b.fill }));
@@ -366,9 +373,9 @@ export function render(themeIn, data) {
           if (floor <= level + (R() - 0.5) * 0.18 && R() < density) { c = pick(R, t.win); flick = late && floor > 0.7 && R() < 0.6; }
         }
         if (c) {
-          p.push(E('rect', { x: wx, y: wy, width: ws, height: ws * 1.25, fill: c, class: flick ? 'tw' : undefined, style: flick ? 'animation-duration:1.6s' : undefined }));
+          p.push(E('rect', { x: wx, y: wy, width: ws, height: ws * 1.25, fill: c, class: flick ? 'tw' : undefined, style: flick ? 'animation-duration:1.6s' : undefined, opacity: asleep ? 0.5 : undefined }));
           ctx.windows.push({ x: wx, y: wy, s: ws, c });
-          if (rich && t.mode !== 'light' && !flick) glow[c] = (glow[c] || '') + `M${r1(wx)} ${r1(wy)}h${r1(ws)}v${r1(ws * 1.25)}h${r1(-ws)}z`;
+          if (rich && t.mode !== 'light' && !flick && !asleep) glow[c] = (glow[c] || '') + `M${r1(wx)} ${r1(wy)}h${r1(ws)}v${r1(ws * 1.25)}h${r1(-ws)}z`;
         } else if (t.dwin) p.push(E('rect', { x: wx, y: wy, width: ws, height: ws * 1.25, fill: t.dwin }));
       });
       if (rich || released(b.repo)) {
@@ -377,7 +384,7 @@ export function render(themeIn, data) {
         // rod, the right corner the issue antenna).
         if (rich) p.push(E('rect', { x: b.x - 1, y: b.y - 2, width: b.w + 2, height: 3, fill: mixHex(b.fill, '#ffffff', 0.2) }));
         b.deco = 2;
-        const kind = rich && b.w >= 24 ? Math.floor(DR() * 4) : 0, x0 = b.x + 3, ink = mixHex(b.fill, '#000000', 0.35), lite = mixHex(b.fill, '#ffffff', 0.25);
+        const kind0 = rich && b.w >= 24 ? Math.floor(DR() * 4) : 0, kind = on('crane') && isNewRepo(ctx, b) ? 0 : kind0, x0 = b.x + 3, ink = mixHex(b.fill, '#000000', 0.35), lite = mixHex(b.fill, '#ffffff', 0.25);
         if (released(b.repo)) {
           // This repo published a release in the last 7 days: a rocket
           // launches from its roof, again and again.

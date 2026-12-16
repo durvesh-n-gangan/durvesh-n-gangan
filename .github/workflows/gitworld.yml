@@ -78,7 +78,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A assets/gitworld THEMES.md gitworld.config.json README.md
-          git diff --cached --quiet || git commit -m "chore: redraw gitworld city"
+          # the generator writes a message saying what changed (public facts only)
+          msg="$RUNNER_TEMP/gitworld-commit.txt"
+          if ! git diff --cached --quiet; then
+            if [ -s "$msg" ]; then git commit -F "$msg"; else git commit -m "chore: redraw gitworld city"; fi
+          fi
           # main may have moved while drawing (e.g. you edited the README); catch up, then push
           git pull --rebase -X theirs || true
           git push

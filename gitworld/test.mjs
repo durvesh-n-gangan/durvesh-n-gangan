@@ -231,6 +231,37 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('streetlamps, walker and alt text checked in every theme');
 }
 
+// Round 2: cranes on repos created in the last 30 days, windows dimmed until
+// today's first contribution, hills from the year, and a commit message that
+// says what changed without naming private repos.
+{
+  const { layoutCity } = await import('./src/render.mjs');
+  const { cityState, commitMessage } = await import('./src/summary.mjs');
+  const today = '2026-11-15', day = (back) => new Date(Date.parse(today + 'T12:00:00Z') - back * 864e5).toISOString().slice(0, 10);
+  const cal = (todayCount) => Array.from({ length: 120 }, (_, i) => ({ date: day(119 - i), count: i === 119 ? todayCount : i % 4 }));
+  const repo = (name, created, pushed) => ({ name, fork: false, stars: 0, size_kb: 800, created_at: created + 'T00:00:00Z', pushed_at: pushed + 'T00:00:00Z' });
+  const repos = [repo('old-one', '2025-01-01', '2026-11-01'), repo('brand-new', '2026-11-01', '2026-11-14')];
+  const priv = [{ id: 'secret99', size_kb: 900, stars: 0, open_issues: 0, created_at: '2026-11-10T00:00:00Z', pushed_at: '2026-11-12T00:00:00Z' }];
+  const mk = (todayCount) => derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 50, calendar: cal(todayCount), repos, recent_commits: [], languages: [], private_towers: priv }, { todayISO: today });
+  const awake = mk(2), asleep = mk(0);
+  for (const t of THEMES) {
+    const a = render(t, awake), z = render(t, asleep);
+    const cranes = (a.match(/class="crane"/g) || []).length;
+    if (cranes !== 2) { fails++; console.error(`FAIL ${t.name}: expected cranes on brand-new and the new private repo, got ${cranes}`); }
+    if (!/class="hills"/.test(a)) { fails++; console.error(`FAIL ${t.name}: no hills`); }
+    const winDim = /width="\d(\.\d)?" height="\d(\.\d)?" fill="#[0-9a-f]+"( class="tw" style="[^"]*")? opacity="0.5"\/>/g;
+    const dim = (z.match(winDim) || []).length;
+    if (!dim || winDim.test(a)) { fails++; console.error(`FAIL ${t.name}: windows should dim only before today's first contribution (${dim})`); }
+  }
+  const s0 = cityState(asleep), s1 = cityState({ ...awake, contributions: 53, streak: 4 });
+  const msg = commitMessage({ ...s0, named: ['old-one'], cranes: [] }, s1);
+  for (const want of ['+3 contributions', 'lights on', '4-day streak', 'brand-new joined the street', 'crane up on brand-new']) if (!msg.includes(want)) { fails++; console.error(`FAIL commit message missing "${want}": ${msg}`); }
+  if (/secret99/.test(msg + JSON.stringify(s1))) { fails++; console.error('FAIL commit message or saved state names a private repo'); }
+  if (!msg.split('\n')[0].startsWith('chore(city): ') || msg.split('\n')[0].length > 74) { fails++; console.error(`FAIL bad subject line: ${msg.split('\n')[0]}`); }
+  if (commitMessage(null, s1) !== 'chore: redraw gitworld city' || commitMessage(s1, s1) !== 'chore: redraw gitworld city') { fails++; console.error('FAIL unchanged city should keep the plain message'); }
+  console.log('cranes, dimmed lights, hills and commit messages checked');
+}
+
 // Buildings stand in creation order: oldest left, newest right, public and
 // private mixed by date; a new repo appears at the right end.
 {
