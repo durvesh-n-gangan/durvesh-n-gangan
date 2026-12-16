@@ -314,18 +314,19 @@ function drawCars(t, ctx) {
         E('path', { d: `M2.6 ${y(b, 21.6)}q3.6 4 7.4 -1z`, fill: shine }) + E('rect', { x: 29.4, y: y(b, 11.6), width: 1.6, height: 1.8, fill: light }) +
         [6, 16, 26].map((wx) => wheel(wx, 3.4)).join('');
     } else {
-      // a hatchback seen from the side, nose to the right: wheels in their
-      // arches, a sloped windscreen and rear window, two doors, lights
-      const shell = `M0.8 ${y(b, 3)}V${y(b, 7.6)}Q0.8 ${y(b, 9)} 2.4 ${y(b, 9.2)}L9 ${y(b, 9.6)}L12.5 ${y(b, 13.6)}Q13 ${y(b, 14.2)} 13.8 ${y(b, 14.2)}H21Q21.8 ${y(b, 14.2)} 22.4 ${y(b, 13.6)}` +
-        `L25.8 ${y(b, 9.8)}L31.6 ${y(b, 9)}Q33.4 ${y(b, 8.7)} 33.4 ${y(b, 7)}V${y(b, 3)}H30.3A3.8 3.8 0 0 0 22.7 ${y(b, 3)}H11.3A3.8 3.8 0 0 0 3.7 ${y(b, 3)}Z`;
+      // a car seen from the side, nose to the right: a long bonnet in front
+      // with the headlight, the cabin set back, a short boot behind with the
+      // brake light; wheels in their arches, two doors
+      const shell = `M0.8 ${y(b, 3)}V${y(b, 8.2)}Q0.8 ${y(b, 9.6)} 2.2 ${y(b, 9.8)}L4.6 ${y(b, 10)}L7.6 ${y(b, 13.6)}Q8.1 ${y(b, 14.2)} 8.9 ${y(b, 14.2)}H17.4Q18.2 ${y(b, 14.2)} 18.8 ${y(b, 13.6)}` +
+        `L22.6 ${y(b, 9.8)}L31.6 ${y(b, 9)}Q33.4 ${y(b, 8.7)} 33.4 ${y(b, 7)}V${y(b, 3)}H30.3A3.8 3.8 0 0 0 22.7 ${y(b, 3)}H11.3A3.8 3.8 0 0 0 3.7 ${y(b, 3)}Z`;
       g = E('path', { d: shell, fill: body }) +
-        E('path', { d: `M13.4 ${y(b, 9.8)}L15.6 ${y(b, 13.1)}H18.2V${y(b, 9.8)}Z`, fill: glass }) +
-        E('path', { d: `M19.2 ${y(b, 9.8)}V${y(b, 13.1)}H21.5L24.5 ${y(b, 9.8)}Z`, fill: glass }) +
-        E('path', { d: `M14.2 ${y(b, 14.1)}H20.8`, stroke: shine, 'stroke-width': 0.6 }) +
-        E('path', { d: `M12.4 ${y(b, 9.6)}V${y(b, 4)}M18.7 ${y(b, 9.8)}V${y(b, 3.2)}M25.2 ${y(b, 9.7)}V${y(b, 4.4)}M1 ${y(b, 4.4)}H3.6M11.4 ${y(b, 3.6)}H22.6M30.4 ${y(b, 4.4)}H33.2`, stroke: dark, 'stroke-width': 0.45, fill: 'none' }) +
-        E('rect', { x: 15.8, y: y(b, 8.6), width: 1.6, height: 0.5, rx: 0.25, fill: dark }) + E('rect', { x: 22.2, y: y(b, 8.6), width: 1.6, height: 0.5, rx: 0.25, fill: dark }) +
-        E('rect', { x: 24.6, y: y(b, 10.6), width: 1.6, height: 1.1, rx: 0.4, fill: dark }) +
-        E('rect', { x: 32.1, y: y(b, 8.2), width: 1.3, height: 1.5, rx: 0.3, fill: light }) + E('rect', { x: 0.8, y: y(b, 8.1), width: 1, height: 1.8, rx: 0.3, fill: '#ff4d4d' }) +
+        E('path', { d: `M8.5 ${y(b, 9.8)}L10.6 ${y(b, 13.1)}H13.6V${y(b, 9.8)}Z`, fill: glass }) +
+        E('path', { d: `M14.6 ${y(b, 9.8)}V${y(b, 13.1)}H17.9L21.2 ${y(b, 9.8)}Z`, fill: glass }) +
+        E('path', { d: `M9.2 ${y(b, 14.1)}H17`, stroke: shine, 'stroke-width': 0.6 }) +
+        E('path', { d: `M7.9 ${y(b, 9.6)}V${y(b, 6.8)}M14.1 ${y(b, 9.8)}V${y(b, 3.2)}M22.4 ${y(b, 9.7)}V${y(b, 4.4)}M1 ${y(b, 4.4)}H3.6M11.4 ${y(b, 3.6)}H22.6M30.4 ${y(b, 4.4)}H33.2`, stroke: dark, 'stroke-width': 0.45, fill: 'none' }) +
+        E('rect', { x: 11.4, y: y(b, 8.6), width: 1.6, height: 0.5, rx: 0.25, fill: dark }) + E('rect', { x: 19.4, y: y(b, 8.6), width: 1.6, height: 0.5, rx: 0.25, fill: dark }) +
+        E('rect', { x: 21.3, y: y(b, 10.6), width: 1.6, height: 1.1, rx: 0.4, fill: dark }) +
+        E('rect', { x: 32.1, y: y(b, 8.2), width: 1.3, height: 1.5, rx: 0.3, fill: light }) + E('rect', { x: 0.8, y: y(b, 8.6), width: 1, height: 1.8, rx: 0.3, fill: '#ff4d4d' }) +
         (night ? E('path', { d: `M33.6 ${y(b, 7.4)}l18 -3.4v7z`, fill: light, opacity: 0.18 }) : '') +
         [7.5, 26.5].map((cx) => E('path', { d: `M${cx - 3.7} ${y(b, 3)}A3.7 3.7 0 0 1 ${cx + 3.7} ${y(b, 3)}Z`, fill: '#0d1117', opacity: 0.75 })).join('') + // dark wheel arches
         wheel(7.5, 2.9) + wheel(26.5, 2.9);
