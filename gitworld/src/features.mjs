@@ -127,7 +127,7 @@ export function hasCrane(b, todayISO) {
 function craneSpots(ctx) {
   if (ctx.cranes) return ctx.cranes;
   return (ctx.cranes = (ctx.city || []).filter((b) => hasCrane(b, ctx.data.today))
-    .map((b) => ({ b, m: r1(b.x + 6), L: r1(Math.min(b.w - 16, 30)), top: r1(b.y - 30), base: r1(b.y - 2) })));
+    .map((b) => { const left = b.x > 40; return { b, left, m: r1(left ? b.x + 3 : b.x + b.w - 3), L: 26, top: r1(b.y - 28), base: r1(b.y - 2) }; }));
 }
 export const isNewRepo = (ctx, b) => craneSpots(ctx).some((c) => c.b === b);
 
@@ -796,10 +796,11 @@ export const FEATURES = {
     // A construction crane on the roof of every repo created in the last 30
     // days (a release rocket takes the roof instead, if it has one). Name
     // signs keep out of its way.
-    reserve(ctx) { return craneSpots(ctx).map((c) => ({ x0: c.m - 11, x1: c.m + c.L + 3, y0: c.top - 5, y1: c.base })); },
+    reserve(ctx) { return craneSpots(ctx).map((c) => (c.left ? { x0: c.m - c.L - 3, x1: c.m + 4, y0: c.top - 6, y1: c.base } : { x0: c.m - 4, x1: c.m + c.L + 3, y0: c.top - 6, y1: c.base })); },
     draw(ctx) {
       const col = ctx.t.crane || '#f5b301', ink = mixColor(col, 0.45);
-      return craneSpots(ctx).map(({ m, L, top, base }, k) => {
+      return craneSpots(ctx).map(({ m, L, top, base, left }, k) => {
+        const g = left ? -1 : 1; // the jib reaches outward, off this roof
         let s = '';
         // lattice mast
         s += E('path', { d: `M${m - 1.5} ${base}V${top}M${m + 1.5} ${base}V${top}`, stroke: col, 'stroke-width': 1 });
@@ -807,11 +808,11 @@ export const FEATURES = {
         for (let y = base; y > top + 3; y -= 4) z += `M${m - 1.5} ${y}L${m + 1.5} ${y - 4}`;
         s += E('path', { d: z, stroke: col, 'stroke-width': 0.6 });
         // jib, counter-jib, cab and counterweight
-        s += E('path', { d: `M${m - 9} ${top}H${m + L}M${m} ${top - 5}L${m + L} ${top}M${m} ${top - 5}L${m - 9} ${top}`, stroke: col, 'stroke-width': 1, fill: 'none' });
-        s += E('rect', { x: m - 9, y: top, width: 4, height: 3.5, fill: ink });
+        s += E('path', { d: `M${m} ${top}H${m + g * L}M${m} ${top - 5}L${m + g * L} ${top}M${m} ${top - 5}V${top}`, stroke: col, 'stroke-width': 1, fill: 'none' });
+        s += E('rect', { x: left ? m : m - 3, y: top - 3, width: 3, height: 3, fill: ink });
         s += E('rect', { x: m - 2.5, y: top + 1, width: 5, height: 4, rx: 0.8, fill: col });
         // hook and load, swinging
-        const hx = r1(m + L * 0.72);
+        const hx = r1(m + g * L * 0.72);
         s += E('g', { style: `transform-box:view-box;transform-origin:${hx}px ${top}px;` + anim('sway', 3 + k * 0.4, { timing: 'ease-in-out' }) },
           E('path', { d: `M${hx} ${top}v12`, stroke: ink, 'stroke-width': 0.6 }) + E('rect', { x: hx - 3, y: top + 12, width: 6, height: 3.5, fill: col }));
         return E('g', { class: 'crane' }, s);
@@ -828,7 +829,12 @@ export const FEATURES = {
       const weeks = [];
       for (let i = cal.length; i > 0 && weeks.length < 53; i -= 7) weeks.unshift(cal.slice(Math.max(0, i - 7), i).reduce((a, d) => a + (d.count || 0), 0));
       const max = Math.max(1, ...weeks), n = weeks.length;
-      const pts = weeks.map((w, i) => [r1(-10 + (i * 920) / (n - 1)), r1(210 - 40 - 100 * Math.sqrt(w / max))]);
+      // Each week blends with two weeks either side, so busy stretches read
+      // as rounded hills rather than spikes.
+      const v = weeks.map((w) => Math.sqrt(w / max)), K = [1, 2, 3, 2, 1];
+      const sm = v.map((_, i) => K.reduce((a, k, j) => a + k * v[clamp(i + j - 2, 0, n - 1)], 0) / 9);
+      const top = Math.max(1e-6, ...sm);
+      const pts = sm.map((x, i) => [r1(-10 + (i * 920) / (n - 1)), r1(210 - 40 - 100 * (x / top))]);
       let d = `M-10 211L${pts[0][0]} ${pts[0][1]}`;
       for (let i = 1; i < n; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; d += `Q${x0} ${y0} ${r1((x0 + x1) / 2)} ${r1((y0 + y1) / 2)}`; }
       d += `L${pts[n - 1][0]} ${pts[n - 1][1]}L910 211Z`;
