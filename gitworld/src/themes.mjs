@@ -3,7 +3,7 @@
 //
 // backdrop: '<name>' paints gitworld/art/<name>.jpg behind the city.
 // rich: false keeps it flat.
-// events: { tram: false } switches a big moment off (tram, kaiju, dragon, rocket).
+// events: { tram: false } switches a big moment off (tram, subway, kaiju, dragon, rocket).
 // Label placeholders: {user} {contributions} {streak} {repos} {stars}
 // {followers} {issues} {prs} {week} {lang} {year} {month} {last}
 

@@ -801,14 +801,13 @@ export const FEATURES = {
   // with events: { name: false }). Each appears only when its data says so.
   tram: {
     layer: 'street',
-    // A tram on its own track along the bottom edge: one carriage per open
-    // pull request across your repos (up to 6). No open PRs, no tram.
+    // A tram on rails along the road: one carriage per open pull request
+    // across your repos (up to 6). No open PRs, no tram.
     draw(ctx) {
       const n = Math.min(6, ctx.data.prs || 0);
       if (!n) return '';
-      const { t } = ctx, body = t.pill.fg, glass = t.pill.bg, y = 247;
-      let rail = E('path', { d: `M0 256.5h${view.W}`, stroke: mixColor(body, 0.5), 'stroke-width': 1 });
-      for (let x = 4; x < view.W; x += 12) rail += E('rect', { x, y: 255, width: 5, height: 3, fill: mixColor(body, 0.35) });
+      const { t } = ctx, body = t.pill.fg, glass = t.pill.bg, y = 236;
+      const rail = E('path', { d: `M0 246.5h${view.W}`, stroke: mixColor(body, 0.5), 'stroke-width': 1 });
       let car = '';
       for (let k = 0; k <= n; k++) {
         const x = k * 25, head = k === 0;
@@ -818,6 +817,39 @@ export const FEATURES = {
       }
       car += E('rect', { x: -3, y: y + 5, width: 3, height: 2, fill: '#fff6c2' });
       return rail + E('g', { style: anim('tram', 26, { delay: 6 }) }, car);
+    },
+  },
+  subway: {
+    layer: 'street',
+    // A subway in a tunnel under the street: one carriage per repo you
+    // pushed to in the last 7 days (up to 8; the profile repo doesn't count,
+    // the bot pushes to it every hour), and the more you contributed this
+    // week, the faster it runs. No pushes this week, no train.
+    draw(ctx) {
+      const { t, data } = ctx;
+      const all = [...(data.repos || []), ...(data.private_towers || [])];
+      const n = Math.min(8, all.filter((r) => !r.profile && r.days_since_push != null && r.days_since_push < 7).length);
+      if (!n) return '';
+      const week = (data.calendar || []).slice(-7).reduce((a, d) => a + (d.count || 0), 0);
+      const W = view.W, y0 = 248, car = 22, gap = 2, L = n * (car + gap) + 6;
+      const dur = r1(clamp(30 - week * 0.9, 9, 30) * (W + L) / (900 + 120));
+      const rock = t.far, tube = mixColor(rock, 0.62), edge = mixColor(rock, 0.25, t.mode === 'light' ? '#000000' : '#ffffff');
+      const light = t.lamp || '#ffe08a', body = mixColor(t.pill.fg, 0.2, '#9aa4b2'), stripe = t.beacon || '#ff5c5c';
+      // the tunnel: a cutaway under the street, with dim lamps in its roof
+      let s = E('rect', { x: 0, y: y0, width: W, height: 12, fill: tube }) + E('path', { d: `M0 ${y0}h${W}`, stroke: edge, 'stroke-width': 1 });
+      for (let x = 30; x < W; x += 75) s += E('rect', { x, y: y0 + 1, width: 3, height: 1.2, fill: light, opacity: 0.35 });
+      s += E('path', { d: `M0 258.5h${W}`, stroke: mixColor(rock, 0.4), 'stroke-width': 1 });
+      // the train, nose first to the right; a headlight lights the tunnel ahead
+      let tr = E('path', { d: `M${L - 6} 254l22 -3v7z`, fill: light, opacity: 0.25 });
+      for (let k = 0; k < n; k++) {
+        const x = k * (car + gap), nose = k === n - 1;
+        tr += E('path', { d: nose ? `M${x} 251h${car - 5}q5 0 5 4v3h-${car}z` : `M${x} 251h${car}v7h-${car}z`, fill: body });
+        tr += E('rect', { x, y: 256, width: car, height: 1, fill: stripe });
+        for (let j = 0; j < (nose ? 2 : 3); j++) tr += E('rect', { x: x + 3 + j * 6.5, y: 252.3, width: 4, height: 2.4, fill: light });
+        if (nose) tr += E('circle', { cx: x + car - 1, cy: 254.6, r: 0.9, fill: '#ffffff' });
+      }
+      ctx.css.push(`@keyframes subway{from{transform:translateX(${-L - 20}px)}to{transform:translateX(${W + 20}px)}}`);
+      return E('g', { class: 'subway', 'data-cars': n, 'data-week': week }, s + E('g', { style: anim('subway', dur, { delay: 2 }) }, tr));
     },
   },
   crane: {

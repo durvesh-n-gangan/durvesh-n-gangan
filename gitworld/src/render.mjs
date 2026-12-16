@@ -8,7 +8,7 @@ let W = 900; // the picture's width while render() runs (see view in svg.mjs)
 // The phone version: narrower, with fewer buildings, so the city and its
 // signs stay big enough to read on a phone screen.
 export const PHONE = { width: 420, buildings: 6 };
-const EVENTS = ['tram', 'kaiju', 'dragon', 'crane', 'heatmap', 'ivy'];
+const EVENTS = ['tram', 'subway', 'kaiju', 'dragon', 'crane', 'heatmap', 'ivy'];
 
 // Blend two hex colours: t = 0 gives a, t = 1 gives b.
 function mixHex(a, b, t) {

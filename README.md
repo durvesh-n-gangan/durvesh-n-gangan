@@ -40,7 +40,8 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 
 **Big moments** (they only show up when the data says so)
 - **A rocket** waiting on a roof and launching again and again: that repo published a release in the last 7 days (not in Mars colony, where the big rocket means a push).
-- **A tram** along the bottom edge: one carriage per open pull request (up to 6). Underwater shows them as submarines instead.
+- **A tram** on the road: one carriage per open pull request (up to 6). Underwater shows them as submarines instead.
+- **A subway** in a tunnel under the street: one carriage per repo I pushed to in the last 7 days (up to 8). The more I contributed this week, the faster it runs. No pushes this week, no train.
 - **A giant monster** stomping behind the skyline: my repos have 8 or more open issues between them.
 - **A dragon** flying over the city: I've kept a streak of 7 days or more.
 

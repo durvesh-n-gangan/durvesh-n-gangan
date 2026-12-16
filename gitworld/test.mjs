@@ -360,6 +360,26 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('creation order checked: oldest left, newest right, new repos join on the right');
 }
 
+// Round 8: the subway, one carriage per repo pushed in the last 7 days.
+{
+  const day = (n) => new Date(Date.parse(today + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10) + 'T09:00:00Z';
+  const rp = (name, ago, extra = {}) => ({ name, fork: false, stars: 0, size_kb: 400, created_at: '2025-01-01T00:00:00Z', pushed_at: day(ago), commit_days: [], ...extra });
+  const cal = (perDay) => Array.from({ length: 30 }, (_, i) => ({ date: day(29 - i).slice(0, 10), count: perDay }));
+  const mk = (repos, perDay, priv = []) => derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 50, calendar: cal(perDay), repos, recent_commits: [], languages: [], private_towers: priv }, { todayISO: today });
+  const busy = mk([rp('a', 0), rp('b', 3), rp('c', 6), rp('old', 9), rp('durvesh-n-gangan', 0, { profile: true })], 4, [{ id: 'p1', size_kb: 300, stars: 0, open_issues: 0, created_at: '2025-01-01T00:00:00Z', pushed_at: day(1), commit_days: [] }]);
+  const calm = mk([rp('a', 0), rp('b', 3), rp('c', 6), rp('old', 9)], 0);
+  const dur = (svg) => +(svg.match(/animation:subway ([\d.]+)s/) || [])[1];
+  for (const t of THEMES) {
+    const svg = render(t, busy), cars = (svg.match(/class="subway" data-cars="(\d+)"/) || [])[1];
+    if (cars !== '4') { fails++; console.error(`FAIL ${t.name}: subway should have 4 cars (a, b, c and the private repo), got ${cars}`); }
+    if (!(dur(svg) < dur(render(t, calm)))) { fails++; console.error(`FAIL ${t.name}: a busier week should run the subway faster`); }
+    if (/class="subway"/.test(render(t, mk([rp('old', 9)], 2)))) { fails++; console.error(`FAIL ${t.name}: no pushes this week should mean no subway`); }
+  }
+  const many = mk(Array.from({ length: 12 }, (_, i) => rp('r' + i, 1)), 2);
+  if ((render(THEMES[0], many).match(/class="subway" data-cars="(\d+)"/) || [])[1] !== '8') { fails++; console.error('FAIL subway should stop at 8 cars'); }
+  console.log('subway checked');
+}
+
 // Round 6: the narrow phone version and the link preview card.
 {
   const { layoutCity, PHONE } = await import('./src/render.mjs');

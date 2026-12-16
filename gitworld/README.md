@@ -70,7 +70,8 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Lit windows | One window = one day of that repo, read like a calendar (bottom-left = oldest, top-right = today). Lit = you committed that day; colour strength = commits that day (1, 2-3, 4-6, 7+), in the theme's colours (a theme can set its own 4 `levels`). Today's window flickers if you committed today. Repos whose daily history can't be read light up by how recently they were pushed |
 | Windows (github-light) | Your real contribution calendar, in GitHub's greens |
 | Moon phase (classic-blue) | Days since your last contribution, full moon = today. Name signs keep out of its way |
-| Tram (every theme but underwater, whose submarines already show them) | One carriage per open pull request across your repos (up to 6); no open PRs, no tram |
+| Tram (every theme but underwater, whose submarines already show them) | Runs along the road: one carriage per open pull request across your repos (up to 6); no open PRs, no tram |
+| Subway | Runs in a tunnel cut away under the street: one carriage per repo you pushed to in the last 7 days (up to 8; the profile repo doesn't count, since the bot pushes to it every hour). The more you contributed in the last 7 days, the faster it runs. No pushes this week, no train |
 | Giant monster behind the skyline (every theme) | Your repos have 8 or more open issues between them |
 | Dragon (every theme but underwater) | Your streak is 7 days or more |
 | Rocket on a roof (every theme but mars-colony, whose big rocket means a push) | That repo published a release in the last 7 days |
@@ -123,4 +124,4 @@ Then run `python3 -m http.server` in the repo folder and open `http://localhost:
 
 ## Add your own theme
 
-Copy any theme in `src/themes.mjs`, give it a new `name`, change the colors, and pick features from `src/features.mjs`. A theme can also set `backdrop: '<name>'` (a painting in `gitworld/art/`), `rich: false` to stay flat, or `events: { tram: false }` (`tram`, `kaiju`, `dragon`, `rocket`) to switch a big moment off. Add the name to the dropdown in `.github/workflows/gitworld.yml` if you want it there too.
+Copy any theme in `src/themes.mjs`, give it a new `name`, change the colors, and pick features from `src/features.mjs`. A theme can also set `backdrop: '<name>'` (a painting in `gitworld/art/`), `rich: false` to stay flat, or `events: { tram: false }` (`tram`, `subway`, `kaiju`, `dragon`, `rocket`) to switch a big moment off. Add the name to the dropdown in `.github/workflows/gitworld.yml` if you want it there too.
