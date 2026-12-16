@@ -6,7 +6,7 @@
   <img alt="durvesh-n-gangan's GitWorld (Winter night): an animated city drawn from their GitHub activity. 14 buildings for the 14 most recently pushed of 17 repositories. 194 contributions in the last year, a 3-day streak, and contributions on 3 of the last 7 days (3 streetlamps lit). 0 open issues, 0 open pull requests. Click to explore it and try other themes." src="./assets/gitworld/live/gitworld-dark-e599fc0afb.svg" width="100%">
 </picture>
 </a>
-<p align="right"><sub>Click the city to explore it: hover a building, open a repo, replay my year or try other themes</sub></p>
+<p align="right"><sub>Click the city to explore it: find a repo, open one, replay my year or try other themes</sub></p>
 
 ### Hi, I'm Durvesh Niranjan Gangan
 
@@ -71,6 +71,8 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 
 **Themes**
 - **Click the city** to open its page. There you can hover a building to see the repo's language, stars and last push, click it to open the repo, and press **Replay the year** to watch the city grow month by month.
+- **Find a repo** by name on that page: its building lights up, or the page tells you why it isn't on the street. **Copy link** shares exactly what you see (the theme and the repo you found).
+- **By keyboard:** press Tab to step into the city, then the arrow keys to walk from building to building; each one is read out with its details.
 - I pick the theme shown here. Click the city to try any of the 22 themes yourself, each with its own painted backdrop; that only changes your view and resets when you leave.
 - **On a phone** you see a narrower city with my 6 most recently pushed repos, so the names stay readable.
 - **Sharing the city page** link (on WhatsApp, LinkedIn, X…) shows a picture of the city, refreshed every week.

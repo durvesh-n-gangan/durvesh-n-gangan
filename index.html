@@ -92,8 +92,22 @@
   .tl input { flex: 1; min-width: 0; accent-color: var(--accent); }
   .play { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; white-space: nowrap; }
   .play:hover { border-color: var(--accent); }
+  .find { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .find label { position: relative; }
+  .find input { font: inherit; width: 220px; max-width: 70vw; padding: 6px 10px 6px 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .find input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .find svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; fill: var(--muted); }
+  .found { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; }
+  .found a { color: var(--accent); }
+  .copy { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; white-space: nowrap; }
+  .copy:hover { border-color: var(--accent); }
+  .keys { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .keys kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--panel); }
+  .hot .sel { outline: 3px solid var(--accent); background: rgba(255, 255, 255, 0.14); animation: pick 1.6s ease-in-out infinite; }
+  @keyframes pick { 50% { box-shadow: 0 0 0 5px rgba(88, 166, 255, 0.35); } }
+  @media (prefers-reduced-motion: reduce) { .hot .sel { animation: none; } }
   .tlLabel { min-width: 84px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-  @media (max-width: 600px) { .tlLabel { min-width: 0; } .card { flex-basis: 150px; } .search { margin-left: 0; width: 100%; } .search input { width: 100%; max-width: none; } }
+  @media (max-width: 600px) { .tlLabel { min-width: 0; } .find label, .find input { width: 100%; max-width: none; } .keys { display: none; } .card { flex-basis: 150px; } .search { margin-left: 0; width: 100%; } .search input { width: 100%; max-width: none; } }
 </style>
 </head>
 <body>
@@ -107,7 +121,7 @@
   <div class="stagewrap">
     <div class="stage">
       <img id="city" alt="">
-      <div class="hot" id="hot" role="group" aria-label="Buildings: hover for details, click to open the repo"></div>
+      <div class="hot" id="hot" role="group" aria-label="Buildings, left to right. Use the arrow keys to walk along the street; Enter opens the repo."></div>
       <div class="when" id="when" hidden></div>
       <button class="nav prev" id="prev" aria-label="Previous theme">‹</button>
       <button class="nav next" id="next" aria-label="Next theme">›</button>
@@ -119,6 +133,16 @@
     <input type="range" id="tl" min="0" max="12" value="12" step="1" aria-label="Month to show">
     <span class="tlLabel" id="tlLabel">Now</span>
   </div>
+  <div class="find">
+    <label>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.68 11.74a6 6 0 1 1 1.06-1.06l3.04 3.04a.75.75 0 1 1-1.06 1.06ZM11.5 7a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0Z"/></svg>
+      <input id="find" type="search" placeholder="Find a repo" aria-label="Find a repo in the city" autocomplete="off" list="repoNames">
+    </label>
+    <datalist id="repoNames"></datalist>
+    <span class="found" id="found" aria-live="polite"></span>
+    <button class="copy" id="copy" title="Copy a link to this view: the theme and the repo you found">Copy link</button>
+  </div>
+  <div class="keys">Keyboard: <kbd>Tab</kbd> into the city, then <kbd>←</kbd> <kbd>→</kbd> to walk from building to building, <kbd>Enter</kbd> to open one.</div>
 
   <div class="bar">
     <span class="now" id="now"></span>
@@ -172,6 +196,9 @@
       $('avatar').src = 'https://github.com/' + encodeURIComponent(info.user) + '.png?size=64';
       $('avatar').hidden = false;
     }
+    // A shared link can name a theme and a repo: #theme=noir&repo=AIFlow
+    const want = new URLSearchParams(location.hash.slice(1));
+    let ready = false, selected = null;
     // Owner's pick first, then the rest.
     const order = [themes.find((t) => t.name === owner), ...themes.filter((t) => t.name !== owner)].filter(Boolean);
     let current = owner;
@@ -245,6 +272,7 @@
       $('status').textContent = '';
       refreshOwnerUi();
       for (const c of cards) c.setAttribute('aria-pressed', String(c.dataset.name === name));
+      updateHash();
       const card = cards.find((c) => c.dataset.name === name);
       if (card && !fromCard) card.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     }
@@ -266,7 +294,7 @@
     });
     $('q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.target.value = ''; e.target.dispatchEvent(new Event('input')); } });
     document.addEventListener('keydown', (e) => {
-      if (e.target === $('q')) return;
+      if (e.target.tagName === 'INPUT' || $('hot').contains(e.target)) return;
       if (e.key === 'ArrowRight') step(1);
       if (e.key === 'ArrowLeft') step(-1);
     });
@@ -300,22 +328,102 @@
       const x = Math.min(Math.max(r.left - wrap.left + r.width / 2, half - 4), wrap.width - half + 4);
       tip.style.left = x + 'px'; tip.style.top = (r.top - wrap.top) + 'px';
     }
-    const hideTip = () => { $('tip').hidden = true; };
+    // A building found with the search (or named in a shared link) stays
+    // outlined, with its card showing whenever no other building is hovered.
+    let spots = [];
+    const selSpot = () => spots.find((x) => selected && x.b.name === selected);
+    // (On a phone the card would cover the signs, so there it's the outline only.)
+    const hideTip = () => { const sp = selSpot(); if (sp && !$('hot').hidden && !narrow.matches) tipFor(sp.b, sp.el); else $('tip').hidden = true; };
+    // What a screen reader hears on each building: the same facts as the card.
+    function said(b, i, n) {
+      const where = ' Building ' + (i + 1) + ' of ' + n + '.';
+      if (b.private) return 'A private repo; its details stay private.' + where;
+      const bits = [b.profile ? b.name + ' (this profile)' : b.name, b.language, (b.stars || 0) + (b.stars === 1 ? ' star' : ' stars')];
+      if (b.pushed) bits.push('last push ' + ago(b.pushed));
+      if (b.issues) bits.push(b.issues + (b.issues === 1 ? ' open issue' : ' open issues'));
+      if (b.ci) bits.push({ pass: 'checks passing', fail: 'checks failing', running: 'checks running' }[b.ci]);
+      return bits.filter(Boolean).join(', ') + '. Opens on GitHub.' + where;
+    }
     function hotspots() {
       $('hot').replaceChildren();
       const map = narrow.matches && city.phone ? city.phone : { width: 900, buildings: city.buildings }, k = map.width / 100;
-      for (const b of map.buildings) {
+      spots = map.buildings.map((b, i, all) => {
         const el = document.createElement(b.private ? 'span' : 'a');
-        if (b.private) { el.tabIndex = 0; el.setAttribute('aria-label', 'A private repo'); }
-        else { el.href = b.url; el.target = '_blank'; el.rel = 'noopener'; el.setAttribute('aria-label', b.name + ', open on GitHub'); }
+        if (!b.private) { el.href = b.url; el.target = '_blank'; el.rel = 'noopener'; }
+        el.setAttribute('aria-label', said(b, i, all.length));
+        // One stop for the Tab key; the arrow keys walk along the street.
+        el.tabIndex = i === 0 ? 0 : -1;
         Object.assign(el.style, { left: (b.x / k) + '%', top: (b.y / 2.6) + '%', width: (b.w / k) + '%', height: (b.h / 2.6) + '%' });
         el.addEventListener('mouseenter', () => tipFor(b, el));
-        el.addEventListener('focus', () => tipFor(b, el));
+        el.addEventListener('focus', () => { for (const x of spots) x.el.tabIndex = x.el === el ? 0 : -1; tipFor(b, el); });
         el.addEventListener('mouseleave', hideTip);
         el.addEventListener('blur', hideTip);
         $('hot').appendChild(el);
-      }
+        return { b, el };
+      });
+      const sp = selSpot();
+      for (const x of spots) x.el.classList.toggle('sel', x === sp);
+      if (sp) { sp.el.tabIndex = 0; spots[0].el.tabIndex = sp === spots[0] ? 0 : -1; hideTip(); }
     }
+    // The keyboard tour: ← → (or ↑ ↓) to the next building, Home and End
+    // to the ends of the street, Esc to step out.
+    $('hot').addEventListener('keydown', (e) => {
+      const i = spots.findIndex((x) => x.el === document.activeElement);
+      if (i < 0) return;
+      const j = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: spots.length - 1 }[e.key];
+      if (e.key === 'Escape') { document.activeElement.blur(); return; }
+      if (j === undefined) return;
+      e.preventDefault();
+      spots[Math.max(0, Math.min(spots.length - 1, j))].el.focus();
+    });
+    function select(name) {
+      selected = name || null;
+      const sp = selSpot();
+      for (const x of spots) x.el.classList.toggle('sel', x === sp);
+      if (sp) { for (const x of spots) x.el.tabIndex = x === sp ? 0 : -1; }
+      hideTip();
+      updateHash();
+    }
+    // The address bar always holds a link to this view, ready to share.
+    function updateHash() {
+      if (!ready) return;
+      const p = new URLSearchParams();
+      if (current !== owner) p.set('theme', current);
+      if (selected) p.set('repo', selected);
+      const h = p.toString();
+      history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+    }
+    // Find a repo: the best match by name (exact, then starts with, then
+    // contains). On the street it lights up; off it, the page says why.
+    const say = (...parts) => {
+      $('found').replaceChildren(...parts.map((x) => {
+        if (typeof x === 'string') return x;
+        const a = document.createElement('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = x.text; return a;
+      }));
+    };
+    function find(q) {
+      q = q.trim().toLowerCase();
+      if (!q) { select(null); say(''); return; }
+      if (!$('when').hidden) backToNow();
+      const names = [...city.buildings.filter((b) => !b.private).map((b) => b.name), ...(city.others || []).map((o) => o.name)];
+      const low = (n) => n.toLowerCase();
+      const hit = names.find((n) => low(n) === q) || names.find((n) => low(n).startsWith(q)) || names.find((n) => low(n).includes(q));
+      if (!hit) { select(null); say('No public repo matches that.'); return; }
+      const i = spots.findIndex((x) => x.b.name === hit);
+      if (i >= 0) { select(hit); say(hit + ' is building ' + (i + 1) + ' of ' + spots.length + ', counting from the left.'); return; }
+      select(null);
+      const wide = city.buildings.find((b) => b.name === hit), off = (city.others || []).find((o) => o.name === hit);
+      if (wide) { say(hit + " isn't in the phone view; it stands in the full city on a wider screen. ", { url: wide.url, text: 'Open it on GitHub ↗' }); return; }
+      say(hit + " isn't on the street right now: only the " + city.buildings.length + ' most recently pushed repos stand here' + (off.pushed ? ', and its last push was ' + ago(off.pushed) : '') + '. ', { url: off.url, text: 'Open it on GitHub ↗' });
+    }
+    $('find').addEventListener('input', (e) => { if (city) find(e.target.value); });
+    $('find').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.target.value = ''; find(''); } });
+    $('copy').onclick = async () => {
+      updateHash();
+      try { await navigator.clipboard.writeText(location.href); $('copy').textContent = 'Link copied'; }
+      catch { window.prompt('Copy this link:', location.href); }
+      setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1800);
+    };
     const frames = () => (city && city.timelapse && city.timelapse.frames) || [];
     const monthName = (f) => new Date(f.date + 'T12:00:00Z').toLocaleDateString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' });
     function stop() { if (playing) { clearInterval(playing); playing = null; } $('play').textContent = '▶ Replay the year'; }
@@ -325,12 +433,14 @@
       $('tl').value = frames().length; $('tlLabel').textContent = 'Now';
       $('when').hidden = true; $('hot').hidden = false;
       setPhone(narrow.matches);
+      hideTip();
     }
+    function backToNow() { const keep = current; stop(); $('city').src = src(keep); toNow(); }
     function frame(i) {
       const f = frames()[i];
-      if (!f) { const keep = current; toNow(); $('city').src = src(keep); return; }
-      hideTip();
+      if (!f) { backToNow(); return; }
       $('hot').hidden = true;
+      hideTip();
       setPhone(false); // the time-lapse frames are the wide city
       $('city').src = 'assets/gitworld/timelapse/' + f.file + bust;
       $('city').alt = 'The city at the end of ' + monthName(f);
@@ -348,13 +458,18 @@
       $('play').textContent = '❚❚ Pause';
       playing = setInterval(() => {
         i++;
-        if (i >= frames().length) { const keep = current; stop(); $('city').src = src(keep); toNow(); return; }
+        if (i >= frames().length) { backToNow(); return; }
         frame(i);
       }, 900);
     };
     fetch('assets/gitworld/city.json' + bust, { cache: 'no-store' }).then((r) => r.json()).then((c) => {
       city = c;
       hotspots();
+      for (const n of [...c.buildings.filter((b) => !b.private).map((b) => b.name), ...(c.others || []).map((o) => o.name)]) {
+        const o = document.createElement('option'); o.value = n; $('repoNames').appendChild(o);
+      }
+      ready = true;
+      if (want.get('repo')) { $('find').value = want.get('repo'); find(want.get('repo')); } else updateHash();
       // Turning a phone or resizing the window swaps the version.
       narrow.addEventListener('change', () => { hideTip(); hotspots(); show(current, true); });
       if (frames().length) {
@@ -362,9 +477,9 @@
         $('tlRow').hidden = false;
         $('play').title = 'Your city at the end of each month, in ' + c.timelapse.label;
       }
-    }).catch(() => {});
+    }).catch(() => { ready = true; updateHash(); });
 
-    show(owner);
+    show(themes.some((t) => t.name === want.get('theme')) ? want.get('theme') : owner);
   }).catch(() => { $('now').textContent = 'Could not load the themes. Try refreshing.'; });
 </script>
 </body>

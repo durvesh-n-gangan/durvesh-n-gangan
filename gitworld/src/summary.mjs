@@ -62,9 +62,14 @@ export function cityMap(data, timelapse, phone) {
     name: r.name, url: `https://github.com/${data.username}/${r.name}`, language: r.language || null, stars: r.stars || 0,
     pushed: r.pushed_at ? r.pushed_at.slice(0, 10) : null, issues: r.open_issues || 0, ci: r.ci || null, ...(r.profile ? { profile: true } : {}),
   };
+  const shown = new Set(layoutCity(data).filter((b) => !b.repo.private).map((b) => b.repo.name));
   return {
     user: data.username, date: data.today,
     buildings: layoutCity(data).map((b) => ({ x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo) })),
+    // Public repos not on the street right now, so the page's search can
+    // still say where they are (never a private repo).
+    others: (data.repos || []).filter((r) => !shown.has(r.name)).sort((p, q) => String(q.pushed_at).localeCompare(String(p.pushed_at)))
+      .map((r) => ({ name: r.name, url: `https://github.com/${data.username}/${r.name}`, pushed: r.pushed_at ? r.pushed_at.slice(0, 10) : null })),
     // The phone version: fewer buildings across a narrower picture.
     ...(phone ? { phone: { width: phone.width, buildings: layoutCity(phone).map((b) => ({ x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo) })) } } : {}),
     timelapse,

@@ -74,7 +74,7 @@ const out = join(root, cfg.output_dir || 'assets/gitworld');
 const rel = (cfg.output_dir || 'assets/gitworld').replace(/^\.?\/*/, ''); // as written in links
 mkdirSync(join(out, 'themes', 'phone'), { recursive: true });
 // The phone version shows your most recently pushed few repos.
-const phoneData = { ...data, city_size: cfg.phone_buildings || PHONE.buildings, width: PHONE.width };
+const phoneData = { ...data, city_size: cfg.phone_buildings || Math.min(PHONE.buildings, data.city_size || PHONE.buildings), width: PHONE.width };
 
 const rendered = {};
 const failures = [];

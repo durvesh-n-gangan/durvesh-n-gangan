@@ -36,8 +36,11 @@ Clicking the city opens its page on GitHub Pages (`index.html` in this repo). On
 - **Hover a building** to see the repo's name, language, stars, last push, open issues and checks; **click it** to open the repo. Private buildings say only "A private repo".
 - **Replay the year** plays the city at the end of each of the last 12 months, in your configured theme; drag the slider to pick a month. Past months are rebuilt from your commit history: repos appear when you created them, and open issues and checks are left out, since GitHub keeps no history of them.
 - Try any theme; only you see it.
+- **Find a repo** by name (it suggests names as you type): its building gets an outline and its card. A public repo that isn't on the street right now gets a line saying so, with its last push and a link. Private repos can't be found.
+- **Share a view:** the address always holds the theme you're trying and the repo you found, like `#theme=noir&repo=AIFlow`, and **Copy link** copies it. Opening that link shows the same view.
+- **Keyboard tour:** Tab moves into the city as one stop; ← → (or ↑ ↓) walk from building to building, Home and End jump to the ends, Enter opens the repo and Esc steps out. Screen readers hear each building's details and its place on the street ("Building 3 of 14").
 
-The workflow writes what the page needs next to the images: `city.json` (where each building stands, with details for public repos only) and `timelapse/` (one image per month).
+The workflow writes what the page needs next to the images: `city.json` (where each building stands, with details for public repos only, plus the names of public repos not on the street, for the search) and `timelapse/` (one image per month).
 
 ## On phones
 

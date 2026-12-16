@@ -305,6 +305,10 @@ for (const [name, raw] of Object.entries(fixtures)) {
   if (/top-secret/.test(text) || map.buildings.some((b) => b.private && Object.keys(b).some((k) => !['x', 'y', 'w', 'h', 'private'].includes(k)))) { fails++; console.error('FAIL city.json gives away a private repo'); }
   const o = map.buildings.find((b) => b.name === 'old-repo');
   if (!o || o.url !== 'https://github.com/durvesh-n-gangan/old-repo' || o.stars !== 3 || o.pushed !== '2026-11-14' || !(o.h > 0)) { fails++; console.error('FAIL city.json details for old-repo: ' + JSON.stringify(o)); }
+  // off the street: public repos only, newest push first, for the page's search
+  const small = cityMap({ ...derive(raw, { todayISO: today }), city_size: 1 }, null);
+  if (small.others.map((x) => x.name).join() !== 'new-repo' || /top-secret|private/.test(JSON.stringify(small.others))) { fails++; console.error('FAIL city.json others: ' + JSON.stringify(small.others)); }
+  if (map.others.length) { fails++; console.error('FAIL city.json lists a repo that is on the street as off it'); }
   // the end of April: new-repo didn't exist, old-repo's last push was 1 March, no issues or checks
   const past = rawAsOf(raw, '2026-04-30');
   const pr = past.repos.map((r) => r.name).join(',');
