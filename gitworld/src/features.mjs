@@ -29,16 +29,20 @@ export const SIGN = { h: 16, h2: 28, rod: 14, cap: 14 };
 // A repo name as it goes on a sign: one line if it fits SIGN.cap letters,
 // else two lines (the box grows taller, not wider), broken where the name
 // already breaks (- _ . or a capital), as evenly as possible. A line still
-// too long ends in "…".
-export function wrapName(name) {
+// too long ends in "…". With narrow, a name that fits one line is split too,
+// if it has a natural break (a narrower sign for a crowded roof).
+export function wrapName(name, narrow = false) {
   const cap = SIGN.cap, cut = (s) => (s.length > cap ? s.slice(0, cap - 1) + '…' : s);
-  if (name.length <= cap) return [name];
+  if (name.length <= cap && !narrow) return [name];
   let best = -1;
   for (let i = 1; i < name.length; i++) {
     const brk = '-_. '.includes(name[i - 1]) || (/[a-z0-9]/.test(name[i - 1]) && /[A-Z]/.test(name[i]));
     if (brk && (best < 0 || Math.max(i, name.length - i) < Math.max(best, name.length - best))) best = i;
   }
-  if (best < 0) best = Math.ceil(name.length / 2);
+  if (best < 0) {
+    if (name.length <= cap) return [name];
+    best = Math.ceil(name.length / 2);
+  }
   return [cut(name.slice(0, best)), cut(name.slice(best))];
 }
 const linesW = (lines) => Math.max(...lines.map((l) => textW(l))) + 10;
@@ -89,10 +93,11 @@ function skySpot(ctx, key, o) {
   const { x, y, r, fixed } = o, W = 900, m = r * 1.25 + 4;
   if (fixed || !ctx.city) return (ctx.spots[key] = { x, y, r });
   const signed = (b) => b.repo && !b.repo.private && !b.repo.profile;
-  // A sign can hang wider than its tower, as wide as its whole name.
-  const half = (b) => Math.max(b.w / 2 + 10, linesW(wrapName(b.repo.name)) / 2 + 4);
+  // A sign can hang wider than its tower, as wide as its whole name on one
+  // line (its widest form), so the sign never has to squeeze for the disc.
+  const half = (b) => Math.max(b.w / 2 + 10, linesW([b.repo.name.slice(0, 24)]) / 2 + 4);
   const zones = ctx.city.map((b) => signed(b)
-    ? { x0: b.x + b.w / 2 - half(b), x1: b.x + b.w / 2 + half(b), y0: b.y - SIGN.rod - SIGN.h2 - 4 }
+    ? { x0: b.x + b.w / 2 - half(b), x1: b.x + b.w / 2 + half(b), y0: b.y - SIGN.rod - 2 * SIGN.h - 8 - SIGN.h2 - 4 }
     : { x0: b.x - 2, x1: b.x + b.w + 2, y0: b.y - 4 });
   const tr = ctx.topRow || { left: 0, right: W };
   const ok = (cx, cy) => cy - m >= 2 && cx - m >= 4 && cx + m <= W - 4 &&
@@ -103,7 +108,7 @@ function skySpot(ctx, key, o) {
   };
   // No open sky (a crowded city, or a big sun): let it sit lower, partly
   // behind the towers, as long as it stays out from under every sign.
-  const signs = ctx.city.filter(signed).map((b) => ({ x0: b.x + b.w / 2 - half(b), x1: b.x + b.w / 2 + half(b), y0: b.y - SIGN.rod - SIGN.h2 - 4, y1: b.y }));
+  const signs = ctx.city.filter(signed).map((b) => ({ x0: b.x + b.w / 2 - half(b), x1: b.x + b.w / 2 + half(b), y0: b.y - SIGN.rod - 2 * SIGN.h - 8 - SIGN.h2 - 4, y1: b.y }));
   const behind = (cx, cy) => cy - m >= 2 && cx - m >= 4 && cx + m <= W - 4 &&
     !signs.some((z) => cx + m > z.x0 && cx - m < z.x1 && cy + m > z.y0 && cy - m < z.y1) &&
     !ctx.city.some((b) => cx + r > b.x && cx - r < b.x + b.w && cy > b.y - 2) && // top half shows
@@ -311,12 +316,15 @@ export const FEATURES = {
     // Pass 2 then grows each sign, left to right, to show as much of the name
     // as fits without touching another tower, antenna, sign, rod or label:
     // the full name first (a long one on two lines, so the sign grows taller
-    // rather than wider), then shorter cuts. It may use a tall rod, or slide
-    // sideways on its rod into open sky.
+    // rather than wider), then the full name on one line, then the full name
+    // split at its natural break for a narrower sign, then shorter cuts.
+    // It may use a tall or a short rod, slide sideways on its rod into open
+    // sky, or rise between the two top labels.
     // Signs are drawn above everything that moves, so they stay readable.
     draw(ctx, o = {}) {
       const { colors = ['#ff4fd8', '#36e2ff', '#ffd36b', '#7ee787', '#ffa657', '#a371f7'], bg = '#05060c', rod = ctx.t.antenna } = o;
-      const H = SIGN.h, ROD = SIGN.rod, rods = [ROD, ROD + H + 4], city = ctx.city;
+      // rods: short, tall, taller (suns and moons keep clear of all three)
+      const H = SIGN.h, ROD = SIGN.rod, rods = [ROD, ROD + H + 4, ROD + 2 * H + 8], city = ctx.city;
       const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
       const label = (name, len) => (len >= name.length ? name : name.slice(0, len - 1) + '…');
       const shown = (lines) => lines.join('').replace('…', '').length;
@@ -347,10 +355,14 @@ export const FEATURES = {
       // Pass 2: widen where there is room.
       signs.forEach((cur, i) => {
         const name = cur.b.repo.name, others = signs.filter((_, j) => j !== i);
-        const free = (sp) => sp.top >= 30 &&
+        // Below the top labels, or anywhere between them.
+        const tr = ctx.topRow || { left: 900, right: 0 };
+        const free = (sp) => (sp.top >= 30 || (sp.top >= 4 && sp.box.x0 > tr.left + 4 && sp.box.x1 < tr.right - 4)) &&
           !bodies.some((q) => q.b !== sp.b && hit(q, sp.box)) && !keepOut.some((q) => hit(q, sp.box)) &&
           !others.some((q) => hit(q.box, sp.box) || hit(q.pole, sp.box) || hit(q.box, sp.pole));
-        const tries = [wrapName(name)];
+        // the whole name (two lines if long), then the whole name on one
+        // line, then ever shorter cuts
+        const tries = [wrapName(name), [label(name, 24)], wrapName(name, true)];
         for (let len = Math.min(name.length, SIGN.cap); len >= 3; len--) tries.push([label(name, len)]);
         for (const lines of tries) {
           if (shown(lines) <= shown(cur.lines)) continue; // shows no more than it already does
@@ -359,7 +371,7 @@ export const FEATURES = {
           // and at least 6px inside the sign)
           const shifts = [0];
           for (let d = 6; d <= w / 2 - 6; d += 6) shifts.push(-d, d);
-          for (const r of rods) for (const sh of shifts) {
+          for (const r of lines.length > 1 ? [...rods, 6] : rods) for (const sh of shifts) {
             const sp = spotAt(cur.b, lines, r, 6, 894, sh);
             if (sp.cx < sp.x + 6 || sp.cx > sp.x + sp.w - 6) continue;
             if (free(sp)) { signs[i] = sp; return; }
