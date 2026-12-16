@@ -188,9 +188,12 @@ for (const [name, raw] of Object.entries(fixtures)) {
   for (const t of THEMES) {
     const d = mk([[back(0), 10], [back(1), 1], [back(5), 3], [back(900), 50]]);
     const svg = render(t, d), bld = layoutCity(d)[0];
-    const wins = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="(#[0-9a-f]+)"( class="tw")?/g)]
-      .filter((m) => +m[3] <= 6 && +m[4] <= 8 && +m[1] >= bld.x && +m[1] < bld.x + bld.w && +m[2] > bld.y && +m[2] < 204)
-      .map((m) => ({ x: +m[1], y: +m[2], f: m[5], tw: !!m[6] }));
+    // windows are single rects (twinkling ones) or boxes inside a path per colour
+    const all = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="(#[0-9a-f]+)"( class="tw")?/g)]
+      .map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4], f: m[5], tw: !!m[6] }));
+    for (const m of svg.matchAll(/<path d="((?:M[\d.]+ [\d.]+h[\d.]+v[\d.]+h-[\d.]+z)+)" fill="(#[0-9a-f]+)"(?: opacity="0.5")?\/>/g))
+      for (const q of m[1].matchAll(/M([\d.]+) ([\d.]+)h([\d.]+)v([\d.]+)/g)) all.push({ x: +q[1], y: +q[2], w: +q[3], h: +q[4], f: m[2], tw: false });
+    const wins = all.filter((m) => m.w >= 2.5 && m.w <= 6 && m.h <= 8 && m.x >= bld.x && m.x < bld.x + bld.w && m.y > bld.y && m.y < 204);
     const lit = wins.filter((w) => w.f !== (t.dwin || '').toLowerCase() && w.f !== t.dwin);
     const top = wins.reduce((a, w) => (w.y < a.y || (w.y === a.y && w.x > a.x) ? w : a), wins[0]);
     if (lit.length !== 3) { fails++; console.error(`FAIL ${t.name}: expected 3 lit day-windows, got ${lit.length}`); continue; }
@@ -398,6 +401,11 @@ for (const [name, raw] of Object.entries(fixtures)) {
     if (cars !== '4') { fails++; console.error(`FAIL ${t.name}: subway should have 4 cars (a, b, c and the private repo), got ${cars}`); }
     if (!(dur(svg) < dur(render(t, calm)))) { fails++; console.error(`FAIL ${t.name}: a busier week should run the subway faster`); }
     if (/class="subway"/.test(render(t, mk([rp('old', 9)], 2)))) { fails++; console.error(`FAIL ${t.name}: no pushes this week should mean no subway`); }
+    // Round 11: the departure board names public repos pushed today, counts private ones, never names them
+    const withPriv = mk([rp('a', 0), rp('b', 3)], 4, [{ id: 'secret-tower', size_kb: 300, stars: 0, open_issues: 0, created_at: '2025-01-01T00:00:00Z', pushed_at: day(0), commit_days: [] }]);
+    const board = (render(t, withPriv).match(/class="departures"[^]*?<\/g>/) || [''])[0];
+    if (!/>a · \+1 private</.test(board) || /secret/.test(board)) { fails++; console.error(`FAIL ${t.name}: departure board should read "a · +1 private", got ${board.replace(/<[^>]+>/g, ' ')}`); }
+    if (!/no departures today/.test(render(t, mk([rp('b', 3)], 2)))) { fails++; console.error(`FAIL ${t.name}: board should say no departures today`); }
   }
   const many = mk(Array.from({ length: 12 }, (_, i) => rp('r' + i, 1)), 2);
   if ((render(THEMES[0], many).match(/class="subway" data-cars="(\d+)"/) || [])[1] !== '8') { fails++; console.error('FAIL subway should stop at 8 cars'); }
@@ -405,6 +413,27 @@ for (const [name, raw] of Object.entries(fixtures)) {
 }
 
 // Round 6: the narrow phone version and the link preview card.
+// Round 11: smaller files: windows merged into paths, no long decimals,
+// stars with varied sizes, crossing stripes in your language colours.
+{
+  const repos = ['one', 'two', 'three'].map((name, i) => ({ name, fork: false, stars: 0, size_kb: 3000 * (i + 1), language: i ? 'Python' : 'JavaScript', language_color: i ? '#3572A5' : '#f1e05a',
+    pushed_at: today + 'T08:00:00Z', created_at: '2025-0' + (i + 1) + '-01T00:00:00Z' }));
+  const d = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 5, calendar: [{ date: today, count: 2 }], repos, recent_commits: [] }, { todayISO: today });
+  for (const t of THEMES) {
+    const svg = render(t, d);
+    if (/\d\.\d{3,}/.test(svg.replace(/href="data:[^"]*"/g, ''))) { fails++; console.error(`FAIL ${t.name}: long decimals left in the file`); }
+    const rects = (svg.match(/<rect/g) || []).length;
+    if (rects > 400) { fails++; console.error(`FAIL ${t.name}: ${rects} rects; windows should be merged into paths`); }
+    if (t.stars && t.mode !== 'light') {
+      const radii = new Set([...(svg.match(/<g class="stars">[^]*?<\/g><\/g>/) || [''])[0].matchAll(/<circle[^>]* r="([\d.]+)"/g)].map((m) => m[1]));
+      if (radii.size < 3) { fails++; console.error(`FAIL ${t.name}: stars should come in several sizes, got ${[...radii]}`); }
+    }
+    const cross = svg.match(/class="crossing"[^>]*/)?.[0] || '';
+    if (t.road && !t.crisp && !/data-langs="Python,JavaScript"/.test(cross)) { fails++; console.error(`FAIL ${t.name}: crossing should use Python and JavaScript colours, got ${cross}`); }
+  }
+  console.log('round 11 checked: merged windows, tidy numbers, star sizes, language crossing');
+}
+
 {
   const { layoutCity, PHONE } = await import('./src/render.mjs');
   const { cityMap } = await import('./src/summary.mjs');

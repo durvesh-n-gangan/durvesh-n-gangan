@@ -41,7 +41,7 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 **Big moments** (they only show up when the data says so)
 - **A rocket** waiting on a roof and launching again and again: that repo published a release in the last 7 days (not in Mars colony, where the big rocket means a push).
 - **A tram** on the road: one carriage per open pull request (up to 6). Underwater shows them as submarines instead.
-- **A subway** in a tunnel under the street: one carriage per repo I pushed to in the last 7 days (up to 8). The more I contributed this week, the faster it runs. No pushes this week, no train.
+- **A subway** in a tunnel under the street: one carriage per repo I pushed to in the last 7 days (up to 8). The more I contributed this week, the faster it runs. No pushes this week, no train. A departure board on the tunnel wall lists the public repos I pushed to today.
 - **A giant monster** stomping behind the skyline: my repos have 8 or more open issues between them.
 - **A dragon** flying over the city: I've kept a streak of 7 days or more.
 
@@ -55,7 +55,7 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **The dog** trots behind the walker while my streak lasts (2 days or more).
 - **The flower bed** along the buildings has a spot for each day of this month, with a flower on every day I contributed.
 - **The flag** waves on the roof of my most-starred repo (my largest public repo until one has a star).
-- **The zebra crossing** light shows a red figure until my first contribution of the day, then a green walking one.
+- **The zebra crossing** is striped in my top languages' colours. Its light shows a red figure until my first contribution of the day, then a green walking one.
 - **The traffic lights** are each repo's latest checks (GitHub Actions) on its newest commit: green passed, red failed, amber blinking while they run. Repos without checks have none.
 - **The person walking** is me: I walk in, go into the building of the repo I pushed to most recently (its door lights up while I'm inside), then walk on.
 

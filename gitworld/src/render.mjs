@@ -296,7 +296,14 @@ function drawCrossing(t, ctx) {
   const x = crossX(), pole = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1);
   const today = (ctx.data.calendar || []).find((d) => d.date === ctx.data.today)?.count || 0, go = today > 0;
   const paint = t.mode === 'light' ? '#ffffff' : mixHex(t.lane || '#ffffff', '#ffffff', 0.5);
-  let s = [223.5, 228, 232.5, 237, 241.5].map((y) => E('rect', { x: x - 7, y, width: 14, height: 2.4, rx: 0.4, fill: paint, opacity: t.mode === 'light' ? 0.85 : 0.5 })).join('');
+  // stripes in your top languages' GitHub colours (up to 3), or plain paint
+  // in pixel themes and when no language is known
+  const langs = t.crisp ? [] : (ctx.data.languages || []).filter((l) => /^#[0-9a-f]{6}$/i.test(l.color || '')).slice(0, 3);
+  let s = [223.5, 228, 232.5, 237, 241.5].map((y, i) => langs.length
+    // a light edge around each coloured stripe, so it shows on any road
+    ? E('rect', { x: x - 7.4, y: y - 0.4, width: 14.8, height: 3.2, rx: 0.6, fill: '#ffffff', opacity: t.mode === 'light' ? 0.9 : 0.55 }) +
+      E('rect', { x: x - 6.8, y: y + 0.2, width: 13.6, height: 2, rx: 0.3, fill: langs[i % langs.length].color })
+    : E('rect', { x: x - 7, y, width: 14, height: 2.4, rx: 0.4, fill: paint, opacity: t.mode === 'light' ? 0.85 : 0.5 })).join('');
   // the light: a pole at the kerb with a box showing a red standing figure
   // or a green walking one
   const px = r1(x + 10), box = mixHex(pole, '#000000', 0.35), top = 194;
@@ -310,7 +317,7 @@ function drawCrossing(t, ctx) {
   s += go
     ? E('path', { d: `M${px} ${cy - 1.2}l-1 1.6l-0.9 1.8M${px} ${cy - 1.2}l0.3 1.7l1.2 1.5M${px - 0.1} ${cy - 1}l-1.1 0.7M${px - 0.1} ${cy - 1}l1.2 0.4`, stroke: col, 'stroke-width': 0.75, 'stroke-linecap': 'round', fill: 'none' }) + E('circle', { cx: px + 0.2, cy: cy - 2.1, r: 0.75, fill: col })
     : E('path', { d: `M${px} ${cy - 1}v1.8M${px - 0.5} ${cy + 0.8}v1.6M${px + 0.5} ${cy + 0.8}v1.6M${px - 1.1} ${cy - 0.9}v1.6M${px + 1.1} ${cy - 0.9}v1.6`, stroke: col, 'stroke-width': 0.75, 'stroke-linecap': 'round' }) + E('circle', { cx: px, cy: cy - 1.9, r: 0.75, fill: col });
-  return E('g', { class: 'crossing', 'data-walk': go ? 'green' : 'red' }, s);
+  return E('g', { class: 'crossing', 'data-walk': go ? 'green' : 'red', 'data-langs': langs.map((l) => l.name).join(',') || undefined }, s);
 }
 
 function drawSignals(t, ctx) {
@@ -543,7 +550,22 @@ function draw(themeIn, data) {
   if (t.backdrop) p.push(E('image', { href: backdrop(t.backdrop), x: 0, y: 0, width: W, height: GY + 1, preserveAspectRatio: 'xMidYMax slice', ...(t.crisp ? { style: 'image-rendering:pixelated' } : {}) }));
   // (Stars come from the same random stream as the windows: keep the calls
   // even when a painted backdrop has its own stars, so nothing reshuffles.)
-  if (t.stars) for (let i = 0; i < 60; i++) { const st = E('circle', { cx: R() * W, cy: R() * 150, r: R() < 0.15 ? 1.5 : 0.8, fill: t.stars, class: 'tw', style: twinkle(R, 2, 3) }); if (!t.backdrop) p.push(st); }
+  // Stars come in four sizes and twinkle at their own speeds; the brightest
+  // few get a small sparkle. Over a painted sky they keep to its upper part
+  // (clear of painted hills) and are a little fainter. Their own sizes and
+  // speeds use a separate random stream.
+  if (t.stars) {
+    const SR = rng(hash('stars:' + t.name)), stars = [];
+    for (let i = 0; i < 60; i++) {
+      const fx = R(), fy = R(), big = R() < 0.15; twinkle(R, 2, 3);
+      const k = SR(), r = big ? (k < 0.4 ? 1.6 : 1.2) : k < 0.35 ? 0.45 : 0.8, spd = r1(1.2 + SR() * (r > 1 ? 5 : 3.5)), del = r1(SR() * 6);
+      const cx = r1(fx * W), cy = r1(fy * (t.backdrop ? 88 : 150));
+      let st = E('circle', { cx, cy, r, fill: t.stars, opacity: t.backdrop ? 0.8 : undefined });
+      if (r >= 1.6) st += E('path', { d: `M${cx - 3.2} ${cy}h6.4M${cx} ${r1(cy - 3.2)}v6.4`, stroke: t.stars, 'stroke-width': 0.4, opacity: 0.7 });
+      stars.push(E('g', { class: 'tw', style: `animation-duration:${spd}s;animation-delay:-${del}s` }, st));
+    }
+    if (t.mode !== 'light') p.push(E('g', { class: 'stars' }, stars.join('')));
+  }
   // Hills from your year of contributions sit behind the sun, moon and city.
   if (on('hills')) p.push(FEATURES.hills.draw(ctx));
   p.push(layer('sky'));
@@ -603,6 +625,10 @@ function draw(themeIn, data) {
       // Calendar order: bottom row first, left to right.
       grid.sort((a, c) => c[1] - a[1] || a[0] - c[0]);
       const days = b.repo?.days_since_push, level = fill(days), late = days != null && days <= 1;
+      // Windows of one colour are drawn as one path per building (much
+      // smaller than a rect each); only twinkling windows stay separate.
+      const wins = new Map(), box = (wx, wy) => `M${r1(wx)} ${r1(wy)}h${r1(ws)}v${r1(ws * 1.25)}h${r1(-ws)}z`;
+      const addWin = (c, d) => wins.set(c, (wins.get(c) || '') + d);
       grid.forEach(([wx, wy], i) => {
         let c = null, flick = false;
         if (counts) {
@@ -613,11 +639,13 @@ function draw(themeIn, data) {
           if (floor <= level + (R() - 0.5) * 0.18 && R() < density) { c = pick(R, t.win); flick = late && floor > 0.7 && R() < 0.6; }
         }
         if (c) {
-          p.push(E('rect', { x: wx, y: wy, width: ws, height: ws * 1.25, fill: c, class: flick ? 'tw' : undefined, style: flick ? 'animation-duration:1.6s' : undefined, opacity: asleep ? 0.5 : undefined }));
+          if (flick) p.push(E('rect', { x: wx, y: wy, width: ws, height: ws * 1.25, fill: c, class: 'tw', style: 'animation-duration:1.6s', opacity: asleep ? 0.5 : undefined }));
+          else addWin(c, box(wx, wy));
           ctx.windows.push({ x: wx, y: wy, s: ws, c });
           if (rich && t.mode !== 'light' && !flick && !asleep) glow[c] = (glow[c] || '') + `M${r1(wx)} ${r1(wy)}h${r1(ws)}v${r1(ws * 1.25)}h${r1(-ws)}z`;
-        } else if (t.dwin) p.push(E('rect', { x: wx, y: wy, width: ws, height: ws * 1.25, fill: t.dwin }));
+        } else if (t.dwin) addWin('dark:' + t.dwin, box(wx, wy));
       });
+      for (const [c, d] of wins) p.push(c.startsWith('dark:') ? E('path', { d, fill: c.slice(5) }) : E('path', { d, fill: c, opacity: asleep ? 0.5 : undefined }));
       if (rich || released(b.repo)) {
         // A ledge along the roof, and maybe a water tank, AC units or a
         // stair hut on the roof's left side (the centre holds the name sign's
@@ -694,9 +722,12 @@ function draw(themeIn, data) {
   p.push(L.svg, Rp.svg, layer('ui'));
 
   const title = describe(data, t.label);
+  // tidy long decimals (from sums like 0.1 + 0.2) inside tags and the styles
+  const tidy = (str) => str.replace(/(-?\d+\.\d\d)\d+/g, (m) => String(Math.round(+m * 100) / 100));
+  const body = p.join('').replace(/<[^>]+>/g, tidy), css = tidy(CSS + ctx.css.join(''));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(title)}"${t.crisp ? ' shape-rendering="crispEdges"' : ''}>` +
-    `<title>${esc(title)}</title><style>${CSS}${ctx.css.join('')}</style>` +
+    `<title>${esc(title)}</title><style>${css}</style>` +
     (ctx.defs.length ? `<defs>${ctx.defs.join('')}</defs>` : '') +
     E('clipPath', { id: 'frame' }, E('rect', { width: W, height: H, rx: 12 })) +
-    `<g clip-path="url(#frame)">${p.join('')}</g></svg>`;
+    `<g clip-path="url(#frame)">${body}</g></svg>`;
 }

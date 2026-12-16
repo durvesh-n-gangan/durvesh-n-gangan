@@ -4,7 +4,9 @@
     python3 gitworld/art/paint.py        (needs numpy and Pillow)
 
 Writes gitworld/art/<theme>.jpg (all of them, or only the themes named on
-the command line) at twice the city's size (1800 x 422). The
+the command line). It paints at twice the city's size (1800 x 422) and
+saves at 1.5 times (1350 x 317) to keep the SVGs small; the pixel-art
+Game Boy picture stays at full size so its pixels stay square. The
 pictures are procedural paintings (layered noise, gradients and glow), not
 photos or AI images. Every random choice is seeded, and the JPEGs are
 committed, so the city's SVG only changes when the city does. Run this again
@@ -15,6 +17,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 W, H = 1800, 422
+SAVE_W, SAVE_H = 1350, 317
 HERE = os.path.dirname(os.path.abspath(__file__))
 YY, XX = np.mgrid[0:H, 0:W].astype(np.float32)
 
@@ -102,7 +105,8 @@ def finish(img, rng, name, blur=0.6):
     img = img + (rng.random(img.shape[:2])[..., None] - 0.5) * 5  # paper grain
     im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGB').filter(ImageFilter.GaussianBlur(blur))
     path = os.path.join(HERE, name + '.jpg')
-    im.save(path, quality=80, optimize=True)
+    im = im.resize((SAVE_W, SAVE_H), Image.LANCZOS)
+    im.save(path, quality=78, optimize=True, progressive=True)
     print(f'{name}.jpg  {os.path.getsize(path) // 1024} KB')
 
 

@@ -876,6 +876,19 @@ export const FEATURES = {
       let s = E('rect', { x: 0, y: y0, width: W, height: 12, fill: tube }) + E('path', { d: `M0 ${y0}h${W}`, stroke: edge, 'stroke-width': 1 });
       for (let x = 30; x < W; x += 75) s += E('rect', { x, y: y0 + 1, width: 3, height: 1.2, fill: light, opacity: 0.35 });
       s += E('path', { d: `M0 259.4h${W}`, stroke: mixColor(rock, 0.4), 'stroke-width': 0.8 });
+      // a departure board on the tunnel wall: the public repos you pushed to
+      // today (private ones only as a count, never by name)
+      const pushedToday = (r) => !r.profile && (r.pushed_at || '').slice(0, 10) === data.today;
+      const names = (data.repos || []).filter((r) => !r.private && pushedToday(r)).map((r) => r.name);
+      const priv = (data.private_towers || []).filter(pushedToday).length;
+      let msg = names.join(' · ') + (priv ? `${names.length ? ' · ' : ''}+${priv} private` : '') || 'no departures today';
+      const cw = 3.8, maxc = Math.floor((W * 0.5 - 60) / cw);
+      if (msg.length > maxc) msg = msg.slice(0, maxc - 1) + '…';
+      const bx = 16, bw = r1(51 + msg.length * cw), amber = '#ffb02e';
+      s += E('g', { class: 'departures', 'data-today': names.length + priv },
+        E('rect', { x: bx, y: 250.3, width: bw, height: 8.8, rx: 1, fill: '#0b0d10', stroke: mixColor(rock, 0.3), 'stroke-width': 0.5 }) +
+        E('text', { x: bx + 3, y: 256.9, 'font-family': MONO, 'font-size': 6.2, fill: amber },
+          E('tspan', { fill: mixColor(amber, 0.45, '#0b0d10') }, 'DEPARTURES') + E('tspan', { dx: 3 }, esc(msg))));
       // the train, nose first to the right; its headlight lights the tunnel ahead
       let tr = E('path', { d: `M${L} ${bot - 2.4}l26 -4v8z`, fill: light, opacity: 0.22 });
       for (let k = 0; k < n; k++) {
