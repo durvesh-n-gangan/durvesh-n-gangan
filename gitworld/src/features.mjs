@@ -119,6 +119,8 @@ const discBox = ({ x, y, r }) => [{ x0: x - r - 3, x1: x + r + 3, y0: y - r - 3,
 
 // Roofs that get a crane: repos created in the last 30 days, unless they
 // launched a release rocket this week.
+export const CRANE_SLOT = '<g class="crane-slot"/>';
+const CRANE_H = 22; // a crane's full height above its roof
 export function hasCrane(b, todayISO) {
   const today = Date.parse((todayISO || '2000-01-01') + 'T12:00:00Z'), DAY = 864e5;
   const recent = (iso, days) => !!iso && (today - Date.parse(iso)) / DAY <= days && (today - Date.parse(iso)) >= -DAY;
@@ -395,6 +397,7 @@ export const FEATURES = {
         }
       });
 
+      ctx.signBoxes = signs.map((sp) => sp.box);
       return signs.map((sp, i) => {
         const c = colors[i % colors.length];
         return E('line', { x1: sp.cx, y1: sp.base, x2: sp.cx, y2: sp.top + sp.h, stroke: rod, 'stroke-width': 1.5 }) +
@@ -799,9 +802,17 @@ export const FEATURES = {
     // days (a release rocket takes the roof instead, if it has one). Name
     // signs keep out of its way.
     reserve(ctx) { return craneSpots(ctx).map((c) => ({ x0: c.m - c.L - 3, x1: c.m + 4, y0: c.top - 2, y1: c.base })); },
-    draw(ctx) {
+    // Cranes are sized by the room under the name signs, so they're drawn
+    // once the signs are placed (render puts them back in this layer).
+    draw() { return CRANE_SLOT; },
+    paint(ctx) {
       const col = ctx.t.crane || '#f5b301', ink = mixColor(col, 0.45);
-      return craneSpots(ctx).map(({ m, L, top, base }, k) => {
+      return craneSpots(ctx).map(({ m, L, base }, k) => {
+        // Full height when there's room under the signs above this roof;
+        // shorter only when a sign sits too low for it.
+        const above = (ctx.signBoxes || []).filter((q) => q.x1 > m - L - 3 && q.x0 < m + 4 && q.y1 <= base).map((q) => q.y1);
+        const room = above.length ? base - Math.max(...above) : Infinity;
+        const h = r1(clamp(room - 4, 8, CRANE_H)), top = r1(base - h), rope = r1(clamp(h * 0.35, 4, 8));
         const g = -1; // the arm reaches left, across its own roof
         let s = '';
         // lattice mast
@@ -816,7 +827,7 @@ export const FEATURES = {
         // hook and load, swinging
         const hx = r1(m + g * L * 0.72);
         s += E('g', { style: `transform-box:view-box;transform-origin:${hx}px ${top}px;` + anim('sway', 3 + k * 0.4, { timing: 'ease-in-out' }) },
-          E('path', { d: `M${hx} ${top}v5`, stroke: ink, 'stroke-width': 0.6 }) + E('rect', { x: hx - 2.5, y: top + 5, width: 5, height: 3, fill: col }));
+          E('path', { d: `M${hx} ${top}v${rope}`, stroke: ink, 'stroke-width': 0.6 }) + E('rect', { x: hx - 2.5, y: top + rope, width: 5, height: 3, fill: col }));
         return E('g', { class: 'crane' }, s);
       }).join('');
     },

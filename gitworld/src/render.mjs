@@ -1,6 +1,6 @@
 // Scene renderer: turns (theme, data) into one standalone animated SVG.
 import { E, anim, pick, rng, hash, textW, twinkle, clamp, esc, r1 } from './svg.mjs';
-import { FEATURES, GROUNDS, SIGN, isNewRepo } from './features.mjs';
+import { FEATURES, GROUNDS, SIGN, isNewRepo, CRANE_SLOT } from './features.mjs';
 import { backdrop } from './backdrops.mjs';
 
 export const W = 900, H = 260, GY = 210;
@@ -471,6 +471,10 @@ export function render(themeIn, data) {
   }
   p.push(layer('front'));
   p.push(layer('over')); // name signs, above everything that moves
+  // Cranes are sized by where the name signs landed, so they're drawn now,
+  // into the spot their layer kept for them.
+  const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
+  if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 
   // labels
   p.push(L.svg, Rp.svg, layer('ui'));
