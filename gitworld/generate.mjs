@@ -25,7 +25,7 @@ import { THEMES } from './src/themes.mjs';
 import { render, describe, layoutCity, PHONE } from './src/render.mjs';
 import { fetchRaw, derive, privateCode, rawAsOf } from './src/data.mjs';
 import { demoRaw } from './src/demo.mjs';
-import { selectThemes, localDate } from './src/select.mjs';
+import { selectThemes, localDate, localHour } from './src/select.mjs';
 import { checkSvg } from './src/check.mjs';
 import { cityState, commitMessage, cityMap } from './src/summary.mjs';
 import { writePreview } from './src/preview.mjs';
@@ -70,6 +70,9 @@ const raw = useDemo ? demoRaw(today) : await fetchRaw(username, process.env.GITH
 const data = derive(raw, { todayISO: today, learning: cfg.learning || '', hide });
 // How many buildings stand in the city: your most recently pushed repos.
 if (cfg.buildings) data.city_size = cfg.buildings;
+// The hour where you live (not for a --date run), so the parking meter can
+// count down to midnight while your streak waits for today's contribution.
+if (!opt('--date')) data.hour = localHour(cfg.timezone || 'Asia/Kolkata');
 const out = join(root, cfg.output_dir || 'assets/gitworld');
 const rel = (cfg.output_dir || 'assets/gitworld').replace(/^\.?\/*/, ''); // as written in links
 mkdirSync(join(out, 'themes', 'phone'), { recursive: true });

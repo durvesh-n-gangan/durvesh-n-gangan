@@ -17,6 +17,11 @@ const FESTIVALS = {
 
 const dayDiff = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000);
 
+// The hour of day (0-23) where you live, for the parking meter's countdown.
+export function localHour(timezone, now = new Date()) {
+  return Number(new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', hourCycle: 'h23' }).format(now));
+}
+
 export function localDate(timezone, now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }

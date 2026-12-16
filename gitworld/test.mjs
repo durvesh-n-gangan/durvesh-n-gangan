@@ -463,6 +463,38 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('round 12 checked: weekend market, shadows, legend halo');
 }
 
+// Round 13: Ferris wheel cabins = repos created this year; the parking meter's
+// states; birds on the latest-pushed roof; the drifting background.
+{
+  const { meterState } = await import('./src/render.mjs');
+  const { localHour } = await import('./src/select.mjs');
+  const h = localHour('Asia/Kolkata');
+  if (!(Number.isInteger(h) && h >= 0 && h <= 23)) { fails++; console.error(`FAIL localHour gave ${h}`); }
+  if (localHour('UTC', new Date('2026-12-17T21:30:00Z')) !== 21 || localHour('Asia/Kolkata', new Date('2026-12-17T21:30:00Z')) !== 3) { fails++; console.error('FAIL localHour time zones'); }
+  const day = '2026-12-17', cal = (n) => [{ date: day, count: n }];
+  const cases = [[{ today: day, calendar: cal(2), streak: 3, hour: 23 }, 'paid', null], [{ today: day, calendar: cal(0), streak: 0, hour: 9 }, 'expired', null],
+    [{ today: day, calendar: cal(0), streak: 4, hour: 8 }, 'waiting', 4], [{ today: day, calendar: cal(0), streak: 4, hour: 20 }, 'waiting', 2],
+    [{ today: day, calendar: cal(0), streak: 4, hour: 22 }, 'urgent', 1], [{ today: day, calendar: cal(0), streak: 4 }, 'waiting', 4]];
+  for (const [d, state, left] of cases) { const m = meterState(d); if (m.state !== state || m.left !== left) { fails++; console.error(`FAIL meter ${JSON.stringify(d)}: got ${JSON.stringify(m)}`); } }
+  const rp = (name, created, pushed) => ({ name, fork: false, stars: 0, size_kb: 2000, created_at: created + 'T00:00:00Z', pushed_at: pushed + 'T09:00:00Z' });
+  const repos = [rp('old', '2025-03-01', '2026-11-01'), rp('new1', '2026-02-01', '2026-12-10'), rp('new2', '2026-06-01', '2026-12-16'), rp('durvesh-n-gangan', '2026-01-01', day)];
+  repos[3].profile = true;
+  const priv = [{ id: 'pz', size_kb: 900, stars: 0, open_issues: 0, created_at: '2026-09-01T00:00:00Z', pushed_at: '2026-12-01T00:00:00Z' }];
+  const d = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 9, calendar: cal(1), repos, private_towers: priv, recent_commits: [] }, { todayISO: day });
+  for (const t of THEMES) {
+    const svg = render(t, d);
+    const cab = svg.match(/class="wheel" data-cabins="(\d+)"/)?.[1];
+    if (cab !== '3') { fails++; console.error(`FAIL ${t.name}: wheel should have 3 cabins (new1, new2, the private one), got ${cab}`); }
+    if (t.road && !/class="meter" data-state="paid"/.test(svg)) { fails++; console.error(`FAIL ${t.name}: meter should read paid`); }
+    if (!/class="drift"/.test(svg)) { fails++; console.error(`FAIL ${t.name}: nothing drifts`); }
+  }
+  const none = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 9, calendar: cal(1), repos: [repos[0]], recent_commits: [] }, { todayISO: day });
+  if (/class="wheel"/.test(render(THEMES[0], none))) { fails++; console.error('FAIL no repos created this year should mean no wheel'); }
+  const birds = THEMES.filter((t) => /class="birds"/.test(render(t, d))).length;
+  if (birds < THEMES.length - 4) { fails++; console.error(`FAIL birds missing in ${THEMES.length - birds} themes`); }
+  console.log('round 13 checked: wheel cabins, parking meter, birds, drift');
+}
+
 {
   const { layoutCity, PHONE } = await import('./src/render.mjs');
   const { cityMap } = await import('./src/summary.mjs');

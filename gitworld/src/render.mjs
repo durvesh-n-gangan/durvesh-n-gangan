@@ -30,6 +30,9 @@ const CSS = `
 @keyframes step{50%{transform:translateY(-1.2px)}}
 @keyframes arm{from{transform:rotate(-34deg)}to{transform:rotate(34deg)}}
 @keyframes knee{0%{transform:rotate(0)}60%{transform:rotate(8deg)}100%{transform:rotate(42deg)}}
+@keyframes paraA{from{transform:translateX(-5px) scale(1.025)}to{transform:translateX(5px) scale(1.025)}}
+@keyframes paraB{from{transform:translateX(8px) scale(1.03)}to{transform:translateX(-8px) scale(1.03)}}
+@keyframes peck{0%,78%,100%{transform:rotate(0)}84%{transform:rotate(28deg)}90%{transform:rotate(0)}94%{transform:rotate(22deg)}}
 @keyframes wag{from{transform:rotate(-30deg)}to{transform:rotate(20deg)}}
 @keyframes wave{0%,100%{transform:skewY(0) scaleX(1)}25%{transform:skewY(7deg) scaleX(.92)}50%{transform:skewY(-2deg) scaleX(1)}75%{transform:skewY(-6deg) scaleX(.95)}}
 @keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(1160px)}}
@@ -320,12 +323,103 @@ function drawCrossing(t, ctx) {
   return E('g', { class: 'crossing', 'data-walk': go ? 'green' : 'red', 'data-langs': langs.map((l) => l.name).join(',') || undefined }, s);
 }
 
+// A Ferris wheel behind the city: one lit cabin for each repo you created
+// this year (up to 16). It stands where the skyline is lowest, away from the
+// sun or moon, and turns slowly while the cabins hang upright.
+const WHEEL_SLOT = '<g class="wheel-slot"/>';
+function drawWheel(t, ctx) {
+  const year = (ctx.data.today || '').slice(0, 4);
+  const made = [...(ctx.data.repos || []), ...(ctx.data.private_towers || [])].filter((r) => !r.profile && !r.fork && (r.created_at || '').slice(0, 4) === year).length;
+  const n = Math.min(16, made);
+  if (!n || !ctx.city?.length) return '';
+  const R0 = W < 900 ? 24 : 32;
+  const disc = t.features.map((f) => (Array.isArray(f) ? f : [f, {}])).find(([k]) => k === 'sun' || k === 'moon' || k === 'planet');
+  const avoid = disc ? sx(disc[1]?.x ?? 120) : null;
+  let best = null;
+  for (let cx = R0 + 20; cx <= W - R0 - 20; cx += 6) {
+    if (avoid != null && Math.abs(cx - avoid) < R0 + 34) continue;
+    const top = Math.min(...ctx.city.filter((b) => b.x < cx + R0 && b.x + b.w > cx - R0).map((b) => b.y), GY), cy = top - 4;
+    // the part above the roofs must be clear of name signs and their rods
+    const hit = (ctx.signBoxes || []).some((q) => q.x1 > cx - R0 - 2 && q.x0 < cx + R0 + 2 && q.y1 > cy - R0 - 2 && q.y0 < top);
+    if (hit) continue;
+    if (!best || top > best.top) best = { cx, top };
+  }
+  if (!best) return '';
+  const cx = best.cx, cy = r1(best.top - 4), night = t.mode !== 'light';
+  const steel = night ? mixHex(t.far, '#ffffff', 0.32) : mixHex(t.far, '#000000', 0.25), lampC = t.lamp || '#ffe08a';
+  let legs = E('path', { d: `M${r1(cx - R0 * 0.55)} ${GY}L${cx} ${cy}L${r1(cx + R0 * 0.55)} ${GY}`, stroke: steel, 'stroke-width': 1.6, fill: 'none' });
+  let spokes = '';
+  for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6; spokes += `M${cx} ${cy}L${r1(cx + Math.cos(a) * R0)} ${r1(cy + Math.sin(a) * R0)}`; }
+  let rot = E('circle', { cx, cy, r: R0, fill: 'none', stroke: steel, 'stroke-width': 1.2 }) + E('circle', { cx, cy, r: r1(R0 * 0.82), fill: 'none', stroke: steel, 'stroke-width': 0.5, opacity: 0.7 }) +
+    E('path', { d: spokes, stroke: steel, 'stroke-width': 0.5, opacity: 0.8 });
+  if (night) for (let k = 0; k < 24; k++) { const a = (k * Math.PI) / 12; rot += E('circle', { cx: r1(cx + Math.cos(a) * R0), cy: r1(cy + Math.sin(a) * R0), r: 0.5, fill: lampC }); }
+  const cabinCols = [...t.win, t.beacon].filter(Boolean);
+  for (let k = 0; k < n; k++) {
+    const a = (k * 2 * Math.PI) / n - Math.PI / 2, px = r1(cx + Math.cos(a) * R0), py = r1(cy + Math.sin(a) * R0), c = cabinCols[k % cabinCols.length];
+    rot += E('g', { style: 'transform-box:fill-box;transform-origin:50% 0;animation:spin 80s linear infinite reverse' },
+      E('path', { d: `M${px} ${py}v1.2`, stroke: steel, 'stroke-width': 0.5 }) +
+      E('rect', { x: r1(px - 2.6), y: r1(py + 1.2), width: 5.2, height: 4, rx: 1.2, fill: mixHex(c, '#000000', night ? 0.25 : 0.1) }) +
+      E('rect', { x: r1(px - 1.8), y: r1(py + 2), width: 3.6, height: 1.6, rx: 0.5, fill: night ? lampC : '#ffffff', opacity: 0.9 }));
+  }
+  const wheel = E('g', { style: `transform-box:view-box;transform-origin:${cx}px ${cy}px;animation:spin 80s linear infinite` }, rot);
+  return E('g', { class: 'wheel', 'data-cabins': n }, legs + wheel + E('circle', { cx, cy, r: 2, fill: steel }));
+}
+
+// A parking meter on the pavement for your streak. Once you've contributed
+// today it reads "paid" (green). While your streak waits for today's first
+// contribution, its needle counts down to midnight where you live, in four
+// steps (so the picture changes a few times a day, not every hour), going
+// red in the last 3 hours. With no streak at all its red flag is up.
+export const meterX = () => r1(sx(128));
+export function meterState(data) {
+  const today = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
+  if (today > 0) return { state: 'paid', left: null };
+  if (!(data.streak > 0)) return { state: 'expired', left: null };
+  const left = data.hour == null ? 24 : 24 - data.hour;
+  return { state: left <= 3 ? 'urgent' : 'waiting', left: left > 12 ? 4 : left > 6 ? 3 : left > 3 ? 2 : 1 };
+}
+function drawMeter(t, ctx) {
+  const x = meterX(), { state, left } = meterState(ctx.data);
+  const pole = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1), head = mixHex(pole, '#ffffff', 0.15);
+  const col = state === 'paid' ? '#3ddc84' : state === 'waiting' ? '#ffb02e' : '#ff4d4d';
+  let s = E('rect', { x: x - 0.7, y: 211, width: 1.4, height: 10, fill: pole }) + E('path', { d: `M${x - 2.2} 221v-1q0-1 1-1h2.4q1 0 1 1v1z`, fill: pole }) +
+    E('path', { d: `M${x - 3.6} 211v-6.4q0-3.4 3.6-3.4t3.6 3.4v6.4z`, fill: head }) +
+    E('circle', { cx: x, cy: 205.4, r: 2.5, fill: '#f4f1e8' }) + E('path', { d: `M${x - 2.5} 205.4a2.5 2.5 0 0 1 5 0`, fill: 'none', stroke: mixHex(col, '#000000', 0.1), 'stroke-width': 0.6 });
+  // needle: full on the right (lots of time or paid), down to the left as midnight nears
+  const frac = state === 'paid' ? 1 : state === 'expired' ? 0 : left / 4, a = Math.PI * (1 - frac);
+  s += E('path', { d: `M${x} 205.4l${r1(Math.cos(a) * 2.1)} ${r1(-Math.sin(a) * 2.1)}`, stroke: '#1b1f24', 'stroke-width': 0.5, 'stroke-linecap': 'round' }) + E('circle', { cx: x, cy: 205.4, r: 0.4, fill: '#1b1f24' });
+  s += E('rect', { x: x - 2.4, y: 208.6, width: 4.8, height: 1.6, rx: 0.4, fill: col, ...(state === 'urgent' ? { class: 'tw', style: 'animation-duration:1s' } : {}) });
+  if (state === 'expired') s += E('path', { d: `M${x + 3.4} 203.4v-4.2h3.2l-0.8 1.1l0.8 1.1h-3.2`, fill: '#ff4d4d', stroke: pole, 'stroke-width': 0.4 });
+  return E('g', { class: 'meter', 'data-state': state, 'data-left': left ?? undefined }, s);
+}
+
+// Birds perch on the roof of the repo you pushed to most recently (not the
+// profile repo), pecking now and then; they keep clear of the sign rod, a
+// crane, the flag and any name sign hanging low over the roof.
+function drawBirds(t, ctx) {
+  const b = lastPushed(ctx.city || []);
+  if (!b || b.w < 20) return '';
+  const base = r1(b.y - (b.small ? 3 : 2)), mid = b.x + b.w / 2, crane = roofTaken(ctx, b);
+  const ink = t.mode === 'light' ? '#3a3f47' : mixHex(t.far, '#ffffff', 0.62);
+  const spots = [-11, -6.5, 6.5, 11].map((d) => r1(mid + d)).filter((x) => x > b.x + 15 && x < b.x + b.w - (crane ? 14 : 4))
+    .filter((x) => !(ctx.signBoxes || []).some((q) => q.x1 > x - 3 && q.x0 < x + 3 && q.y1 > base - 5 && q.y0 < base)).slice(0, 3);
+  if (!spots.length) return '';
+  const s = spots.map((x, i) => {
+    const f = i % 2 ? -1 : 1; // facing
+    const bird = E('ellipse', { cx: x, cy: base - 1.6, rx: 1.7, ry: 1.1, fill: ink }) + E('circle', { cx: r1(x + 1.3 * f), cy: base - 2.8, r: 0.85, fill: ink }) +
+      E('path', { d: `M${r1(x + 2 * f)} ${base - 2.9}l${0.9 * f} 0.25l${-0.9 * f} 0.3z`, fill: '#f0a63a' }) + E('path', { d: `M${r1(x - 1.4 * f)} ${base - 1.6}l${-1.4 * f} -0.6`, stroke: ink, 'stroke-width': 0.6 }) +
+      E('path', { d: `M${r1(x - 0.4)} ${base - 0.6}v0.6M${r1(x + 0.4)} ${base - 0.6}v0.6`, stroke: ink, 'stroke-width': 0.3 });
+    return E('g', { style: `transform-box:fill-box;transform-origin:50% 100%;animation:peck ${r1(4 + i * 1.3)}s ease-in-out infinite;animation-delay:-${r1(i * 1.7)}s` }, bird);
+  }).join('');
+  return E('g', { class: 'birds', 'data-count': spots.length }, s);
+}
+
 // Where a repo's CI traffic light stands: the right end of its building,
 // or its left end if a lamp or the crossing light is in the way.
 const SIGNAL_CI = new Set(['fail', 'running', 'pass']);
 function signalX(b) {
   if (!SIGNAL_CI.has(b.repo?.ci) || b.repo.profile || b.w < 14) return null;
-  const lamps = [...LAMP_XS.map(sx), crossX() + 10];
+  const lamps = [...LAMP_XS.map(sx), crossX() + 10, meterX()];
   let x = r1(b.x + b.w - 6);
   if (lamps.some((l) => Math.abs(l - x) < 10)) x = r1(b.x + 6);
   return lamps.some((l) => Math.abs(l - x) < 10) ? null : x;
@@ -345,7 +439,7 @@ function drawMarket(t, ctx) {
   const { n } = lastWeekend(ctx.data);
   const want = n > 0 ? clamp(Math.ceil(n / 3), 1, 4) : 0;
   if (!want) return '';
-  const blocked = [...LAMP_XS.map(sx), crossX() + 10, ...(ctx.city || []).map(signalX).filter((x) => x != null)];
+  const blocked = [...LAMP_XS.map(sx), crossX() + 10, meterX(), ...(ctx.city || []).map(signalX).filter((x) => x != null)];
   const spots = [];
   for (let x = sx(452); x < W - 14 && spots.length < want; x += 19) {
     if (blocked.some((b) => Math.abs(b - x) < 12)) continue;
@@ -624,26 +718,32 @@ function draw(themeIn, data) {
     if (t.mode !== 'light') p.push(E('g', { class: 'stars' }, stars.join('')));
   }
   // Hills from your year of contributions sit behind the sun, moon and city.
-  if (on('hills')) p.push(FEATURES.hills.draw(ctx));
+  // The hills and the far skyline drift slowly from side to side (a little
+  // enlarged, so their edges never show).
+  const drift = (name, dur, inner) => (inner ? E('g', { class: 'drift', style: `transform-box:fill-box;transform-origin:50% 100%;animation:${name} ${dur}s ease-in-out infinite alternate` }, inner) : '');
+  if (on('hills')) p.push(drift('paraA', 60, FEATURES.hills.draw(ctx)));
   p.push(layer('sky'));
 
   // far skyline (same shape in every theme), with a fainter, taller layer
   // behind it and a haze over the horizon in rich themes
+  let farther = '', far = '';
   if (rich && !t.backdrop) {
     const XR = rng(hash('farther:' + data.username)), col = mixHex(t.far, ctx.skyAt(GY - 70), 0.55);
-    for (let fx = -6; fx < W;) { const w = 12 + XR() * 24, h = 55 + XR() * 85; p.push(E('rect', { x: fx, y: GY - h, width: w, height: h, fill: col })); fx += w + XR() * 2; }
+    for (let fx = -6; fx < W;) { const w = 12 + XR() * 24, h = 55 + XR() * 85; farther += E('rect', { x: fx, y: GY - h, width: w, height: h, fill: col }); fx += w + XR() * 2; }
   }
   const FR = rng(hash('far:' + data.username));
   for (let fx = 0; fx < W;) {
     const w = 18 + FR() * 30, h = 30 + FR() * 70;
-    p.push(E('rect', { x: fx, y: GY - h, width: w, height: h, fill: t.far }));
+    far += E('rect', { x: fx, y: GY - h, width: w, height: h, fill: t.far });
     fx += w;
   }
+  p.push(drift('paraA', 75, farther), drift('paraB', 50, far));
   if (rich) {
     ctx.defs.push(E('linearGradient', { id: 'haze', x1: 0, y1: 0, x2: 0, y2: 1 }, E('stop', { offset: 0, 'stop-color': ctx.skyAt(GY), 'stop-opacity': 0 }) + E('stop', { offset: 1, 'stop-color': ctx.skyAt(GY), 'stop-opacity': t.mode === 'light' ? 0.35 : 0.5 })));
     p.push(E('rect', { x: 0, y: 110, width: W, height: GY - 110, fill: 'url(#haze)' }));
   }
   p.push(layer('back'));
+  p.push(WHEEL_SLOT); // filled in once the name signs are placed
 
   // buildings + windows
   // Every window is one day of that repo's life. Read a building like a
@@ -765,13 +865,15 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'));
   p.push(layer('over')); // name signs, above everything that moves
-  p.push(drawFlag(t, ctx)); // after the signs, so it can keep out of their way
+  p.push(drawFlag(t, ctx), drawBirds(t, ctx)); // after the signs, so they can keep out of their way
   // Cranes are sized by where the name signs landed, so they're drawn now,
   // into the spot their layer kept for them.
+  const wi = p.indexOf(WHEEL_SLOT);
+  if (wi >= 0) p[wi] = drawWheel(t, ctx);
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 

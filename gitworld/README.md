@@ -79,6 +79,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Kerb | A raised pavement edge with a shadow on the road (themes with a road or banded street) |
 | Street market (between the lamps, clear of traffic lights) | Sets up if you coded last weekend: one stall per 3 contributions that Saturday and Sunday (up to 4). Stays until the next weekend |
 | Shadows (daytime themes) | Buildings and trees cast soft shadows across the pavement, away from the sun |
+| Ferris wheel (behind the city, where the skyline is lowest and clear of signs) | One lit cabin per repo you created this year (up to 16, private ones included but never named); none, no wheel |
+| Parking meter (between the first two lamps) | "Paid" (green) once you've contributed today. Otherwise, while your streak is alive, its needle counts down to midnight in your `timezone` in four steps, red and blinking in the last 3 hours. No streak: its red flag is up |
+| Perched birds (every theme) | Perch on the roof of the repo you pushed to most recently (not the profile repo), clear of signs, cranes and flags |
+| Drifting background | The hills and the far skyline drift slowly from side to side |
 | Subway | Runs in a tunnel cut away under the street: one carriage per repo you pushed to in the last 7 days (up to 8; the profile repo doesn't count, since the bot pushes to it every hour). The more you contributed in the last 7 days, the faster it runs. No pushes this week, no train |
 | Departure board (on the subway tunnel's wall) | Lists the public repos you pushed to today; private ones only as a count ("+2 private"), never by name. "none yet today" otherwise |
 | Giant monster behind the skyline (every theme) | Your repos have 8 or more open issues between them |

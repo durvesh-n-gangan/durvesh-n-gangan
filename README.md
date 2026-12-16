@@ -55,6 +55,9 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **The dog** trots behind the walker while my streak lasts (2 days or more).
 - **The flower bed** along the buildings has a spot for each day of this month, with a flower on every day I contributed.
 - **The street market** sets up if I coded last weekend: one stall for every 3 contributions that Saturday and Sunday (up to 4), until the next weekend.
+- **The Ferris wheel** behind the city has one lit cabin for each repo I created this year.
+- **The parking meter** reads "paid" once I've contributed today. Until then it counts down to midnight while my streak waits, turning red in the last 3 hours; with no streak, its red flag is up.
+- **Perched birds** sit on the roof of the repo I pushed to most recently.
 - **The flag** waves on the roof of my most-starred repo (my largest public repo until one has a star).
 - **The zebra crossing** is striped in my top languages' colours. Its light shows a red figure until my first contribution of the day, then a green walking one.
 - **The traffic lights** are each repo's latest checks (GitHub Actions) on its newest commit: green passed, red failed, amber blinking while they run. Repos without checks have none.
