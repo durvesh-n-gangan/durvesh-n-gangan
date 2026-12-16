@@ -590,22 +590,13 @@ def lunar_base():
     finish(img, rng, 'lunar-base')
 
 
-def city3d():
-    rng = np.random.default_rng(113)
-    img = gradient([(0, '#0a0f2c'), (0.3, '#1a1a4a'), (0.5, '#3b2566'), (0.65, '#6d2f78'), (0.8, '#b2457a'), (0.92, '#f07a5f'), (1, '#ffb36b')])
-    img = stars(img, rng, 0.0012, 0.4, '#ffe9d6', 16)
-    img = clouds(img, rng, '#4a2a6a', 140, 280, 0.6, 600, 24, 0.55, under='#ff9a6a')
-    img = ridges(img, rng, [(300, 110, '#5a2a6a', 0.35, 600), (345, 70, '#3a1e58', 0.1, 420)], '#c05a7a', light_col='#ffb36b')
-    finish(img, rng, '3d-city')
-
-
 ALL = {
     'golden-hour': golden_hour, 'aurora': aurora, 'mars-colony': mars,
     'classic-blue': classic_blue, 'synthwave': synthwave, 'neon-rain': neon_rain, 'winter-night': winter_night,
     'diwali': diwali, 'pastel-day': pastel_day, 'github-light': github_light, 'sakura-dusk': sakura_dusk,
     'gameboy': gameboy, 'underwater': underwater, 'matrix': matrix, 'cyberpunk': cyberpunk, 'autumn': autumn,
     'halloween': halloween, 'new-year': new_year, 'holi': holi, 'noir': noir, 'desert-oasis': desert_oasis,
-    'lunar-base': lunar_base, '3d-city': city3d,
+    'lunar-base': lunar_base,
 }
 
 if __name__ == '__main__':

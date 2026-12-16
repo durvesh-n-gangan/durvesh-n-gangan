@@ -38,7 +38,6 @@ on:
           - noir
           - desert-oasis
           - lunar-base
-          - 3d-city
   push:
     branches: [main]
     paths: ["gitworld/**", "gitworld.config.json", ".github/workflows/gitworld.yml"]

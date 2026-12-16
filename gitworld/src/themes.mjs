@@ -2,7 +2,7 @@
 // of features from features.mjs. Add a new theme by copying one below.
 //
 // backdrop: '<name>' paints gitworld/art/<name>.jpg behind the city.
-// depth: { dx, dy } draws towers as 3D blocks. rich: false keeps it flat.
+// rich: false keeps it flat.
 // events: { tram: false } switches a big moment off (tram, kaiju, dragon, rocket).
 // Label placeholders: {user} {contributions} {streak} {repos} {stars}
 // {followers} {issues} {prs} {week} {lang} {year} {month} {last}
@@ -218,19 +218,6 @@ export const THEMES = [
     ground: { type: 'lunar' },
     features: ['earth', ['signs', { colors: ['#cfe8ff', '#ffffff', '#a9d8ff'], bg: '#000002' }]],
     pill: { bg: '#000002', fg: '#cfe8ff' }, right: '{repos} modules online',
-  },
-  // ------------------------------------------------------------ 3D
-  {
-    // Same city, drawn as solid blocks: each tower gets a lit roof, a shaded
-    // side and a shadow on the plaza. Fronts stay flat, so every day-window
-    // still shows.
-    name: '3d-city', label: '3D city', mode: 'dark', backdrop: '3d-city', depth: { dx: 9, dy: 6 },
-    sky: ['#0a0f2c', '#1a1a4a', '#3b2566', '#6d2f78', '#b2457a', '#f07a5f', '#ffb36b'], stars: '#ffe9d6', far: '#2a2152',
-    buildings: ['#24365f', '#2b4170', '#314a7d', '#283c69', '#3a3f78'], win: ['#ffd27a', '#ffe9b0', '#8fe8ff'], lit: 0.35,
-    antenna: '#9aa4c8', beacon: '#ff5c8a', hero: '#ffd27a', monster: '#ff6b9a', lane: '#ffd27a', cars: ['#ff6b9a', '#8fe8ff', '#ffd27a'],
-    ground: { type: 'plaza' },
-    features: [['moon', { x: 150, y: 46, r: 12, color: '#ffe9c7' }], 'flyingCars', ['signs', { colors: NEON, bg: '#0a0f2c' }]],
-    pill: { bg: '#0a0f2c', fg: '#ffd27a' }, right: '{repos} towers · {stars} stars',
   },
 ];
 

@@ -58,6 +58,6 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **GitHub light:** the window colours use GitHub's own contribution greens.
 
 **Themes**
-- I pick the theme shown here. Click the city to try any of the 23 themes yourself, each with its own painted backdrop, including a 3D city; that only changes your view and resets when you leave.
+- I pick the theme shown here. Click the city to try any of the 22 themes yourself, each with its own painted backdrop; that only changes your view and resets when you leave.
 
 </details>
