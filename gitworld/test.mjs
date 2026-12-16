@@ -315,6 +315,30 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('city map and time-lapse checked');
 }
 
+// Round 5: heatmap billboard on an unnamed roof, ivy on repos idle 90+ days,
+// and a still city for visitors who ask for less motion.
+{
+  const today = '2026-11-15', iso = (back) => new Date(Date.parse(today + 'T12:00:00Z') - back * 864e5).toISOString().slice(0, 10);
+  const calendar = Array.from({ length: 140 }, (_, i) => ({ date: iso(139 - i), count: i % 3, level: i % 3 }));
+  const repo = (name, back) => ({ name, fork: false, stars: 0, size_kb: 900, created_at: '2025-01-01T00:00:00Z', pushed_at: iso(back) + 'T09:00:00Z' });
+  const priv = [{ id: 'abc', size_kb: 2000, stars: 0, open_issues: 0, created_at: '2025-01-01T00:00:00Z', pushed_at: iso(5) + 'T00:00:00Z' }];
+  const data = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 50, calendar, repos: [repo('fresh', 3), repo('sleepy', 200), repo('mid', 60)], recent_commits: [], languages: [], private_towers: priv }, { todayISO: today });
+  for (const t of THEMES) {
+    const svg = render(t, data);
+    const board = svg.match(/<g class="heatmap">([\s\S]*?)<\/g>/);
+    if (!board) { fails++; console.error(`FAIL ${t.name}: no heatmap billboard`); continue; }
+    const cells = (board[1].match(/width="2.6"/g) || []).length;
+    if (cells < 50 || cells > 112) { fails++; console.error(`FAIL ${t.name}: billboard has ${cells} day squares`); }
+    const ivy = [...svg.matchAll(/class="ivy" data-days="(\d+)"/g)].map((m) => +m[1]);
+    if (ivy.join() !== '200') { fails++; console.error(`FAIL ${t.name}: ivy on ${ivy.join() || 'nothing'}, expected only the repo idle 200 days`); }
+    if (!svg.includes('prefers-reduced-motion:reduce')) { fails++; console.error(`FAIL ${t.name}: no reduced-motion rule`); }
+  }
+  // no unnamed roof free: no billboard, and nothing breaks
+  const named = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 50, calendar, repos: [repo('fresh', 3)], recent_commits: [], languages: [], private_towers: [] }, { todayISO: today });
+  if (/class="heatmap"/.test(render(THEMES[0], named))) { fails++; console.error('FAIL billboard placed on a named repo'); }
+  console.log('heatmap billboard, ivy and reduced motion checked');
+}
+
 // Buildings stand in creation order: oldest left, newest right, public and
 // private mixed by date; a new repo appears at the right end.
 {

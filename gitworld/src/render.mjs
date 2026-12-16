@@ -1,10 +1,10 @@
 // Scene renderer: turns (theme, data) into one standalone animated SVG.
 import { E, anim, pick, rng, hash, textW, twinkle, clamp, esc, r1 } from './svg.mjs';
-import { FEATURES, GROUNDS, SIGN, isNewRepo, CRANE_SLOT } from './features.mjs';
+import { FEATURES, GROUNDS, SIGN, roofTaken, CRANE_SLOT } from './features.mjs';
 import { backdrop } from './backdrops.mjs';
 
 export const W = 900, H = 260, GY = 210;
-const EVENTS = ['tram', 'kaiju', 'dragon', 'crane'];
+const EVENTS = ['tram', 'kaiju', 'dragon', 'crane', 'heatmap', 'ivy'];
 
 // Blend two hex colours: t = 0 gives a, t = 1 gives b.
 function mixHex(a, b, t) {
@@ -14,6 +14,7 @@ function mixHex(a, b, t) {
 }
 
 const CSS = `
+@media (prefers-reduced-motion:reduce){*{animation-play-state:paused!important}}
 .fb{transform-box:fill-box;transform-origin:center}
 .tw{animation:tw 3s ease-in-out infinite}
 @keyframes tw{50%{opacity:.2}}
@@ -413,7 +414,7 @@ export function render(themeIn, data) {
         // rod, the right corner the issue antenna).
         if (rich) p.push(E('rect', { x: b.x - 1, y: b.y - 2, width: b.w + 2, height: 3, fill: mixHex(b.fill, '#ffffff', 0.2) }));
         b.deco = 2;
-        const kind0 = rich && b.w >= 24 ? Math.floor(DR() * 4) : 0, kind = on('crane') && isNewRepo(ctx, b) ? 0 : kind0, x0 = b.x + 3, ink = mixHex(b.fill, '#000000', 0.35), lite = mixHex(b.fill, '#ffffff', 0.25);
+        const kind0 = rich && b.w >= 24 ? Math.floor(DR() * 4) : 0, kind = roofTaken(ctx, b) ? 0 : kind0, x0 = b.x + 3, ink = mixHex(b.fill, '#000000', 0.35), lite = mixHex(b.fill, '#ffffff', 0.25);
         if (released(b.repo)) {
           // This repo published a release in the last 7 days: a rocket
           // launches from its roof, again and again.

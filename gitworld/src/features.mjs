@@ -9,7 +9,7 @@
 //   street -> on the ground, behind the road traffic
 //   front  -> in front of everything except the labels
 //   ui     -> labels and legends
-import { E, anim, pick, twinkle, textW, clamp, r1, esc } from './svg.mjs';
+import { E, anim, pick, twinkle, textW, clamp, r1, esc, rng, hash } from './svg.mjs';
 
 const tall = (ctx) => ctx.city.filter((b) => !b.small);
 // Towers that carry a name sign: public repos, except your profile repo.
@@ -119,6 +119,21 @@ const discBox = ({ x, y, r }) => [{ x0: x - r - 3, x1: x + r + 3, y0: y - r - 3,
 
 // Roofs that get a crane: repos created in the last 30 days, unless they
 // launched a release rocket this week.
+// The heatmap billboard stands on one unnamed roof (a private repo or the
+// profile repo): the widest one free of cranes and issue antennas, low
+// enough to stay clear of the top labels.
+function billboardSpot(ctx) {
+  if (ctx.billboard !== undefined) return ctx.billboard;
+  const free = (ctx.city || []).filter((b) => (b.repo?.private || b.repo?.profile) && b.w >= 46 && b.y >= 66 &&
+    !(b.repo.open_issues > 0) && !hasCrane(b, ctx.data.today));
+  const b = free.sort((p, q) => q.w - p.w || p.x - q.x)[0];
+  if (!b || (ctx.data.calendar || []).length < 7) return (ctx.billboard = null);
+  const weeks = clamp(Math.floor((b.w - 10) / 3.4), 8, 16), pw = r1(weeks * 3.4 + 3.4), ph = r1(7 * 3.4 + 3.4);
+  const x = r1(b.x + (b.w - pw) / 2), y = r1(b.y - 6 - ph);
+  return (ctx.billboard = { b, weeks, x, y, pw, ph });
+}
+export const roofTaken = (ctx, b) => hasCrane(b, ctx.data.today) || billboardSpot(ctx)?.b === b;
+
 export const CRANE_SLOT = '<g class="crane-slot"/>';
 const CRANE_H = 22; // a crane's full height above its roof
 export function hasCrane(b, todayISO) {
@@ -829,6 +844,68 @@ export const FEATURES = {
         s += E('g', { style: `transform-box:view-box;transform-origin:${hx}px ${top}px;` + anim('sway', 3 + k * 0.4, { timing: 'ease-in-out' }) },
           E('path', { d: `M${hx} ${top}v${rope}`, stroke: ink, 'stroke-width': 0.6 }) + E('rect', { x: hx - 2.5, y: top + rope, width: 5, height: 3, fill: col }));
         return E('g', { class: 'crane' }, s);
+      }).join('');
+    },
+  },
+  heatmap: {
+    layer: 'mid',
+    // A rooftop billboard of your contribution graph, like the one on your
+    // GitHub profile: the last 8 to 16 weeks, one square a day, brighter for
+    // more contributions. Today's square glows if you've contributed.
+    reserve(ctx) { const s = billboardSpot(ctx); return s ? [{ x0: s.x - 2, x1: s.x + s.pw + 2, y0: s.y - 2, y1: s.b.y }] : []; },
+    draw(ctx) {
+      const s = billboardSpot(ctx);
+      if (!s) return '';
+      const { t } = ctx, light = t.mode === 'light';
+      const lv = t.heat || (light ? ['#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39'] : ['#1f2630', '#0e4429', '#006d32', '#26a641', '#39d353']);
+      const panel = t.heatPanel || (light ? '#ffffff' : '#0d1117'), edge = mixColor(panel, 0.35, light ? '#000000' : '#ffffff');
+      const cal = ctx.data.calendar || [];
+      const lastDay = new Date((cal.at(-1)?.date || ctx.data.today) + 'T12:00:00Z');
+      const level = (d) => d.level ?? (d.count <= 0 ? 0 : d.count === 1 ? 1 : d.count <= 3 ? 2 : d.count <= 6 ? 3 : 4);
+      const byDate = new Map(cal.map((d) => [d.date, d]));
+      // Columns are weeks (Sunday at the top), this week on the right.
+      const start = new Date(lastDay.getTime() - (lastDay.getUTCDay() + 7 * (s.weeks - 1)) * 864e5);
+      let o = '';
+      // legs, then the panel
+      o += E('path', { d: `M${r1(s.x + 6)} ${s.y + s.ph}V${s.b.y}M${r1(s.x + s.pw - 6)} ${s.y + s.ph}V${s.b.y}`, stroke: edge, 'stroke-width': 1.4 });
+      o += E('rect', { x: s.x, y: s.y, width: s.pw, height: s.ph, rx: 1.5, fill: panel, stroke: edge, 'stroke-width': 0.8 });
+      for (let w = 0; w < s.weeks; w++) for (let r = 0; r < 7; r++) {
+        const day = new Date(start.getTime() + (w * 7 + r) * 864e5), iso = day.toISOString().slice(0, 10);
+        if (day > lastDay) continue;
+        const d = byDate.get(iso), L = d ? level(d) : 0, today = iso === ctx.data.today && L > 0;
+        o += E('rect', { x: r1(s.x + 1.7 + w * 3.4), y: r1(s.y + 1.7 + r * 3.4), width: 2.6, height: 2.6, rx: 0.5, fill: lv[L], ...(today ? { class: 'tw', style: 'animation-duration:2.4s' } : {}) });
+      }
+      return E('g', { class: 'heatmap' }, o);
+    },
+  },
+  ivy: {
+    layer: 'mid',
+    // Ivy creeps up repos you haven't pushed to for 3 months or more,
+    // higher the longer they wait, and is gone as soon as you push again.
+    draw(ctx) {
+      const { t } = ctx, leaves = t.ivy || ['#2f6b35', '#3e8a44', '#58a65a'], stem = mixColor(leaves[0], 0.35);
+      return (ctx.city || []).map((b) => {
+        const d = b.repo?.days_since_push;
+        if (d == null || d < 90 || b.repo.profile) return '';
+        const R = rng(hash('ivy:' + (b.repo.name || '') + ':' + b.x)), body = 210 - b.y, side2 = () => (R() < 0.5 ? -0.4 : 0.4);
+        const top = r1(210 - body * (0.32 + 0.43 * clamp((d - 90) / 275, 0, 1)));
+        let o = '';
+        const stems = clamp(Math.round(b.w / 12), 3, 5), spread = b.w * 0.42;
+        for (let k = 0; k < stems; k++) {
+          const x0 = r1(b.x + 2 + (k * spread) / stems + R() * 2), h = (210 - top) * (1 - Math.abs(k - 1) * 0.16) * (0.85 + R() * 0.15);
+          let path = `M${x0} 210`, x = x0;
+          for (let y = 210; y > 210 - h; y -= 6) {
+            const nx = r1(clamp(x + (R() - 0.45) * 5, b.x + 1, b.x + b.w * 0.55));
+            path += `Q${r1(x + (R() - 0.5) * 6)} ${r1(y - 3)} ${nx} ${r1(y - 6)}`;
+            for (const side of [-1, 1, side2()]) if (R() < 0.9) {
+              const lx = r1(nx + side * (1.4 + R() * 1.8)), ly = r1(y - 2 - R() * 4);
+              o += E('ellipse', { cx: lx, cy: ly, rx: 2.3, ry: 1.4, fill: leaves[Math.floor(R() * leaves.length)], transform: `rotate(${r1(side * (25 + R() * 35))} ${lx} ${ly})` });
+            }
+            x = nx;
+          }
+          o = E('path', { d: path, stroke: stem, 'stroke-width': 0.8, fill: 'none' }) + o;
+        }
+        return E('g', { class: 'ivy', 'data-days': d }, o);
       }).join('');
     },
   },

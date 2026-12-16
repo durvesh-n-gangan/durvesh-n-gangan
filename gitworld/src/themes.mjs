@@ -102,7 +102,7 @@ export const THEMES = [
   {
     name: 'gameboy', label: 'Game Boy 8-bit', mode: 'light', backdrop: 'gameboy', crisp: true, windowSize: 5, windowGap: 9,
     sky: ['#9bbc0f'], far: '#8bac0f', buildings: ['#306230'], win: ['#9bbc0f', '#8bac0f'], lit: 0.5, dwin: '#0f380f',
-    roof: '#0f380f', antenna: '#0f380f', beacon: '#9bbc0f', dragon: '#0f380f', hero: '#9bbc0f', monster: '#8bac0f', lane: '#306230', lamp: '#9bbc0f', lampPole: '#0f380f', crane: '#0f380f',
+    roof: '#0f380f', antenna: '#0f380f', beacon: '#9bbc0f', dragon: '#0f380f', hero: '#9bbc0f', monster: '#8bac0f', lane: '#306230', lamp: '#9bbc0f', lampPole: '#0f380f', crane: '#0f380f', heat: ['#8bac0f', '#5b8c22', '#306230', '#1f4d1f', '#0f380f'], heatPanel: '#9bbc0f', ivy: ['#0f380f', '#306230'],
     ground: { type: 'road', base: '#0f380f', edge: '#306230' },
     features: [['clouds', { color: '#8bac0f', pixel: true, count: 4, speed: 60, y: 22 }], 'coins', ['signs', { colors: ['#9bbc0f', '#8bac0f'], bg: '#0f380f', issue: '#9bbc0f' }]],
     pill: { bg: '#0f380f', fg: '#9bbc0f' }, left: 'hi-score {contributions}', right: '{week} contributions this week',
@@ -195,7 +195,7 @@ export const THEMES = [
     name: 'noir', label: 'Film noir', mode: 'dark', backdrop: 'noir',
     sky: ['#0b0b0c', '#121214', '#19191c', '#202024', '#27272c'], far: '#1a1a1d',
     buildings: ['#0f0f11', '#141417', '#18181b'], win: ['#ffd84d'], lit: 0.18, dwin: '#202024',
-    antenna: '#555555', beacon: '#ffd84d', hero: '#e6e6e6', monster: '#888888', lane: '#888888', lamp: '#ffd84d', crane: '#bbbbbb',
+    antenna: '#555555', beacon: '#ffd84d', hero: '#e6e6e6', monster: '#888888', lane: '#888888', lamp: '#ffd84d', crane: '#bbbbbb', heat: ['#262626', '#5c4f1c', '#8f7a26', '#c4a632', '#ffd84d'], heatPanel: '#111111', ivy: ['#3a3a3a', '#555555', '#6e6e6e'],
     ground: { type: 'reflect', base: '#0a0a0b', opacity: 0.35 },
     features: ['searchlights', ['moon', { x: 640, y: 50, r: 13, color: '#e6e6e6' }], 'fog', ['signs', { colors: ['#ffd84d', '#e6e6e6'], bg: '#0a0a0b' }]],
     pill: { bg: '#0a0a0b', fg: '#ffd84d' }, right: 'case file: {repos} repos',
