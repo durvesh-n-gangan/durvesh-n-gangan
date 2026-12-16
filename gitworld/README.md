@@ -71,6 +71,7 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Windows (github-light) | Your real contribution calendar, in GitHub's greens |
 | Moon phase (classic-blue) | Days since your last contribution, full moon = today. Name signs keep out of its way |
 | Tram (every theme but underwater, whose submarines already show them) | Runs along the road: one carriage per open pull request across your repos (up to 6); no open PRs, no tram |
+| Cars | One per contribution today (up to 4), in two lanes; none until your first contribution of the day. When the tram is out they keep to the top lane. Moon and Mars themes drive rovers |
 | Subway | Runs in a tunnel cut away under the street: one carriage per repo you pushed to in the last 7 days (up to 8; the profile repo doesn't count, since the bot pushes to it every hour). The more you contributed in the last 7 days, the faster it runs. No pushes this week, no train |
 | Giant monster behind the skyline (every theme) | Your repos have 8 or more open issues between them |
 | Dragon (every theme but underwater) | Your streak is 7 days or more |

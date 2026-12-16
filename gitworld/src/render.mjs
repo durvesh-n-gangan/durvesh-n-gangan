@@ -287,6 +287,45 @@ function drawWalker(t, ctx) {
   return door + E('g', { class: 'walker', style: anim('walk', r1(T)) }, fig);
 }
 
+// Cars: one for each contribution you made today (up to 4), so the road
+// is empty in the morning and fills up as you work. They drive in two
+// lanes; when the tram is out (open pull requests) they keep to the top
+// lane and leave the tram its track.
+function drawCars(t, ctx) {
+  const today = (ctx.data.calendar || []).find((d) => d.date === ctx.data.today)?.count || 0;
+  const n = Math.min(4, today);
+  if (!n) return '';
+  const tram = (ctx.data.prs || 0) > 0 && t.events !== false && t.events?.tram !== false;
+  const colors = [t.beacon, ...t.win].filter(Boolean);
+  const light = t.lamp || '#ffe08a', tyre = '#1b1f24', hub = '#9aa4b2';
+  const lanes = { top: { b: 233, anim: 'carL', dur: 11 }, low: { b: 246, anim: 'carR', dur: 13 } };
+  const cars = Array.from({ length: n }, (_, k) => (tram || k % 2 === 0 ? 'top' : 'low'));
+  const left = { top: cars.filter((l) => l === 'top').length, low: cars.filter((l) => l === 'low').length }, seen = { top: 0, low: 0 };
+  return cars.map((lane, k) => {
+    const { b, anim: name, dur } = lanes[lane], i = seen[lane]++;
+    const body = colors[(k * 3 + 1) % colors.length], dark = mixHex(body, '#000000', 0.55), glass = mixHex(body, '#0b1020', 0.7), roof = mixHex(body, '#ffffff', 0.25);
+    let g;
+    if (t.heroStyle === 'astronaut') {
+      // a moon or Mars rover: a box on three big wheels with a dish
+      g = E('rect', { x: 1, y: b - 10, width: 20, height: 6.5, rx: 1.5, fill: body }) + E('rect', { x: 3, y: b - 9, width: 5, height: 2.6, rx: 0.6, fill: glass }) +
+        E('line', { x1: 15, y1: b - 10, x2: 16.5, y2: b - 16, stroke: dark, 'stroke-width': 1 }) + E('path', { d: `M13.6 ${b - 16.6}q3 3 6 -1.4z`, fill: roof }) +
+        [4, 11, 18].map((wx) => E('circle', { cx: wx, cy: b - 1.8, r: 2.4, fill: tyre }) + E('circle', { cx: wx, cy: b - 1.8, r: 0.9, fill: hub })).join('') +
+        E('rect', { x: 20.6, y: b - 8.4, width: 1.4, height: 1.4, fill: light });
+    } else {
+      // a little car facing right: body, cabin with two windows, wheels, lights
+      g = E('path', { d: `M1 ${b - 2}v-3.6q0-1.6 1.6-1.8l3.6-0.4l3.4-3.6q0.8-0.8 2-0.8h4.8q1.2 0 1.9 1l2.4 3.4l1.9 0.4q1.4 0.3 1.4 1.8v3.6z`, fill: body }) +
+        E('path', { d: `M7.6 ${b - 7.9}l2.6-2.8q0.4-0.4 1-0.4h1.9v3.2z`, fill: glass }) + E('path', { d: `M14.1 ${b - 11.1}h2.2q0.6 0 1 0.5l1.9 2.7h-5.1z`, fill: glass }) +
+        E('rect', { x: 9, y: b - 11.2, width: 8, height: 0.7, rx: 0.35, fill: roof }) + E('path', { d: `M13.6 ${b - 7.6}v5.2`, stroke: dark, 'stroke-width': 0.4 }) +
+        E('rect', { x: 21, y: b - 6, width: 1.1, height: 1.3, fill: light }) + E('rect', { x: 0.6, y: b - 5.8, width: 1, height: 1.1, fill: '#ff4d4d' }) +
+        E('path', { d: `M22.4 ${b - 5.3}l14 -2.6v5.4z`, fill: light, opacity: 0.18 }) +
+        [5.5, 17.5].map((wx) => E('circle', { cx: wx, cy: b - 1.6, r: 2, fill: tyre }) + E('circle', { cx: wx, cy: b - 1.6, r: 0.8, fill: hub })).join('');
+    }
+    // cars in the bottom lane drive the other way
+    if (lane === 'low') g = E('g', { transform: 'translate(22 0) scale(-1 1)' }, g);
+    return E('g', { class: 'car', style: anim(name, dur, { delay: r1((i * dur) / left[lane] + k * 0.7) }) }, g);
+  }).join('');
+}
+
 // Monsters = your open issues (max 6). No open issues, no monsters.
 function drawMonsters(t, ctx) {
   if (!t.monster) return '';
@@ -314,7 +353,7 @@ function draw(themeIn, data) {
   const R = rng(hash(data.username + ':' + t.name));
   const city = layoutCity(data).map((b) => ({ ...b }));
   // Things that cross the whole picture travel the narrower width too.
-  const css0 = W === 900 ? [] : [`@keyframes tram{from{transform:translateX(${W + 20}px)}to{transform:translateX(-200px)}}`, `@keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(${W + 260}px)}}`];
+  const css0 = W === 900 ? [] : [`@keyframes tram{from{transform:translateX(${W + 20}px)}to{transform:translateX(-200px)}}`, `@keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(${W + 260}px)}}`, `@keyframes carL{from{transform:translateX(-80px)}to{transform:translateX(${W + 80}px)}}`, `@keyframes carR{from{transform:translateX(${W + 80}px)}to{transform:translateX(-80px)}}`];
   const ctx = { t, R, data, city, windows: [], defs: [], css: css0, skyAt: (y) => t.sky[clamp(Math.floor((y / GY) * t.sky.length), 0, t.sky.length - 1)] };
   const feats = t.features.map((f) => (Array.isArray(f) ? { name: f[0], opts: f[1] || {} } : { name: f, opts: {} }));
   // Data events every theme shows unless it switches them off.
@@ -490,7 +529,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx));
+    p.push(drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'));
   p.push(layer('over')); // name signs, above everything that moves

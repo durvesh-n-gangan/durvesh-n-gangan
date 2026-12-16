@@ -221,7 +221,16 @@ for (const [name, raw] of Object.entries(fixtures)) {
     if (t.road === false) continue;
     const lv = [...svg.matchAll(/class="lamp" data-day="(\d)" data-level="(\d)"/g)].map((m) => +m[2]);
     if (lv.length !== LAMP_XS.length || lv.join() !== '0,2,1,0,3,4,2') { fails++; console.error(`FAIL ${t.name}: lamps should be 0,2,1,0,3,4,2, got ${lv}`); }
-    if (/carStyle|class="car"/.test(svg)) { fails++; console.error(`FAIL ${t.name}: cars still drawn`); }
+    // one car per contribution today (3 in this fixture), up to 4
+    const cars = (svg.match(/class="car"/g) || []).length;
+    if (cars !== 3) { fails++; console.error(`FAIL ${t.name}: expected 3 cars for 3 contributions today, got ${cars}`); }
+    const cal = d.calendar.map((x) => ({ ...x }));
+    cal[cal.length - 1].count = 0;
+    if (/class="car"/.test(render(t, { ...d, calendar: cal }))) { fails++; console.error(`FAIL ${t.name}: cars on the road before today's first contribution`); }
+    cal[cal.length - 1].count = 9;
+    const busy = render(t, { ...d, calendar: cal, prs: 2 });
+    if ((busy.match(/class="car"/g) || []).length !== 4) { fails++; console.error(`FAIL ${t.name}: cars should stop at 4`); }
+    if (t.events?.tram !== false && /class="car" style="animation:carR/.test(busy)) { fails++; console.error(`FAIL ${t.name}: a car is in the tram's lane`); }
     const stop = svg.match(/@keyframes walk\{[^}]*\}([\d.]+)%,([\d.]+)%\{transform:translateX\(([\d.-]+)px\)/);
     if (!stop || Math.abs(+stop[3] - (target.x + target.w / 2 - 1)) > 1) { fails++; console.error(`FAIL ${t.name}: walker should stop at newest-push's door, got ${stop && stop[3]}`); }
   }
