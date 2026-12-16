@@ -127,7 +127,9 @@ export function hasCrane(b, todayISO) {
 function craneSpots(ctx) {
   if (ctx.cranes) return ctx.cranes;
   return (ctx.cranes = (ctx.city || []).filter((b) => hasCrane(b, ctx.data.today))
-    .map((b) => { const left = b.x > 40; return { b, left, m: r1(left ? b.x + 3 : b.x + b.w - 3), L: 26, top: r1(b.y - 28), base: r1(b.y - 2) }; }));
+    // The tower stands on the right side of the roof and the arm reaches left
+    // across the same roof, low enough to fit under the name sign.
+    .map((b) => ({ b, m: r1(b.x + b.w - 5), L: r1(clamp(b.w / 2 - 6, 8, 22)), top: r1(b.y - 10), base: r1(b.y) })));
 }
 export const isNewRepo = (ctx, b) => craneSpots(ctx).some((c) => c.b === b);
 
@@ -796,11 +798,11 @@ export const FEATURES = {
     // A construction crane on the roof of every repo created in the last 30
     // days (a release rocket takes the roof instead, if it has one). Name
     // signs keep out of its way.
-    reserve(ctx) { return craneSpots(ctx).map((c) => (c.left ? { x0: c.m - c.L - 3, x1: c.m + 4, y0: c.top - 6, y1: c.base } : { x0: c.m - 4, x1: c.m + c.L + 3, y0: c.top - 6, y1: c.base })); },
+    reserve(ctx) { return craneSpots(ctx).map((c) => ({ x0: c.m - c.L - 3, x1: c.m + 4, y0: c.top - 2, y1: c.base })); },
     draw(ctx) {
       const col = ctx.t.crane || '#f5b301', ink = mixColor(col, 0.45);
-      return craneSpots(ctx).map(({ m, L, top, base, left }, k) => {
-        const g = left ? -1 : 1; // the jib reaches outward, off this roof
+      return craneSpots(ctx).map(({ m, L, top, base }, k) => {
+        const g = -1; // the arm reaches left, across its own roof
         let s = '';
         // lattice mast
         s += E('path', { d: `M${m - 1.5} ${base}V${top}M${m + 1.5} ${base}V${top}`, stroke: col, 'stroke-width': 1 });
@@ -808,13 +810,13 @@ export const FEATURES = {
         for (let y = base; y > top + 3; y -= 4) z += `M${m - 1.5} ${y}L${m + 1.5} ${y - 4}`;
         s += E('path', { d: z, stroke: col, 'stroke-width': 0.6 });
         // jib, counter-jib, cab and counterweight
-        s += E('path', { d: `M${m} ${top}H${m + g * L}M${m} ${top - 5}L${m + g * L} ${top}M${m} ${top - 5}V${top}`, stroke: col, 'stroke-width': 1, fill: 'none' });
-        s += E('rect', { x: left ? m : m - 3, y: top - 3, width: 3, height: 3, fill: ink });
-        s += E('rect', { x: m - 2.5, y: top + 1, width: 5, height: 4, rx: 0.8, fill: col });
+        s += E('path', { d: `M${m} ${top}H${m + g * L}M${m} ${top - 2.5}L${m + g * L} ${top}M${m} ${top - 2.5}V${top}`, stroke: col, 'stroke-width': 1, fill: 'none' });
+        s += E('rect', { x: m + 1.5, y: top - 0.5, width: 2.5, height: 2.5, fill: ink });
+        s += E('rect', { x: m - 2, y: top + 1, width: 4, height: 3, rx: 0.6, fill: col });
         // hook and load, swinging
         const hx = r1(m + g * L * 0.72);
         s += E('g', { style: `transform-box:view-box;transform-origin:${hx}px ${top}px;` + anim('sway', 3 + k * 0.4, { timing: 'ease-in-out' }) },
-          E('path', { d: `M${hx} ${top}v12`, stroke: ink, 'stroke-width': 0.6 }) + E('rect', { x: hx - 3, y: top + 12, width: 6, height: 3.5, fill: col }));
+          E('path', { d: `M${hx} ${top}v5`, stroke: ink, 'stroke-width': 0.6 }) + E('rect', { x: hx - 2.5, y: top + 5, width: 5, height: 3, fill: col }));
         return E('g', { class: 'crane' }, s);
       }).join('');
     },
