@@ -1,9 +1,9 @@
 <a href="https://durvesh-n-gangan.github.io/durvesh-n-gangan/">
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="./assets/gitworld/live/gitworld-light-phone-c6a7f1f688.svg">
-  <source media="(max-width: 600px)" srcset="./assets/gitworld/live/gitworld-dark-phone-c6a7f1f688.svg">
-  <source media="(prefers-color-scheme: light)" srcset="./assets/gitworld/live/gitworld-light-d9747375ef.svg">
-  <img alt="durvesh-n-gangan's GitWorld (Winter night): an animated city drawn from their GitHub activity. 14 buildings for the 14 most recently pushed of 17 repositories. 204 contributions in the last year, a 3-day streak, and contributions on 3 of the last 7 days (3 streetlamps lit). 0 open issues, 0 open pull requests. Click to explore it and try other themes." src="./assets/gitworld/live/gitworld-dark-d9747375ef.svg" width="100%">
+  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="./assets/gitworld/live/gitworld-light-phone-3aaa70af93.svg">
+  <source media="(max-width: 600px)" srcset="./assets/gitworld/live/gitworld-dark-phone-3aaa70af93.svg">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/gitworld/live/gitworld-light-f861b9e725.svg">
+  <img alt="durvesh-n-gangan's GitWorld (Winter night): an animated city drawn from their GitHub activity. 14 buildings for the 14 most recently pushed of 17 repositories. 204 contributions in the last year, a 3-day streak, and contributions on 3 of the last 7 days (3 streetlamps lit). 0 open issues, 0 open pull requests. The lights are dimmed until the first contribution of the day. Click to explore it and try other themes." src="./assets/gitworld/live/gitworld-dark-f861b9e725.svg" width="100%">
 </picture>
 </a>
 <p align="right"><sub>Click the city to explore it: find a repo, open one, replay my year or try other themes</sub></p>
