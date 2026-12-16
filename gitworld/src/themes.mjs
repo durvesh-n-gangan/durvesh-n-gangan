@@ -56,7 +56,7 @@ export const THEMES = [
     hero: '#ffd27a', monster: '#ff6b9a', lane: '#ffb347',
     ground: { type: 'bands', colors: ['#2a1640', '#1f1030', '#180c26'] },
     features: ['lanterns', 'diyas', ['fireworks', { count: 4 }], ['signs', { colors: ['#ffd27a', '#ffb347', '#ff8fd0'], bg: '#120a26' }]],
-    pill: { bg: '#120a26', fg: '#ffd27a' }, left: "happy diwali · {user}'s gitworld", right: 'festival mode',
+    rickshaws: true, pill: { bg: '#120a26', fg: '#ffd27a' }, left: "happy diwali · {user}'s gitworld", right: 'festival mode',
   },
   {
     name: 'pastel-day', label: 'Pastel day', mode: 'light', backdrop: 'pastel-day',
@@ -189,7 +189,7 @@ export const THEMES = [
     roof: '#ff9fb1', antenna: '#7b8494', hero: '#2b2140', monster: '#7b5cff',
     ground: { type: 'road', base: '#f2e6d9', road: '#b8b0c4' },
     features: [['sun', { x: 110, y: 50, color: '#ffcc33' }], 'splashes', 'powderBursts', ['signs', { colors: ['#7b2cbf', '#d6336c', '#1c7c74'], bg: '#ffffff', issue: '#cf222e' }]],
-    pill: { bg: '#ffffff', fg: '#7b2cbf' }, left: "happy holi · {user}'s gitworld", right: 'festival mode',
+    rickshaws: true, pill: { bg: '#ffffff', fg: '#7b2cbf' }, left: "happy holi · {user}'s gitworld", right: 'festival mode',
   },
   {
     name: 'noir', label: 'Film noir', mode: 'dark', backdrop: 'noir',

@@ -51,7 +51,8 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 **On the street**
 - **The little creatures** are open issues on my public repos (up to 6).
 - **The 7 streetlamps** are my last 7 days, oldest on the left and today on the right. A lamp is lit if I contributed that day, brighter the more I did; today's lit lamp glows gently.
-- **The cars** are my contributions today: one car each, up to 4. The road is empty until my first contribution of the day.
+- **The cars** are my contributions today: one car each, up to 4. The road is empty until my first contribution of the day. In the Diwali and Holi themes some of them are auto-rickshaws.
+- **The zebra crossing** light shows a red figure until my first contribution of the day, then a green walking one.
 - **The traffic lights** are each repo's latest checks (GitHub Actions) on its newest commit: green passed, red failed, amber blinking while they run. Repos without checks have none.
 - **The person walking** is me: I walk in, go into the building of the repo I pushed to most recently (its door lights up while I'm inside), then walk on.
 

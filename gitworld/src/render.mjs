@@ -28,7 +28,9 @@ const CSS = `
 @keyframes leg{from{transform:rotate(-25deg)}to{transform:rotate(25deg)}}
 @keyframes bob{50%{transform:translateY(-3px)}}
 @keyframes step{50%{transform:translateY(-1.2px)}}
-@keyframes arm{from{transform:rotate(-42deg)}to{transform:rotate(42deg)}}
+@keyframes arm{from{transform:rotate(-34deg)}to{transform:rotate(34deg)}}
+@keyframes knee{0%{transform:rotate(0)}60%{transform:rotate(8deg)}100%{transform:rotate(42deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
 @keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(1160px)}}
 @keyframes rain{from{transform:translate(0,0)}to{transform:translate(-56px,280px)}}
 @keyframes ripple{0%{transform:scale(.15);opacity:0}8%{opacity:1}100%{transform:scale(1.5);opacity:0}}
@@ -219,6 +221,30 @@ function drawLamps(t, ctx) {
 // whose repo has checks (such as GitHub Actions) on its newest commit:
 // green when they passed, red when they failed, amber blinking while they
 // run. Repos without checks get none.
+// The zebra crossing sits between the third and fourth streetlamps. Its
+// "walk" light is red until your first contribution of the day, then green.
+export const crossX = () => r1(sx((LAMP_XS[2] + LAMP_XS[3]) / 2));
+function drawCrossing(t, ctx) {
+  const x = crossX(), pole = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1);
+  const today = (ctx.data.calendar || []).find((d) => d.date === ctx.data.today)?.count || 0, go = today > 0;
+  const paint = t.mode === 'light' ? '#ffffff' : mixHex(t.lane || '#ffffff', '#ffffff', 0.5);
+  let s = [223.5, 228, 232.5, 237, 241.5].map((y) => E('rect', { x: x - 7, y, width: 14, height: 2.4, rx: 0.4, fill: paint, opacity: t.mode === 'light' ? 0.85 : 0.5 })).join('');
+  // the light: a pole at the kerb with a box showing a red standing figure
+  // or a green walking one
+  const px = r1(x + 10), box = mixHex(pole, '#000000', 0.35), top = 194;
+  s += E('rect', { x: px - 0.9, y: top + 14, width: 1.8, height: 221 - top - 14, fill: pole }) +
+    E('path', { d: `M${px - 2.6} 221v-1.6q0-1.3 1.3-1.3h2.6q1.3 0 1.3 1.3v1.6z`, fill: pole }) +
+    E('rect', { x: px - 3.6, y: top, width: 7.2, height: 14, rx: 1.4, fill: box });
+  const col = go ? '#3ddc84' : '#ff4d4d', cy = go ? top + 10.4 : top + 3.6, off = mixHex(box, '#ffffff', 0.12);
+  s += E('rect', { x: px - 2.6, y: top + 1, width: 5.2, height: 5.4, rx: 0.8, fill: go ? off : '#2a0d0d' }) +
+    E('rect', { x: px - 2.6, y: top + 7.6, width: 5.2, height: 5.4, rx: 0.8, fill: go ? '#0d2a18' : off });
+  s += E('circle', { cx: px, cy, r: 6, fill: col, opacity: 0.3 });
+  s += go
+    ? E('path', { d: `M${px} ${cy - 1.2}l-1 1.6l-0.9 1.8M${px} ${cy - 1.2}l0.3 1.7l1.2 1.5M${px - 0.1} ${cy - 1}l-1.1 0.7M${px - 0.1} ${cy - 1}l1.2 0.4`, stroke: col, 'stroke-width': 0.75, 'stroke-linecap': 'round', fill: 'none' }) + E('circle', { cx: px + 0.2, cy: cy - 2.1, r: 0.75, fill: col })
+    : E('path', { d: `M${px} ${cy - 1}v1.8M${px - 0.5} ${cy + 0.8}v1.6M${px + 0.5} ${cy + 0.8}v1.6M${px - 1.1} ${cy - 0.9}v1.6M${px + 1.1} ${cy - 0.9}v1.6`, stroke: col, 'stroke-width': 0.75, 'stroke-linecap': 'round' }) + E('circle', { cx: px, cy: cy - 1.9, r: 0.75, fill: col });
+  return E('g', { class: 'crossing', 'data-walk': go ? 'green' : 'red' }, s);
+}
+
 function drawSignals(t, ctx) {
   const pole = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1);
   const box = mixHex(pole, '#000000', 0.35), off = mixHex(box, '#ffffff', 0.12);
@@ -227,7 +253,7 @@ function drawSignals(t, ctx) {
     const ci = b.repo?.ci;
     if (!COL[ci] || b.repo.profile || b.w < 14) return '';
     // the right end of the building, or its left end if a lamp stands there
-    const lamps = LAMP_XS.map(sx);
+    const lamps = [...LAMP_XS.map(sx), crossX() + 10];
     let x = r1(b.x + b.w - 6);
     if (lamps.some((l) => Math.abs(l - x) < 10)) x = r1(b.x + 6);
     if (lamps.some((l) => Math.abs(l - x) < 10)) return '';
@@ -261,14 +287,23 @@ export function lastPushed(city) {
 function drawWalker(t, ctx) {
   if (!t.hero) return '';
   const c = t.hero, back = mixHex(c, '#000000', 0.3), style = t.heroStyle;
-  const limb = (x2, y1, y2, col, w, dir, origin) => E('line', { x1: 0.2, y1, x2, y2, stroke: col, 'stroke-width': w, 'stroke-linecap': 'round',
-    style: `transform-box:view-box;transform-origin:0.2px ${origin}px;animation:${origin < 210 ? 'arm' : 'leg'} .45s ease-in-out infinite alternate${dir ? '-reverse' : ''}` });
-  let body = limb(0.2, 212, 220.4, back, 2.2, 1, 212) + limb(0.2, 205, 210.6, back, 1.6, 0, 205);
+  // limbs swing from the hip and shoulder; knees bend as a leg goes back
+  const joint = (origin, name, dir, inner) => E('g', { style: `transform-box:view-box;transform-origin:0.2px ${origin}px;animation:${name} .45s ease-in-out infinite alternate${dir ? '-reverse' : ''}` }, inner);
+  const seg = (y1, y2, col, w) => E('line', { x1: 0.2, y1, x2: 0.2, y2, stroke: col, 'stroke-width': w, 'stroke-linecap': 'round' });
+  const shoe = mixHex(c, '#000000', 0.62), skin = style === 'astronaut' ? c : mixHex(c, '#000000', 0.12);
+  const leg = (col, dir) => joint(212, 'leg', dir, seg(212, 216.3, col, 2.3) + joint(216.3, 'knee', dir, seg(216.3, 220, col, 2) +
+    E('path', { d: 'M-0.6 220.3h2.9', stroke: shoe, 'stroke-width': 1.5, 'stroke-linecap': 'round' })));
+  const arm = (col, dir) => joint(205, 'arm', dir, seg(205, 208.3, col, 1.6) +
+    E('g', { transform: 'rotate(-28 0.2 208.3)' }, seg(208.3, 211, col, 1.45) + E('circle', { cx: 0.2, cy: 211.4, r: 0.85, fill: skin })));
+  let body = leg(back, 1) + arm(back, 0);
   if (style === 'astronaut') body += E('rect', { x: -4.4, y: 203.5, width: 3, height: 7, rx: 1, fill: '#c9d1d9' });
-  body += E('path', { d: 'M-2.3 205q0-2 2-2h1.2q2 0 2 2v7h-5.2z', fill: c });
-  body += limb(0.2, 212, 220.4, c, 2.2, 0, 212) + limb(0.2, 205, 210.6, c, 1.6, 1, 205);
+  body += E('path', { d: 'M-2.4 205.4q0-2.4 2.3-2.4h1.4q2.3 0 2.3 2.4l-0.3 6.9h-5.4z', fill: c }) + // torso with shoulders
+    E('path', { d: 'M-2.3 211.2h5.2', stroke: back, 'stroke-width': 0.9 }); // belt
+  body += leg(c, 0) + arm(c, 1);
   if (style === 'astronaut') body += E('circle', { cx: 0.4, cy: 199, r: 4.2, fill: c }) + E('rect', { x: 0.6, y: 197.3, width: 3.6, height: 2.8, rx: 1.4, fill: '#79c0ff' });
-  else body += E('circle', { cx: 0.5, cy: 199.4, r: 3.1, fill: c });
+  else body += E('rect', { x: -0.3, y: 201.6, width: 1.4, height: 1.8, fill: skin }) + E('circle', { cx: 0.5, cy: 199.4, r: 2.9, fill: skin }) +
+    E('path', { d: 'M-2.4 199.6a2.9 2.9 0 0 1 5.7 -0.8q-1.6 -0.9 -3.4 -0.4q-0.9 0.3 -1.2 1.6z', fill: shoe }) + // hair
+    E('circle', { cx: 2.6, cy: 199.2, r: 0.35, fill: shoe }); // eye, looking where they walk
   if (style === 'umbrella') body += E('line', { x1: 2.4, y1: 192, x2: 2.4, y2: 207, stroke: '#ff4fd8', 'stroke-width': 0.9 }) + E('path', { d: 'M-7.6 193q10-12 20 0z', fill: '#ff4fd8' });
   const fig = E('g', { style: anim('step', 0.45, { timing: 'ease-in-out' }) }, body);
 
@@ -305,9 +340,30 @@ function drawCars(t, ctx) {
   return cars.map((lane, k) => {
     const { b, anim: name, dur } = lanes[lane], i = seen[lane]++;
     const body = colors[(k * 3 + 1) % colors.length], dark = mixHex(body, '#000000', 0.5), glass = mixHex(body, '#0b1020', 0.72), shine = mixHex(body, '#ffffff', 0.3);
-    const wheel = (cx, r) => E('circle', { cx, cy: y(b, r), r, fill: tyre }) + E('circle', { cx, cy: y(b, r), r: r1(r * 0.45), fill: hub });
+    // wheels turn at the speed the car drives: one turn per 2πr of road
+    const spin = r1((2 * Math.PI * 2.9 * dur) / (W + 160) * 100) / 100;
+    const wheel = (cx, r) => E('circle', { cx, cy: y(b, r), r, fill: tyre }) + E('circle', { cx, cy: y(b, r), r: r1(r * 0.55), fill: hub }) +
+      E('g', { class: 'spin', style: `transform-box:fill-box;transform-origin:center;animation:spin ${spin}s linear infinite` },
+        E('path', { d: `M${cx - r * 0.55} ${y(b, r)}h${r1(r * 1.1)}M${cx} ${r1(b - r - r * 0.55)}v${r1(r * 1.1)}`, stroke: tyre, 'stroke-width': 0.45 })) +
+      E('circle', { cx, cy: y(b, r), r: 0.45, fill: tyre });
     let g;
-    if (t.heroStyle === 'astronaut') {
+    if (t.rickshaws && k % 2 === 0) {
+      // an auto-rickshaw, nose to the right: a green body with a yellow
+      // canopy, an open side with the driver and a passenger, three wheels
+      // (two seen from the side)
+      const green = '#1f9d55', yellow = '#ffcc33', canvas = '#22252b';
+      g = E('path', { d: `M1 ${y(b, 3)}V${y(b, 8.6)}Q1 ${y(b, 9.4)} 1.8 ${y(b, 9.4)}H19.6L22.6 ${y(b, 8.4)}Q26.4 ${y(b, 7.2)} 27 ${y(b, 4.4)}V${y(b, 3)}H25.6A2.8 2.8 0 0 0 20 ${y(b, 3)}H10.2A2.8 2.8 0 0 0 4.6 ${y(b, 3)}Z`, fill: green }) +
+        E('path', { d: `M1.4 ${y(b, 9.4)}V${y(b, 15.4)}Q1.4 ${y(b, 17)} 3.2 ${y(b, 17)}H18.8Q20.6 ${y(b, 17)} 21.2 ${y(b, 15.6)}L23 ${y(b, 8.6)}H20.6L19.6 ${y(b, 14.2)}H3.6V${y(b, 9.4)}Z`, fill: yellow }) +
+        E('path', { d: `M2.6 ${y(b, 17)}H19`, stroke: canvas, 'stroke-width': 1.3, 'stroke-linecap': 'round' }) +
+        E('rect', { x: 3.6, y: y(b, 14.2), width: 16, height: 4.8, fill: glass }) +
+        E('circle', { cx: 7.4, cy: y(b, 12.4), r: 1.25, fill: shine }) + E('rect', { x: 6.2, y: y(b, 11.2), width: 2.4, height: 2, rx: 0.6, fill: shine }) + // passenger
+        E('circle', { cx: 16.6, cy: y(b, 12.6), r: 1.15, fill: shine }) + E('rect', { x: 15.5, y: y(b, 11.4), width: 2.2, height: 2.2, rx: 0.6, fill: shine }) + // driver
+        E('path', { d: `M19.4 ${y(b, 10.4)}l1.8 -0.6`, stroke: canvas, 'stroke-width': 0.6 }) + // handlebar
+        E('path', { d: `M20.8 ${y(b, 14.4)}L19.8 ${y(b, 9.6)}`, stroke: mixHex(yellow, '#000000', 0.3), 'stroke-width': 0.5 }) +
+        E('rect', { x: 25.6, y: y(b, 7.4), width: 1.4, height: 1.4, rx: 0.4, fill: light }) + E('rect', { x: 0.7, y: y(b, 8.2), width: 0.9, height: 1.6, rx: 0.3, fill: '#ff4d4d' }) +
+        (night ? E('path', { d: `M27.2 ${y(b, 6.7)}l16 -3v6.4z`, fill: light, opacity: 0.18 }) : '') +
+        wheel(7.4, 2.4) + wheel(22.8, 2.4);
+    } else if (t.heroStyle === 'astronaut') {
       // a moon or Mars rover: a cabin on three big wheels, with a dish
       g = E('rect', { x: 2, y: y(b, 14), width: 28, height: 8, rx: 2, fill: body }) + E('rect', { x: 18, y: y(b, 12.6), width: 9, height: 4, rx: 1, fill: glass }) +
         E('rect', { x: 2, y: y(b, 7.4), width: 28, height: 1.2, fill: dark }) + E('line', { x1: 8, y1: y(b, 14), x2: 6, y2: y(b, 21), stroke: dark, 'stroke-width': 1.1 }) +
@@ -540,7 +596,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'));
   p.push(layer('over')); // name signs, above everything that moves

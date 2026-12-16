@@ -231,6 +231,13 @@ for (const [name, raw] of Object.entries(fixtures)) {
     const busy = render(t, { ...d, calendar: cal, prs: 2 });
     if ((busy.match(/class="car"/g) || []).length !== 4) { fails++; console.error(`FAIL ${t.name}: cars should stop at 4`); }
     if (t.events?.tram !== false && /class="car" style="animation:carR/.test(busy)) { fails++; console.error(`FAIL ${t.name}: a car is in the tram's lane`); }
+    // Round 9: turning wheels, the crossing light, a walker with knees, rickshaws in Indian themes
+    if (!/class="spin"/.test(svg)) { fails++; console.error(`FAIL ${t.name}: car wheels don't turn`); }
+    if (!/class="crossing" data-walk="green"/.test(svg)) { fails++; console.error(`FAIL ${t.name}: crossing should be green after today's first contribution`); }
+    if (!/class="crossing" data-walk="red"/.test(render(t, { ...d, calendar: cal.map((x, i) => (i === cal.length - 1 ? { ...x, count: 0 } : x)) }))) { fails++; console.error(`FAIL ${t.name}: crossing should be red before today's first contribution`); }
+    if (t.hero && !/animation:knee/.test(svg)) { fails++; console.error(`FAIL ${t.name}: walker has no knees`); }
+    const rick = /auto-rickshaw|#1f9d55/.test(svg);
+    if (rick !== !!t.rickshaws) { fails++; console.error(`FAIL ${t.name}: rickshaws ${rick ? 'shown' : 'missing'}`); }
     const stop = svg.match(/@keyframes walk\{[^}]*\}([\d.]+)%,([\d.]+)%\{transform:translateX\(([\d.-]+)px\)/);
     if (!stop || Math.abs(+stop[3] - (target.x + target.w / 2 - 1)) > 1) { fails++; console.error(`FAIL ${t.name}: walker should stop at newest-push's door, got ${stop && stop[3]}`); }
   }
