@@ -13,7 +13,7 @@ Everything is one script: `generate.mjs` plus the files in `src/`. No packages t
 
 ### Optional: private repos and full details
 
-Without a personal key, the city only knows your public repos. To add your private repos as unnamed towers (with blinking antennas when they have open issues), create a fine-grained token at **Settings → Developer settings → Personal access tokens → Fine-grained tokens**: repository access **All repositories**, permission **Issues: Read-only** (Metadata read-only is added automatically). Save it in this repo under **Settings** (the repo's own Settings tab, not your account settings) **→ Secrets and variables → Actions → New repository secret** as `GITWORLD_TOKEN`; the page is `https://github.com/<you>/<you>/settings/secrets/actions/new`. Private repo names, code and commits are never drawn; set `"private_repos": false` in the config to turn this off. Pick the longest expiration GitHub offers (or "No expiration"). If the key expires or is deleted, the city keeps updating with your public repos and the Actions run shows a warning until you replace the secret.
+Without a personal key, the city only knows your public repos. To add your private repos as unnamed towers (with blinking antennas when they have open issues), create a fine-grained token at **Settings → Developer settings → Personal access tokens → Fine-grained tokens**: repository access **All repositories**, permission **Issues: Read-only** (Metadata read-only is added automatically). Save it in this repo under **Settings** (the repo's own Settings tab, not your account settings) **→ Secrets and variables → Actions → New repository secret** as `GITWORLD_TOKEN`; the page is `https://github.com/<you>/<you>/settings/secrets/actions/new`. Traffic lights on private buildings also need the key to read checks (add **Commit statuses** and **Actions**, both read-only); without them private buildings simply get no light. Private repo names, code and commits are never drawn; set `"private_repos": false` in the config to turn this off. Pick the longest expiration GitHub offers (or "No expiration"). If the key expires or is deleted, the city keeps updating with your public repos and the Actions run shows a warning until you replace the secret.
 
 ## Switch themes
 
@@ -41,7 +41,7 @@ Nothing is made up: if the data isn't there, that detail is left out.
 
 | In the city | Comes from |
 | --- | --- |
-| Buildings | One per repository you own, for your 14 most recently pushed repos (a rolling window, so the street never gets cramped; set `"buildings"` in the config to change it, up to 60). Public ones are named; private ones (with the `GITWORLD_TOKEN` key) and the profile repo are unnamed. The profile repo only gets a spare spot, since the bot pushes to it every hour. Height = size + stars. Order = creation date, oldest on the left. Nothing else stands on the street |
+| Buildings | One per repository you own, for your 14 most recently pushed repos (a rolling window, so the street never gets cramped; set `"buildings"` in the config to change it, up to 60). Public ones are named; private ones (with the `GITWORLD_TOKEN` key) and the profile repo are unnamed. The profile repo only gets a spare spot, since the bot pushes to it every hour. Height = size + stars. Order = creation date, oldest on the left. Nothing else stands on the street. To keep a repo out of the city entirely, list it in `"hide"` (see below) |
 | Repo name signs (every theme) | Those same repos' names, on a rod above each public tower's roof so they never hide its windows. A long name wraps onto a second line (the sign grows taller, not wider), a sign can slide sideways into open sky, and signs are drawn above everything that moves. Suns, moons and planets move to open sky so no sign covers them |
 | Tower colors (synthwave) | Each repo's main language |
 | Lit windows | One window = one day of that repo, read like a calendar (bottom-left = oldest, top-right = today). Lit = you committed that day; colour strength = commits that day (1, 2-3, 4-6, 7+), in the theme's colours (a theme can set its own 4 `levels`). Today's window flickers if you committed today. Repos whose daily history can't be read light up by how recently they were pushed |
@@ -55,6 +55,7 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Monsters / ghosts | Open issues on your repos |
 | Hills behind the city (every theme) | Your contributions over the past year, one point per week, this week on the right |
 | Dimmed windows (every theme) | No contributions yet today; every light comes on with your first contribution of the day |
+| Traffic light in front of a building (every theme with a street) | That repo's latest checks, such as GitHub Actions, on its newest commit: green = passed, red = failed, amber blinking = running. Repos without checks get none; private repos show only the colour |
 | Construction crane on a roof (every theme) | That repo was created in the last 30 days (a release rocket takes the roof instead) |
 | The bot's commit message | What changed since the last redraw, e.g. `chore(city): +3 contributions, lights on, crane up on AIFlow` (public names and counts only) |
 | 7 streetlamps (every theme but underwater) | Your last 7 days, today on the right: lit if you contributed that day, brighter for more (1, 2-3, 4-6, 7+) |
@@ -66,6 +67,20 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Rocket launch (mars-colony) | You pushed code in the last 7 days |
 | Fireworks | Always on Diwali and New Year |
 | Blimp banner | `"learning"` in the config, otherwise your top language |
+
+### Hide a repo
+
+To keep a repo out of the city, add it to `"hide"` in `gitworld.config.json`. It gets no building and isn't counted, and the next most recently pushed repo takes its spot.
+
+```json
+"hide": ["old-homework", "9f28a9b317c6"]
+```
+
+List public repos by name. **Your config file is public**, so list a private repo by its code instead of its name. To get the code, run this on your computer:
+
+```bash
+node gitworld/generate.mjs --hide-code my-private-repo
+```
 
 ## Run it on your computer
 

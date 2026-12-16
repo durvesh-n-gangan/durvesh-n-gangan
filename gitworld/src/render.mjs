@@ -116,7 +116,7 @@ export function layoutCity(data) {
   const size = clamp(Math.round(Number(data.city_size) || CITY_SIZE), 1, MAX_TOWERS);
   const towers = [
     ...(data.repos || []).map((r) => ({ key: 'pub:' + r.name, repo: r })),
-    ...(data.private_towers || []).map((p) => ({ key: 'priv:' + p.id, repo: { name: p.id, private: true, size_kb: p.size_kb, stars: p.stars, open_issues: p.open_issues, days_since_push: p.days_since_push, day_counts: p.day_counts, created_at: p.created_at, pushed_at: p.pushed_at } })),
+    ...(data.private_towers || []).map((p) => ({ key: 'priv:' + p.id, repo: { name: p.id, private: true, size_kb: p.size_kb, stars: p.stars, open_issues: p.open_issues, days_since_push: p.days_since_push, day_counts: p.day_counts, created_at: p.created_at, pushed_at: p.pushed_at, ci: p.ci ?? null } })),
   ];
   // Newest push first; ties go to the bigger repo, then a fixed order.
   const shown = towers.sort((a, b) => pushedAt(b.repo) - pushedAt(a.repo) || repoScore(b.repo) - repoScore(a.repo) || hash('pick:' + a.key) - hash('pick:' + b.key)).slice(0, size)
@@ -204,6 +204,35 @@ function drawLamps(t, ctx) {
     s += E('path', { d: `M${x - 4.6} ${gy - 4.5}h9.2l-2.6-3.6h-4z`, fill: cap });
     s += E('path', { d: `M${x - 0.6} ${gy - 10}h1.2v2h-1.2z`, fill: cap });
     return E('g', { class: 'lamp', 'data-day': 6 - i, 'data-level': lv }, s);
+  }).join('');
+}
+
+// Traffic lights: a small signal on the pavement in front of each building
+// whose repo has checks (such as GitHub Actions) on its newest commit:
+// green when they passed, red when they failed, amber blinking while they
+// run. Repos without checks get none.
+function drawSignals(t, ctx) {
+  const pole = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1);
+  const box = mixHex(pole, '#000000', 0.35), off = mixHex(box, '#ffffff', 0.12);
+  const COL = { fail: '#ff4d4d', running: '#ffb02e', pass: '#3ddc84' }, ROW = { fail: 0, running: 1, pass: 2 };
+  return (ctx.city || []).map((b) => {
+    const ci = b.repo?.ci;
+    if (!COL[ci] || b.repo.profile || b.w < 14) return '';
+    // the right end of the building, or its left end if a lamp stands there
+    let x = r1(b.x + b.w - 6);
+    if (LAMP_XS.some((l) => Math.abs(l - x) < 10)) x = r1(b.x + 6);
+    if (LAMP_XS.some((l) => Math.abs(l - x) < 10)) return '';
+    const top = 186, H = 19;
+    let s = E('rect', { x: x - 1, y: top + H, width: 2, height: 221 - top - H, fill: pole });
+    s += E('path', { d: `M${x - 3} 221v-2q0-1.5 1.5-1.5h3q1.5 0 1.5 1.5v2z`, fill: pole });
+    s += E('rect', { x: x - 3.6, y: top, width: 7.2, height: H, rx: 1.6, fill: box });
+    const blink = ci === 'running' ? { class: 'tw', style: 'animation-duration:1.2s' } : {};
+    for (const [k, row] of Object.entries(ROW)) {
+      const cy = top + 3.6 + row * 5.9, lit = k === ci;
+      if (lit) s += E('circle', { cx: x, cy, r: 7, fill: COL[k], opacity: 0.35, ...blink });
+      s += E('circle', { cx: x, cy, r: 2.1, fill: lit ? COL[k] : off, ...(lit ? blink : {}) });
+    }
+    return E('g', { class: 'signal', 'data-ci': ci }, s);
   }).join('');
 }
 
@@ -438,7 +467,7 @@ export function render(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: 'M0 236h900', stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawLamps(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx));
+    p.push(drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx));
   }
   p.push(layer('front'));
   p.push(layer('over')); // name signs, above everything that moves

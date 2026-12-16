@@ -262,6 +262,30 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('cranes, dimmed lights, hills and commit messages checked');
 }
 
+// Round 3: traffic lights for each repo's checks, and a "hide" list.
+{
+  const { layoutCity } = await import('./src/render.mjs');
+  const { privateCode } = await import('./src/data.mjs');
+  const today = '2026-11-15';
+  const repo = (name, ci, back) => ({ name, fork: false, stars: 0, size_kb: 800, created_at: '2025-01-01T00:00:00Z', pushed_at: new Date(Date.parse(today) - back * 864e5).toISOString(), ci });
+  const repos = [repo('green-one', 'pass', 1), repo('red-one', 'fail', 2), repo('busy-one', 'running', 3), repo('no-ci', null, 4)];
+  const priv = [{ id: privateCode('secret-thing'), size_kb: 900, stars: 0, open_issues: 0, created_at: '2025-01-01T00:00:00Z', pushed_at: '2026-11-10T00:00:00Z', ci: 'pass' }];
+  const base = { username: 'durvesh-n-gangan', followers: 1, contributions: 5, calendar: [], recent_commits: [], languages: [], repos, private_towers: priv };
+  const data = derive(base, { todayISO: today });
+  for (const t of THEMES) {
+    if (!t.road) continue;
+    const svg = render(t, data), got = (svg.match(/data-ci="(\w+)"/g) || []).map((m) => m.slice(9, -1)).sort().join(',');
+    if (got !== 'fail,pass,pass,running') { fails++; console.error(`FAIL ${t.name}: traffic lights ${got}`); }
+  }
+  // hide: a public repo by name, a private one by code; the next repo takes the spot
+  const hid = derive({ ...base, repos: [...repos, repo('waiting', null, 9)] }, { todayISO: today, hide: ['Red-One', privateCode('secret-thing')], });
+  const names = layoutCity({ ...hid, city_size: 4 }).map((b) => b.repo.name).sort().join(',');
+  if (names !== 'busy-one,green-one,no-ci,waiting') { fails++; console.error(`FAIL hide: city is ${names}`); }
+  if (hid.total_repos !== 4) { fails++; console.error(`FAIL hide: hidden repos still counted (${hid.total_repos})`); }
+  if (privateCode('secret-thing') !== privateCode('secret-thing') || /secret/.test(privateCode('secret-thing'))) { fails++; console.error('FAIL private code'); }
+  console.log('traffic lights and hide checked');
+}
+
 // Buildings stand in creation order: oldest left, newest right, public and
 // private mixed by date; a new repo appears at the right end.
 {

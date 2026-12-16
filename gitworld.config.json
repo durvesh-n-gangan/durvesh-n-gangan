@@ -11,5 +11,6 @@
   "learning": "",
   "output_dir": "assets/gitworld",
   "private_repos": true,
-  "buildings": 14
+  "buildings": 14,
+  "hide": []
 }

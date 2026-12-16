@@ -20,7 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { THEMES } from './src/themes.mjs';
 import { render, describe } from './src/render.mjs';
-import { fetchRaw, derive } from './src/data.mjs';
+import { fetchRaw, derive, privateCode } from './src/data.mjs';
 import { demoRaw } from './src/demo.mjs';
 import { selectThemes, localDate } from './src/select.mjs';
 import { checkSvg } from './src/check.mjs';
@@ -31,6 +31,15 @@ const root = resolve(here, '..');
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
+
+// --hide-code <name>: print the code to put in "hide" for a private repo,
+// so its name never has to appear in your public config file.
+if (flag('--hide-code')) {
+  const name = opt('--hide-code');
+  if (!name) { console.error('usage: node gitworld/generate.mjs --hide-code <private repo name>'); process.exit(1); }
+  console.log(privateCode(name));
+  process.exit(0);
+}
 
 const cfgPath = join(root, 'gitworld.config.json');
 const cfg = existsSync(cfgPath) ? JSON.parse(readFileSync(cfgPath, 'utf8')) : {};
@@ -52,8 +61,9 @@ const username = cfgUser || (inCI ? process.env.GITHUB_REPOSITORY_OWNER || '' : 
 const useDemo = flag('--demo') || (!username && !inCI);
 if (!useDemo && !username) fail('No username: set "username" in gitworld.config.json.');
 
-const raw = useDemo ? demoRaw(today) : await fetchRaw(username, process.env.GITHUB_TOKEN, { includePrivate: cfg.private_repos !== false, privateToken: process.env.GITWORLD_TOKEN || '' });
-const data = derive(raw, { todayISO: today, learning: cfg.learning || '' });
+const hide = Array.isArray(cfg.hide) ? cfg.hide : [];
+const raw = useDemo ? demoRaw(today) : await fetchRaw(username, process.env.GITHUB_TOKEN, { includePrivate: cfg.private_repos !== false, privateToken: process.env.GITWORLD_TOKEN || '', hide });
+const data = derive(raw, { todayISO: today, learning: cfg.learning || '', hide });
 // How many buildings stand in the city: your most recently pushed repos.
 if (cfg.buildings) data.city_size = cfg.buildings;
 const out = join(root, cfg.output_dir || 'assets/gitworld');

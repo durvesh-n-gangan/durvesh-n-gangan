@@ -13,6 +13,21 @@ const STARS_QUERY = `query($login:String!){ user(login:$login){ repositories(fir
 // open-issue count are kept: names never leave this file.
 const PRIVATE_QUERY = `query{ viewer{ login repositories(first:100, ownerAffiliations:OWNER, privacy:PRIVATE, orderBy:{field:PUSHED_AT, direction:DESC}){ nodes{ name isFork diskUsage stargazerCount pushedAt createdAt issues(states:OPEN){ totalCount } } } } }`;
 
+// Each repo's latest check result: the combined state of the checks (such
+// as GitHub Actions) on the newest commit of its default branch. Asked for
+// separately, like star dates, so a token that can't read checks costs only
+// the traffic lights.
+const CHECKS = `nodes{ name defaultBranchRef{ target{ ... on Commit{ statusCheckRollup{ state } } } } }`;
+const CHECKS_QUERY = `query($login:String!){ user(login:$login){ repositories(first:100, ownerAffiliations:OWNER, privacy:PUBLIC){ ${CHECKS} } } }`;
+const PRIVATE_CHECKS_QUERY = `query{ viewer{ repositories(first:100, ownerAffiliations:OWNER, privacy:PRIVATE){ ${CHECKS} } } }`;
+const CI = { SUCCESS: 'pass', FAILURE: 'fail', ERROR: 'fail', PENDING: 'running', EXPECTED: 'running' };
+const ciOf = (n) => CI[n?.defaultBranchRef?.target?.statusCheckRollup?.state] || null;
+const checksMap = (nodes) => new Map((nodes || []).filter(Boolean).map((n) => [n.name, ciOf(n)]));
+
+// A private repo's code: what stands in for its name everywhere public
+// (its building's id, and the "hide" list in your config).
+export const privateCode = (name) => createHash('sha1').update('private:' + name).digest('hex').slice(0, 12);
+
 // Your commits per repo per day over the past year (GitHub's own
 // contribution data). Only dates and counts are kept.
 const HISTORY = `commitContributionsByRepository(maxRepositories:100){ repository{ name } contributions(first:100){ nodes{ occurredAt commitCount } } }`;
@@ -70,7 +85,8 @@ const warn = (msg) => console.warn(process.env.GITHUB_ACTIONS ? `::warning title
 // token: the workflow's built-in key (public data). privateToken: your own
 // GITWORLD_TOKEN key, used only to count private repos. If it is missing or
 // stops working (expired, deleted), the city still draws your public repos.
-export async function fetchRaw(username, token, { includePrivate = true, privateToken = '' } = {}) {
+export async function fetchRaw(username, token, { includePrivate = true, privateToken = '', hide = [] } = {}) {
+  const hidden = new Set((hide || []).map((h) => String(h).toLowerCase()));
   if (!token) throw new Error('GITHUB_TOKEN is not set. Use --demo to render with sample data.');
   const json = await gh('https://api.github.com/graphql', token, { query: QUERY, variables: { login: username } });
   const u = json.data?.user;
@@ -112,6 +128,11 @@ export async function fetchRaw(username, token, { includePrivate = true, private
       if (r) r.last_starred_at = n.stargazers?.edges?.[0]?.starredAt || null;
     }
   } catch { /* star dates are optional */ }
+  try {
+    const cj = await gh('https://api.github.com/graphql', token, { query: CHECKS_QUERY, variables: { login: username } });
+    const m = checksMap(cj.data?.user?.repositories?.nodes);
+    for (const r of repos) r.ci = m.get(r.name) ?? null;
+  } catch { /* traffic lights are optional */ }
   // Your profile repo (named like you) holds this city. It still counts as
   // one of your repos (it gets a tower), but no name sign.
   for (const r of repos) if (r.name.toLowerCase() === username.toLowerCase()) r.profile = true;
@@ -131,16 +152,23 @@ export async function fetchRaw(username, token, { includePrivate = true, private
           const cc = (await gh('https://api.github.com/graphql', privateToken, { query: PRIVATE_HISTORY_QUERY })).data?.viewer?.contributionsCollection;
           if (cc) hist = historyMap(cc);
         } catch { /* history is optional */ }
-        const nodes = (v.repositories?.nodes || []).filter(Boolean);
+        let nodes = (v.repositories?.nodes || []).filter(Boolean);
+        // Hidden private repos are dropped here, by code (or by name, though
+        // a name in the public config file gives it away).
+        if (nodes.some((n) => hidden.has(n.name.toLowerCase()))) warn('the "hide" list names a private repo, and your config file is public. Replace the name with its code: run  node gitworld/generate.mjs --hide-code <repo name>  on your computer.');
+        nodes = nodes.filter((n) => !hidden.has(n.name.toLowerCase()) && !hidden.has(privateCode(n.name)));
+        let checks = new Map();
+        try { checks = checksMap((await gh('https://api.github.com/graphql', privateToken, { query: PRIVATE_CHECKS_QUERY })).data?.viewer?.repositories?.nodes); } catch { /* optional */ }
         // If the key can't see private commit history at all (no private repo
         // appears in it although some were pushed this year), don't draw them
         // dark: fall back to lighting by last push.
         const yearAgo = Date.now() - 365 * 86400000;
         if (hist && !nodes.some((n) => hist.has(n.name)) && nodes.some((n) => Date.parse(n.pushedAt) > yearAgo)) hist = null;
         private_towers = nodes.map((n) => ({
-          id: createHash('sha1').update('private:' + n.name).digest('hex').slice(0, 12),
+          id: privateCode(n.name),
           size_kb: n.diskUsage || 0, stars: n.stargazerCount || 0, open_issues: n.issues?.totalCount ?? 0, pushed_at: n.pushedAt || null, created_at: n.createdAt || null,
           commit_days: hist ? hist.get(n.name) || [] : null,
+          ci: checks.get(n.name) ?? null,
         }));
       }
     } catch (e) {
@@ -178,7 +206,11 @@ const daysSince = (iso, today) => (iso ? Math.max(0, Math.floor((today - Date.pa
 const minOf = (arr) => { const v = arr.filter((x) => x != null); return v.length ? Math.min(...v) : null; };
 
 // Turn raw data into the fields themes and features read.
-export function derive(raw, { todayISO, learning = '' }) {
+export function derive(raw0, { todayISO, learning = '', hide = [] }) {
+  // Repos on your "hide" list are left out of everything: no building, and
+  // not counted. Public repos are listed by name, private ones by code.
+  const hidden = new Set((hide || []).map((h) => String(h).toLowerCase()));
+  const raw = { ...raw0, repos: (raw0.repos || []).filter((r) => !hidden.has(String(r.name).toLowerCase())), private_towers: (raw0.private_towers || []).filter((r) => !hidden.has(String(r.id).toLowerCase())) };
   const today = Date.parse(todayISO + 'T23:59:59Z');
   const cal = [...(raw.calendar || [])].filter((d) => d.date <= todayISO).sort((a, b) => a.date.localeCompare(b.date));
   const last7 = cal.slice(-7);
