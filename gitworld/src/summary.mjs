@@ -57,7 +57,7 @@ export function commitMessage(prev, next) {
 // city.json: where each building stands, for the page's hover cards and
 // links. Public repos get details; a private building is only a shape.
 const r1 = (v) => Math.round(v * 10) / 10;
-export function cityMap(data, timelapse) {
+export function cityMap(data, timelapse, phone) {
   const info = (r) => r.private ? { private: true } : {
     name: r.name, url: `https://github.com/${data.username}/${r.name}`, language: r.language || null, stars: r.stars || 0,
     pushed: r.pushed_at ? r.pushed_at.slice(0, 10) : null, issues: r.open_issues || 0, ci: r.ci || null, ...(r.profile ? { profile: true } : {}),
@@ -65,6 +65,8 @@ export function cityMap(data, timelapse) {
   return {
     user: data.username, date: data.today,
     buildings: layoutCity(data).map((b) => ({ x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo) })),
+    // The phone version: fewer buildings across a narrower picture.
+    ...(phone ? { phone: { width: phone.width, buildings: layoutCity(phone).map((b) => ({ x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo) })) } } : {}),
     timelapse,
   };
 }

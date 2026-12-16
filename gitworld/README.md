@@ -39,6 +39,16 @@ Clicking the city opens its page on GitHub Pages (`index.html` in this repo). On
 
 The workflow writes what the page needs next to the images: `city.json` (where each building stands, with details for public repos only) and `timelapse/` (one image per month).
 
+## On phones
+
+Phones get a narrower picture (420 wide instead of 900) with your 6 most recently pushed repos, so the city and its name signs stay big enough to read. The README picks it with `<source media="(max-width: 600px)">` lines in the `<picture>`, and the city page switches to it on small screens. Set `"phone_buildings"` in the config to show more or fewer. The workflow writes it as `themes/phone/<theme>.svg` and `live/gitworld-<mode>-phone-<hash>.svg`; a sun or moon with no room left on the narrow city is left out, and long top labels get shorter.
+
+## Link preview
+
+When someone shares the city page link, sites like WhatsApp, LinkedIn and X show `preview.png`: your name, your contributions and a picture of the live city (1200×630). The workflow takes it with the Chrome that GitHub's runners already have, once a week or whenever the live theme changes (a picture can't be stored as small changes the way the SVGs are, so it isn't redrawn every hour), and fills in the `og:` tags in `index.html` with your GitHub Pages address.
+
+GitHub's own link preview for the repo (github.com/you/you) can't be set by a workflow: to use the picture there too, upload `assets/gitworld/preview.png` once under the repo's **Settings → General → Social preview**. That copy won't update by itself.
+
 ## Themes
 
 `classic-blue` `synthwave` `neon-rain` `winter-night` `diwali` `pastel-day` `github-light` `sakura-dusk` `golden-hour` `gameboy` `mars-colony` `underwater` `matrix` `aurora` `cyberpunk` `autumn` `halloween` `new-year` `holi` `noir` `desert-oasis` `lunar-base`

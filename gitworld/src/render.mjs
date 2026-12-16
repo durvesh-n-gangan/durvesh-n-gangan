@@ -1,9 +1,13 @@
 // Scene renderer: turns (theme, data) into one standalone animated SVG.
-import { E, anim, pick, rng, hash, textW, twinkle, clamp, esc, r1 } from './svg.mjs';
+import { E, anim, pick, rng, hash, textW, twinkle, clamp, esc, r1, view, sx } from './svg.mjs';
 import { FEATURES, GROUNDS, SIGN, roofTaken, CRANE_SLOT } from './features.mjs';
 import { backdrop } from './backdrops.mjs';
 
-export const W = 900, H = 260, GY = 210;
+export const H = 260, GY = 210;
+let W = 900; // the picture's width while render() runs (see view in svg.mjs)
+// The phone version: narrower, with fewer buildings, so the city and its
+// signs stay big enough to read on a phone screen.
+export const PHONE = { width: 420, buildings: 6 };
 const EVENTS = ['tram', 'kaiju', 'dragon', 'crane', 'heatmap', 'ivy'];
 
 // Blend two hex colours: t = 0 gives a, t = 1 gives b.
@@ -133,11 +137,11 @@ export function layoutCity(data) {
   // Each tower's width comes from its own hash, so adding or removing a repo
   // only nudges the spacing and never reorders the skyline.
   const frac = (key) => (hash(key + ':' + data.username) % 1000) / 1000;
-  const gap = shown.length > 40 ? 2 : 4, avail = 876 - gap * (shown.length - 1);
+  const span = (data.width || 900) - 24, gap = shown.length > 40 ? 2 : 4, avail = span - gap * (shown.length - 1);
   const weights = shown.map((it) => 0.8 + frac('w:' + it.key) * 0.4);
   const unit = Math.min(avail / weights.reduce((s, w) => s + w, 0), 80);
   const used = weights.reduce((s, w) => s + w * unit, 0) + gap * (shown.length - 1);
-  let x = 12 + (876 - used) / 2;
+  let x = 12 + (span - used) / 2;
   const slots = shown.map((it, i) => {
     const w = weights[i] * unit;
     const s = { x, w, h: 70 + 70 * clamp(repoScore(it.repo) / 10, 0, 1), small: false, repo: it.repo, seed: frac('s:' + it.key) };
@@ -191,7 +195,7 @@ function drawLamps(t, ctx) {
   const dark = mixHex(pole, '#000000', 0.45), cap = mixHex(pole, '#ffffff', 0.15);
   ctx.defs.push(E('radialGradient', { id: 'lampglow' }, E('stop', { offset: 0, 'stop-color': light, 'stop-opacity': 1 }) + E('stop', { offset: 1, 'stop-color': light, 'stop-opacity': 0 })));
   const halo = t.mode === 'light' ? [0, 0.35, 0.45, 0.55, 0.65] : [0, 0.45, 0.6, 0.75, 0.9];
-  return LAMP_XS.map((x, i) => {
+  return LAMP_XS.map(sx).map((x, i) => {
     const lv = levelOf(days[i].count || 0), today = i === 6, gy = 180; // gy: centre of the lantern glass
     let s = '';
     if (lv) {
@@ -220,9 +224,10 @@ function drawSignals(t, ctx) {
     const ci = b.repo?.ci;
     if (!COL[ci] || b.repo.profile || b.w < 14) return '';
     // the right end of the building, or its left end if a lamp stands there
+    const lamps = LAMP_XS.map(sx);
     let x = r1(b.x + b.w - 6);
-    if (LAMP_XS.some((l) => Math.abs(l - x) < 10)) x = r1(b.x + 6);
-    if (LAMP_XS.some((l) => Math.abs(l - x) < 10)) return '';
+    if (lamps.some((l) => Math.abs(l - x) < 10)) x = r1(b.x + 6);
+    if (lamps.some((l) => Math.abs(l - x) < 10)) return '';
     const top = 186, H = 19;
     let s = E('rect', { x: x - 1, y: top + H, width: 2, height: 221 - top - H, fill: pole });
     s += E('path', { d: `M${x - 3} 221v-2q0-1.5 1.5-1.5h3q1.5 0 1.5 1.5v2z`, fill: pole });
@@ -265,7 +270,7 @@ function drawWalker(t, ctx) {
   const fig = E('g', { style: anim('step', 0.45, { timing: 'ease-in-out' }) }, body);
 
   // Timing: walk at 24px/s; stop at the door, go in for 5s, come back out.
-  const v = 24, x0 = -30, x1 = 930, b = lastPushed(ctx.city);
+  const v = 24, x0 = -30, x1 = W + 30, b = lastPushed(ctx.city);
   if (!b) {
     ctx.css.push(`@keyframes walk{from{transform:translateX(${x0}px)}to{transform:translateX(${x1}px)}}`);
     return E('g', { class: 'walker', style: anim('walk', r1((x1 - x0) / v)) }, fig);
@@ -286,7 +291,7 @@ function drawMonsters(t, ctx) {
   const R = rng(hash('mon:' + ctx.data.username));
   let s = '';
   for (let m = 0; m < n; m++) {
-    const mx = r1(60 + m * 140 + R() * 60), c = t.monster;
+    const mx = r1(sx(60 + m * 140 + R() * 60)), c = t.monster;
     let body;
     if (t.monsterStyle === 'ghost') body = E('path', { d: `M${mx - 6} 220v-8a6 6 0 0 1 12 0v8l-2-2-2 2-2-2-2 2-2-2z`, fill: c });
     else body = E('path', { d: `M${mx - 6} 218q0-12 6-12t6 12z`, fill: c });
@@ -295,11 +300,19 @@ function drawMonsters(t, ctx) {
   return s;
 }
 
-export function render(themeIn, data) {
+// opts.width: draw the city that wide (the phone version is narrower); the
+// height stays 260.
+export function render(themeIn, data, opts = {}) {
+  W = view.W = opts.width || 900;
+  try { return draw(themeIn, opts.width ? { ...data, width: W } : data); } finally { W = view.W = 900; }
+}
+function draw(themeIn, data) {
   const t = resolveTheme(themeIn);
   const R = rng(hash(data.username + ':' + t.name));
   const city = layoutCity(data).map((b) => ({ ...b }));
-  const ctx = { t, R, data, city, windows: [], defs: [], css: [], skyAt: (y) => t.sky[clamp(Math.floor((y / GY) * t.sky.length), 0, t.sky.length - 1)] };
+  // Things that cross the whole picture travel the narrower width too.
+  const css0 = W === 900 ? [] : [`@keyframes tram{from{transform:translateX(${W + 20}px)}to{transform:translateX(-200px)}}`, `@keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(${W + 260}px)}}`];
+  const ctx = { t, R, data, city, windows: [], defs: [], css: css0, skyAt: (y) => t.sky[clamp(Math.floor((y / GY) * t.sky.length), 0, t.sky.length - 1)] };
   const feats = t.features.map((f) => (Array.isArray(f) ? { name: f[0], opts: f[1] || {} } : { name: f, opts: {} }));
   // Data events every theme shows unless it switches them off.
   const on = (e) => t.events !== false && t.events?.[e] !== false;
@@ -309,9 +322,15 @@ export function render(themeIn, data) {
 
   // The two top labels, measured first so ui features can sit between them
   // and name signs can keep out of everything the ui layer will cover.
-  const L = pill(10, 8, fmt(t.left, data), t.pill.bg, t.pill.fg);
-  const rt = fmt(t.right, data);
-  const Rp = pill(W - (textW(rt) + 16) - 10, 8, rt, t.pill.bg, t.pill.fg);
+  // On a narrow city the labels get shorter until both fit: first the
+  // left one, then the right one falls back to the streak.
+  const fits = (l, r) => 10 + textW(l) + 16 + 8 + textW(r) + 16 + 10 <= W;
+  const lefts = [t.left, '{user} · {contributions} contributions', '{contributions} contributions'].map((x) => fmt(x, data));
+  const rights = [t.right, '{streak}d streak'].map((x) => fmt(x, data));
+  const [lt, rt] = rights.flatMap((r) => lefts.map((l) => [l, r])).find(([l, r]) => fits(l, r)) || [lefts[2], rights[1]];
+  const rw = textW(rt) + 16;
+  const L = pill(10, 8, lt, t.pill.bg, t.pill.fg);
+  const Rp = pill(W - rw - 10, 8, rt, t.pill.bg, t.pill.fg);
   ctx.topRow = { left: 10 + L.w, right: W - Rp.w - 10 };
   ctx.keepOut = feats.flatMap((f) => FEATURES[f.name].reserve?.(ctx, f.opts) || []);
 
@@ -467,7 +486,7 @@ export function render(themeIn, data) {
   p.push(GROUNDS[t.ground.type](ctx, t.ground));
   p.push(layer('street'));
   if (t.road) {
-    if (t.lane) p.push(E('path', { d: 'M0 236h900', stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
+    if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
     p.push(drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx));
   }
   p.push(layer('front'));

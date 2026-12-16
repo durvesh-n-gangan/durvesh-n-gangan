@@ -10,21 +10,25 @@
 //   <output_dir>/gitworld-dark.svg    the live city for dark-mode visitors
 //   <output_dir>/gitworld-light.svg   the live city for light-mode visitors
 //   <output_dir>/themes/<name>.svg    every theme, for browsing and switching
+//   <output_dir>/themes/phone/<name>.svg  the narrow phone version of each theme
+//   <output_dir>/preview.png          the link preview picture (needs Chrome; once a week)
 //   <output_dir>/live/gitworld-<mode>-<hash>.svg  the same live city under a
 //                                     name that changes whenever the picture does;
 //                                     README.md points here so browsers never
-//                                     show a stale copy
+//                                     show a stale copy (and gitworld-<mode>-phone-<hash>.svg,
+//                                     the phone version, for small screens)
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { THEMES } from './src/themes.mjs';
-import { render, describe, layoutCity } from './src/render.mjs';
+import { render, describe, layoutCity, PHONE } from './src/render.mjs';
 import { fetchRaw, derive, privateCode, rawAsOf } from './src/data.mjs';
 import { demoRaw } from './src/demo.mjs';
 import { selectThemes, localDate } from './src/select.mjs';
 import { checkSvg } from './src/check.mjs';
 import { cityState, commitMessage, cityMap } from './src/summary.mjs';
+import { writePreview } from './src/preview.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -67,7 +71,10 @@ const data = derive(raw, { todayISO: today, learning: cfg.learning || '', hide }
 // How many buildings stand in the city: your most recently pushed repos.
 if (cfg.buildings) data.city_size = cfg.buildings;
 const out = join(root, cfg.output_dir || 'assets/gitworld');
-mkdirSync(join(out, 'themes'), { recursive: true });
+const rel = (cfg.output_dir || 'assets/gitworld').replace(/^\.?\/*/, ''); // as written in links
+mkdirSync(join(out, 'themes', 'phone'), { recursive: true });
+// The phone version shows your most recently pushed few repos.
+const phoneData = { ...data, city_size: cfg.phone_buildings || PHONE.buildings, width: PHONE.width };
 
 const rendered = {};
 const failures = [];
@@ -77,6 +84,10 @@ for (const t of THEMES) {
     checkSvg(t.name, svg);
     writeFileSync(join(out, 'themes', `${t.name}.svg`), svg);
     rendered[t.name] = svg;
+    const small = render(t, phoneData, { width: PHONE.width });
+    checkSvg(`${t.name} (phone)`, small);
+    writeFileSync(join(out, 'themes', 'phone', `${t.name}.svg`), small);
+    rendered[t.name + ':phone'] = small;
   } catch (e) {
     failures.push(`${t.name}: ${e.message}`);
   }
@@ -87,11 +98,13 @@ const liveDir = join(out, 'live');
 mkdirSync(liveDir, { recursive: true });
 const liveFiles = {};
 for (const [mode, name] of [['dark', pick.dark], ['light', pick.light]]) {
-  if (!rendered[name]) { failures.push(`live ${mode} theme "${name}" did not render`); continue; }
-  writeFileSync(join(out, `gitworld-${mode}.svg`), rendered[name]);
-  const file = `gitworld-${mode}-${createHash('sha1').update(rendered[name]).digest('hex').slice(0, 10)}.svg`;
-  writeFileSync(join(liveDir, file), rendered[name]);
-  liveFiles[mode] = file;
+  for (const [kind, key] of [['', name], ['-phone', name + ':phone']]) {
+    if (!rendered[key]) { failures.push(`live ${mode}${kind} theme "${name}" did not render`); continue; }
+    writeFileSync(join(out, `gitworld-${mode}${kind}.svg`), rendered[key]);
+    const file = `gitworld-${mode}${kind}-${createHash('sha1').update(rendered[key]).digest('hex').slice(0, 10)}.svg`;
+    writeFileSync(join(liveDir, file), rendered[key]);
+    liveFiles[mode + kind] = file;
+  }
 }
 // Keep only the current versions.
 for (const f of readdirSync(liveDir)) if (!Object.values(liveFiles).includes(f)) unlinkSync(join(liveDir, f));
@@ -120,18 +133,48 @@ for (const f of readdirSync(tlDir)) if (!frames.some((x) => x.file === f)) unlin
 
 // city.json: where each building stands, for the page's hover cards and
 // links. Public repos only get details; a private building is just a shape.
-writeFileSync(join(out, 'city.json'), JSON.stringify(cityMap(data, { theme: tlTheme.name, label: tlTheme.label, frames }), null, 1));
+writeFileSync(join(out, 'city.json'), JSON.stringify(cityMap(data, { theme: tlTheme.name, label: tlTheme.label, frames }, phoneData), null, 1));
 
 // What changed since the last redraw, for the bot's commit message.
 const statePath = join(out, 'themes.json');
-let prevState = null;
-try { prevState = JSON.parse(readFileSync(statePath, 'utf8')).state || null; } catch {}
+let prevInfo = {};
+try { prevInfo = JSON.parse(readFileSync(statePath, 'utf8')); } catch {}
+const prevState = prevInfo.state || null;
 const state = useDemo ? null : cityState(data);
 if (state && process.env.RUNNER_TEMP) writeFileSync(join(process.env.RUNNER_TEMP, 'gitworld-commit.txt'), commitMessage(prevState, state));
-writeFileSync(statePath, JSON.stringify({ user: data.username, date: today, live: pick, themes: THEMES.map((t) => ({ name: t.name, label: t.label, mode: t.mode || 'dark' })), ...(state ? { state } : {}) }, null, 2));
+// The link preview picture, redrawn once a week or when the live theme
+// changes: a picture can't be saved as small changes the way the SVGs are,
+// so redrawing it every hour would make the repo grow fast.
+let preview = prevInfo.preview || null;
+const previewFile = join(out, 'preview.png');
+const weekOld = !preview?.date || Date.parse(today) - Date.parse(preview.date) >= 7 * 864e5;
+if (rendered[pick.dark] && (!existsSync(previewFile) || weekOld || preview?.theme !== pick.dark)) {
+  if (writePreview(previewFile, rendered[pick.dark], THEMES.find((t) => t.name === pick.dark), data)) preview = { date: today, theme: pick.dark };
+  else console.log(inCI ? '::warning title=GitWorld::Could not draw the link preview picture (Chrome not found).' : 'link preview skipped: Chrome not found');
+}
+writeFileSync(statePath, JSON.stringify({ user: data.username, date: today, live: pick, themes: THEMES.map((t) => ({ name: t.name, label: t.label, mode: t.mode || 'dark' })), ...(state ? { state } : {}), ...(preview ? { preview } : {}) }, null, 2));
+
+// The city page's link preview tags: crawlers need full addresses, so fill
+// in the GitHub Pages address of this repo (your profile repo by default).
+const pagePath = join(root, 'index.html');
+const slug = process.env.GITHUB_REPOSITORY || (data.username ? `${data.username}/${data.username}` : '');
+if (existsSync(pagePath) && slug && preview && !useDemo) {
+  const [owner, repo] = slug.split('/');
+  const site = repo.toLowerCase() === `${owner.toLowerCase()}.github.io` ? `https://${owner.toLowerCase()}.github.io/` : `https://${owner.toLowerCase()}.github.io/${repo}/`;
+  const attr = (v) => String(v).replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c]));
+  const tags = {
+    'og:title': `${data.username}'s GitWorld city`,
+    'og:description': describe(data, THEMES.find((t) => t.name === pick.dark)?.label),
+    'og:url': site,
+    'og:image': `${site}${rel}/preview.png?v=${preview.date}`,
+  };
+  const page = readFileSync(pagePath, 'utf8');
+  let next = page;
+  for (const [k, v] of Object.entries(tags)) next = next.replace(new RegExp(`(<meta property="${k}" content=")[^"]*(">)`), (_, a, b) => a + attr(v) + b);
+  if (next !== page) writeFileSync(pagePath, next);
+}
 
 // THEMES.md: a gallery page anyone can browse on GitHub, kept in sync with the code.
-const rel = (cfg.output_dir || 'assets/gitworld').replace(/^\.?\/*/, '');
 const md = ['# GitWorld themes', '', `Every theme below is drawn from the same data. To switch, set \`"theme"\` in \`gitworld.config.json\` (or run the **GitWorld city** workflow by hand and pick one).`, '',
   `Live right now: **${pick.dark}** for dark mode, **${pick.light}** for light mode (${pick.reason}).`, ''];
 for (const t of THEMES) md.push(`### ${t.label}`, '', `\`"theme": "${t.name}"\``, '', `<img src="./${rel}/themes/${t.name}.svg" alt="${t.label} GitWorld city" width="100%">`, '');
@@ -139,11 +182,11 @@ writeFileSync(join(root, 'THEMES.md'), md.join('\n'));
 
 // Point README.md at the current versions (only the image paths change).
 const readmePath = join(root, 'README.md');
-if (existsSync(readmePath) && liveFiles.dark && liveFiles.light) {
+if (existsSync(readmePath) && liveFiles.dark && liveFiles.light && liveFiles['dark-phone'] && liveFiles['light-phone']) {
   const readme = readFileSync(readmePath, 'utf8');
   const esc = rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const next = readme.replace(new RegExp(`\\./${esc}/(?:live/)?gitworld-(dark|light)(?:-[0-9a-f]{10})?\\.svg`, 'g'),
-    (_, mode) => `./${rel}/live/${liveFiles[mode]}`);
+  const next = readme.replace(new RegExp(`\\./${esc}/(?:live/)?gitworld-(dark|light)(-phone)?(?:-[0-9a-f]{10})?\\.svg`, 'g'),
+    (_, mode, kind) => `./${rel}/live/${liveFiles[mode + (kind || '')]}`);
   // The image's alt text describes the live city in words.
   const alt = describe(data, THEMES.find((t) => t.name === pick.dark)?.label) + ' Click to explore it and try other themes.';
   const next2 = next.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/gitworld-dark)`), (_, a, b) => a + alt.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
@@ -160,5 +203,5 @@ if (!useDemo) {
 }
 
 console.log(`${useDemo ? 'demo data' : '@' + data.username} · ${today} · live: dark=${pick.dark}, light=${pick.light} (${pick.reason})`);
-console.log(`rendered ${Object.keys(rendered).length}/${THEMES.length} themes into ${out}`);
+console.log(`rendered ${Object.keys(rendered).filter((k) => !k.endsWith(':phone')).length}/${THEMES.length} themes (and their phone versions) into ${out}`);
 if (failures.length) fail('FAILED:\n  ' + failures.join('\n  '));

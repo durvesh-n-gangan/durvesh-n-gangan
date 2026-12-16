@@ -23,6 +23,12 @@ export function rng(seed) {
   };
 }
 
+// The picture's width: 900 for the normal city, narrower for the phone
+// version. render() sets it while it draws; sx() moves a spot placed on
+// the 900-wide city to the same place across a narrower one.
+export const view = { W: 900 };
+export const sx = (x) => (view.W === 900 ? x : Math.round(((x * view.W) / 900) * 10) / 10);
+
 export const r1 = (v) => (Number.isInteger(v) ? v : Math.round(v * 10) / 10);
 
 export const esc = (s) =>

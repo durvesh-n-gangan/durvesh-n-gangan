@@ -356,6 +356,36 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('creation order checked: oldest left, newest right, new repos join on the right');
 }
 
+// Round 6: the narrow phone version and the link preview card.
+{
+  const { layoutCity, PHONE } = await import('./src/render.mjs');
+  const { cityMap } = await import('./src/summary.mjs');
+  const { previewHtml } = await import('./src/preview.mjs');
+  const data = derive(demoRaw(today), { todayISO: today });
+  const phone = { ...data, city_size: PHONE.buildings, width: PHONE.width };
+  const shown = layoutCity(phone);
+  if (shown.length > PHONE.buildings) { fails++; console.error(`FAIL phone city has ${shown.length} buildings`); }
+  if (shown.some((b) => b.x < 0 || b.x + b.w > PHONE.width - 10)) { fails++; console.error('FAIL a phone building sticks out of the picture'); }
+  for (const t of THEMES) {
+    const wide = render(t, data);
+    const svg = render(t, phone, { width: PHONE.width });
+    try { checkSvg(`${t.name} (phone)`, svg); } catch (e) { fails++; console.error('FAIL ' + e.message); }
+    if (!svg.includes('viewBox="0 0 420 260"')) { fails++; console.error(`FAIL ${t.name}: phone picture is not 420 wide`); }
+    // the two top labels both fit, side by side
+    const pills = [...svg.matchAll(/<rect x="([\d.]+)" y="8" width="([\d.]+)" height="18" rx="5"/g)].map((m) => [+m[1], +m[2]]);
+    if (pills.length < 2 || pills[0][0] + pills[0][1] > pills[1][0] || pills[1][0] + pills[1][1] > PHONE.width) { fails++; console.error(`FAIL ${t.name}: phone top labels overlap or spill out`); }
+    // drawing the phone version leaves the normal city untouched
+    if (render(t, data) !== wide) { fails++; console.error(`FAIL ${t.name}: the wide city changed after drawing the phone one`); }
+  }
+  const map = cityMap(data, null, phone);
+  if (!map.phone || map.phone.width !== PHONE.width || map.phone.buildings.length !== shown.length) { fails++; console.error('FAIL city.json has no phone layout'); }
+  if (map.phone?.buildings.some((b) => b.private && Object.keys(b).some((k) => !['x', 'y', 'w', 'h', 'private'].includes(k)))) { fails++; console.error('FAIL city.json phone layout leaks private repo details'); }
+  const card = previewHtml(render(THEMES[0], data), THEMES[0], { ...data, username: 'a<b' });
+  if (!card.includes("a&lt;b's GitWorld") || card.includes('a<b')) { fails++; console.error('FAIL preview card does not escape the name'); }
+  if (!card.includes('width="1120" height="324"') || !card.includes('animation-play-state:paused')) { fails++; console.error('FAIL preview card city is not sized and stilled'); }
+  console.log('phone version and link preview card checked');
+}
+
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };
 const expect = { '2026-11-08': 'diwali', '2026-03-04': 'holi', '2026-12-31': 'new-year', '2026-10-28': 'halloween', '2026-12-15': 'winter-night', '2026-04-01': 'sakura-dusk', '2026-10-05': 'autumn', '2026-07-01': 'classic-blue' };
 for (const [d, want] of Object.entries(expect)) {

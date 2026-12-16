@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GitWorld city</title>
+<!-- Link previews (WhatsApp, LinkedIn, X…): the city workflow fills these in. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="GitWorld city">
+<meta property="og:description" content="An animated city drawn from GitHub activity.">
+<meta property="og:url" content="">
+<meta property="og:image" content="">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A city of buildings, one for each repo, drawn from GitHub activity">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root {
     --bg: #0d1117; --panel: #161b22; --raised: #1c2128; --text: #e6edf3; --muted: #8b949e;
@@ -24,6 +34,8 @@
 
   .stage { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); aspect-ratio: 900 / 260; }
   .stage img { width: 100%; height: 100%; display: block; }
+  /* phones get the narrow city, which keeps its names readable */
+  .stage.phone { aspect-ratio: 420 / 260; }
   .stage button.nav { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%;
     border: 1px solid var(--line); background: var(--raised); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; opacity: 0.85; }
   .stage button.nav:hover { opacity: 1; border-color: var(--accent); }
@@ -77,11 +89,11 @@
   .when { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); z-index: 2; background: rgba(0, 0, 0, 0.62); color: #fff;
     border-radius: 999px; padding: 3px 14px; font-size: 13px; font-weight: 600; white-space: nowrap; }
   .tl { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
-  .tl input { flex: 1; accent-color: var(--accent); }
+  .tl input { flex: 1; min-width: 0; accent-color: var(--accent); }
   .play { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; white-space: nowrap; }
   .play:hover { border-color: var(--accent); }
   .tlLabel { min-width: 84px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-  @media (max-width: 600px) { .card { flex-basis: 150px; } .search { margin-left: 0; width: 100%; } .search input { width: 100%; max-width: none; } }
+  @media (max-width: 600px) { .tlLabel { min-width: 0; } .card { flex-basis: 150px; } .search { margin-left: 0; width: 100%; } .search input { width: 100%; max-width: none; } }
 </style>
 </head>
 <body>
@@ -149,7 +161,10 @@
     const themes = info.themes;
     let owner = (info.live && info.live.dark) || themes[0].name;
     const bust = '?d=' + encodeURIComponent(info.date || '');
-    const src = (n) => 'assets/gitworld/themes/' + n + '.svg' + bust;
+    // Small screens show the phone version: fewer buildings, bigger signs.
+    const narrow = matchMedia('(max-width: 600px)');
+    const src = (n, wide) => 'assets/gitworld/themes/' + (narrow.matches && !wide ? 'phone/' : '') + n + '.svg' + bust;
+    const setPhone = (on) => document.querySelector('.stage').classList.toggle('phone', on);
     if (info.user) {
       $('who').textContent = info.user + "'s city";
       document.title = info.user + "'s city";
@@ -164,7 +179,7 @@
     const cards = order.map((t) => {
       const b = document.createElement('button');
       b.className = 'card'; b.dataset.name = t.name; b.dataset.search = (t.label + ' ' + t.name).toLowerCase();
-      const img = document.createElement('img'); img.loading = 'lazy'; img.alt = ''; img.src = src(t.name);
+      const img = document.createElement('img'); img.loading = 'lazy'; img.alt = ''; img.src = src(t.name, true);
       const label = document.createElement('span'); label.textContent = t.label;
       b.append(img, label);
       b.addEventListener('click', () => show(t.name, true));
@@ -222,6 +237,7 @@
       current = name;
       const t = themes.find((x) => x.name === name);
       $('city').src = src(name); $('city').alt = t.label + ' city';
+      setPhone(narrow.matches);
       toNow();
       $('now').textContent = t.label;
       $('ownerTag').hidden = name !== owner;
@@ -287,11 +303,12 @@
     const hideTip = () => { $('tip').hidden = true; };
     function hotspots() {
       $('hot').replaceChildren();
-      for (const b of city.buildings) {
+      const map = narrow.matches && city.phone ? city.phone : { width: 900, buildings: city.buildings }, k = map.width / 100;
+      for (const b of map.buildings) {
         const el = document.createElement(b.private ? 'span' : 'a');
         if (b.private) { el.tabIndex = 0; el.setAttribute('aria-label', 'A private repo'); }
         else { el.href = b.url; el.target = '_blank'; el.rel = 'noopener'; el.setAttribute('aria-label', b.name + ', open on GitHub'); }
-        Object.assign(el.style, { left: (b.x / 9) + '%', top: (b.y / 2.6) + '%', width: (b.w / 9) + '%', height: (b.h / 2.6) + '%' });
+        Object.assign(el.style, { left: (b.x / k) + '%', top: (b.y / 2.6) + '%', width: (b.w / k) + '%', height: (b.h / 2.6) + '%' });
         el.addEventListener('mouseenter', () => tipFor(b, el));
         el.addEventListener('focus', () => tipFor(b, el));
         el.addEventListener('mouseleave', hideTip);
@@ -307,12 +324,14 @@
       if (!city) return;
       $('tl').value = frames().length; $('tlLabel').textContent = 'Now';
       $('when').hidden = true; $('hot').hidden = false;
+      setPhone(narrow.matches);
     }
     function frame(i) {
       const f = frames()[i];
       if (!f) { const keep = current; toNow(); $('city').src = src(keep); return; }
       hideTip();
       $('hot').hidden = true;
+      setPhone(false); // the time-lapse frames are the wide city
       $('city').src = 'assets/gitworld/timelapse/' + f.file + bust;
       $('city').alt = 'The city at the end of ' + monthName(f);
       $('when').hidden = false;
@@ -336,6 +355,8 @@
     fetch('assets/gitworld/city.json' + bust, { cache: 'no-store' }).then((r) => r.json()).then((c) => {
       city = c;
       hotspots();
+      // Turning a phone or resizing the window swaps the version.
+      narrow.addEventListener('change', () => { hideTip(); hotspots(); show(current, true); });
       if (frames().length) {
         $('tl').max = frames().length; $('tl').value = frames().length;
         $('tlRow').hidden = false;
