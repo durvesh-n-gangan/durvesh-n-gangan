@@ -102,7 +102,7 @@ const repoScore = (r) => Math.log2(1 + (r.stars || 0) * 4 + (r.commits || 0) + (
 // The top label still counts all of your repos. Towers stand left to right
 // in the order the repos were created (oldest left), and a tower's height
 // comes from that repo's own size and stars.
-export const CITY_SIZE = 10;
+export const CITY_SIZE = 14;
 export const MAX_TOWERS = 60; // more than this can't fit in 900px
 // The bot pushes to your profile repo every hour, so its push date says
 // nothing about your work: it only gets a building when there is room left.

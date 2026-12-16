@@ -59,11 +59,11 @@ for (const [name, raw] of Object.entries(fixtures)) {
   if (before.length !== all.length) { fails++; console.error(`FAIL expected ${all.length} towers, got ${before.length}`); }
   if (after.join() !== before.filter((n) => n !== 'AnimeRecommender').join()) { fails++; console.error(`FAIL towers reordered: ${before} -> ${after}`); }
   const fifteen = order([...all, repo('durvesh-n-gangan', 50)], Array.from({ length: 9 }, (_, i) => ({ id: 'p' + i, size_kb: 100 * i, stars: 0, open_issues: 0 })));
-  if (fifteen.length !== 10) { fails++; console.error(`FAIL 6 public + 9 private should give a 10-building window, got ${fifteen.length}`); }
+  if (fifteen.length !== 14) { fails++; console.error(`FAIL 6 public + 9 private should give a 14-building window, got ${fifteen.length}`); }
   if (layout(all).some((b) => b.small)) { fails++; console.error('FAIL the street should have towers only, no houses'); }
   for (const n of [0, 1, 7, 10, 15, 33, 60]) {
     const got = layout(Array.from({ length: n }, (_, i) => repo('r' + i, 100 * i))).length;
-    if (got !== Math.min(n, 10)) { fails++; console.error(`FAIL ${n} repos gave ${got} towers`); }
+    if (got !== Math.min(n, 14)) { fails++; console.error(`FAIL ${n} repos gave ${got} towers`); }
     const big = layoutCity({ username: 'durvesh-n-gangan', city_size: 60, repos: Array.from({ length: n }, (_, i) => repo('r' + i, 100 * i)) }).length;
     if (big !== n) { fails++; console.error(`FAIL with a 60-building window, ${n} repos gave ${big} towers`); }
   }
@@ -74,7 +74,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     const pubs = Array.from({ length: 8 }, (_, i) => ({ ...repo('pub' + i, 500), pushed_at: at(`0${i + 1}-15`), created_at: at('01-01') }));
     const privs = Array.from({ length: 6 }, (_, i) => ({ id: 'priv' + i, size_kb: 500, stars: 0, open_issues: 0, pushed_at: at(`0${i + 1}-20`), created_at: at('01-02') }));
     const prof = { ...repo('durvesh-n-gangan', 9000), profile: true, pushed_at: at('12-16'), created_at: at('01-03') };
-    const kept = layout([...pubs, prof], privs).map((b) => b.repo.name).sort().join();
+    const kept = layoutCity({ username: 'durvesh-n-gangan', city_size: 10, repos: [...pubs, prof], private_towers: privs }).map((b) => b.repo.name).sort().join();
     const want = ['pub2', 'pub3', 'pub4', 'pub5', 'pub6', 'pub7', 'priv2', 'priv3', 'priv4', 'priv5'].sort().join();
     if (kept !== want) { fails++; console.error(`FAIL window should keep the 10 latest pushes, got ${kept}`); }
     const few = layout([pubs[0], prof]).map((b) => b.repo.name).join();
