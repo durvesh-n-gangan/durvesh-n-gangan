@@ -880,15 +880,15 @@ export const FEATURES = {
   },
   ivy: {
     layer: 'mid',
-    // Ivy creeps up repos you haven't pushed to for 3 months or more,
+    // Ivy creeps up repos you haven't pushed to for 6 months or more,
     // higher the longer they wait, and is gone as soon as you push again.
     draw(ctx) {
       const { t } = ctx, leaves = t.ivy || ['#2f6b35', '#3e8a44', '#58a65a'], stem = mixColor(leaves[0], 0.35);
       return (ctx.city || []).map((b) => {
         const d = b.repo?.days_since_push;
-        if (d == null || d < 90 || b.repo.profile) return '';
+        if (d == null || d < 180 || b.repo.profile) return '';
         const R = rng(hash('ivy:' + (b.repo.name || '') + ':' + b.x)), body = 210 - b.y, side2 = () => (R() < 0.5 ? -0.4 : 0.4);
-        const top = r1(210 - body * (0.32 + 0.43 * clamp((d - 90) / 275, 0, 1)));
+        const top = r1(210 - body * (0.32 + 0.43 * clamp((d - 180) / 365, 0, 1)));
         let o = '';
         const stems = clamp(Math.round(b.w / 12), 3, 5), spread = b.w * 0.42;
         for (let k = 0; k < stems; k++) {

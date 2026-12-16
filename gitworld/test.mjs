@@ -315,14 +315,14 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('city map and time-lapse checked');
 }
 
-// Round 5: heatmap billboard on an unnamed roof, ivy on repos idle 90+ days,
+// Round 5: heatmap billboard on an unnamed roof, ivy on repos idle 180+ days,
 // and a still city for visitors who ask for less motion.
 {
   const today = '2026-11-15', iso = (back) => new Date(Date.parse(today + 'T12:00:00Z') - back * 864e5).toISOString().slice(0, 10);
   const calendar = Array.from({ length: 140 }, (_, i) => ({ date: iso(139 - i), count: i % 3, level: i % 3 }));
   const repo = (name, back) => ({ name, fork: false, stars: 0, size_kb: 900, created_at: '2025-01-01T00:00:00Z', pushed_at: iso(back) + 'T09:00:00Z' });
   const priv = [{ id: 'abc', size_kb: 2000, stars: 0, open_issues: 0, created_at: '2025-01-01T00:00:00Z', pushed_at: iso(5) + 'T00:00:00Z' }];
-  const data = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 50, calendar, repos: [repo('fresh', 3), repo('sleepy', 200), repo('mid', 60)], recent_commits: [], languages: [], private_towers: priv }, { todayISO: today });
+  const data = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 50, calendar, repos: [repo('fresh', 3), repo('sleepy', 200), repo('mid', 150)], recent_commits: [], languages: [], private_towers: priv }, { todayISO: today });
   for (const t of THEMES) {
     const svg = render(t, data);
     const board = svg.match(/<g class="heatmap">([\s\S]*?)<\/g>/);

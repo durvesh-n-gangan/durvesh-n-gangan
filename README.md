@@ -33,7 +33,7 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 **On the rooftops**
 - **The billboard** on an unnamed roof is my contribution graph for the last few months, like the one on my GitHub profile: one square a day, brighter for more contributions.
 - **A construction crane** stands on any repo I created in the last 30 days.
-- **Ivy** climbs repos I haven't pushed to for 3 months or more, higher the longer they wait. It's gone as soon as I push again.
+- **Ivy** climbs repos I haven't pushed to for 6 months or more, higher the longer they wait. It's gone as soon as I push again.
 - **An antenna with a blinking light** (on the roof's right corner) means that repo has open issues. The more issues, the faster it blinks. No antenna means no open issues.
 
 **Big moments** (they only show up when the data says so)

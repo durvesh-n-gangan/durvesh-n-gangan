@@ -64,7 +64,7 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Shooting star | A repo got a new star in the last 14 days |
 | Monsters / ghosts | Open issues on your repos |
 | Billboard on an unnamed roof (every theme) | Your contribution graph for the last 8 to 16 weeks, one square a day, brighter for more contributions. It stands on a private repo's or the profile repo's roof, never on a named one |
-| Ivy on a building (every theme) | Nobody has pushed to that repo for 90 days or more; it climbs higher the longer it waits and is gone after your next push |
+| Ivy on a building (every theme) | Nobody has pushed to that repo for 180 days (6 months) or more; it climbs higher the longer it waits and is gone after your next push |
 | Nothing moves | The visitor's device asks for less motion ("Reduce motion"), so the city stays still |
 | Hills behind the city (every theme) | Your contributions over the past year, one point per week, this week on the right |
 | Dimmed windows (every theme) | No contributions yet today; every light comes on with your first contribution of the day |
