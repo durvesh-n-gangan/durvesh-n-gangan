@@ -53,6 +53,8 @@ if (!useDemo && !username) fail('No username: set "username" in gitworld.config.
 
 const raw = useDemo ? demoRaw(today) : await fetchRaw(username, process.env.GITHUB_TOKEN, { includePrivate: cfg.private_repos !== false, privateToken: process.env.GITWORLD_TOKEN || '' });
 const data = derive(raw, { todayISO: today, learning: cfg.learning || '' });
+// How many buildings stand in the city: your most recently pushed repos.
+if (cfg.buildings) data.city_size = cfg.buildings;
 const out = join(root, cfg.output_dir || 'assets/gitworld');
 mkdirSync(join(out, 'themes'), { recursive: true });
 

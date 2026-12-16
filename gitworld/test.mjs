@@ -51,19 +51,34 @@ for (const [name, raw] of Object.entries(fixtures)) {
   const { layoutCity } = await import('./src/render.mjs');
   const repo = (name, size_kb) => ({ name, fork: false, stars: 0, size_kb, pushed_at: '2026-11-15T00:00:00Z' });
   const all = ['NL2SQL', 'AWS_Route53_Clone', 'AnimeRecommender', 'Floating-Timer', 'Everyday-Object-Catalog'].map((n, i) => repo(n, 500 + i * 400));
-  // One tower per repo (counting towers = counting repos), and hiding a
-  // repo never reorders the others.
+  // One tower per repo, up to the window size, and hiding a repo never
+  // reorders the others.
   const layout = (repos, priv = []) => layoutCity({ username: 'durvesh-n-gangan', repos, private_towers: priv });
   const order = (repos, priv = []) => layout(repos, priv).map((b) => b.repo.name);
   const before = order(all), after = order(all.filter((r) => r.name !== 'AnimeRecommender'));
   if (before.length !== all.length) { fails++; console.error(`FAIL expected ${all.length} towers, got ${before.length}`); }
   if (after.join() !== before.filter((n) => n !== 'AnimeRecommender').join()) { fails++; console.error(`FAIL towers reordered: ${before} -> ${after}`); }
   const fifteen = order([...all, repo('durvesh-n-gangan', 50)], Array.from({ length: 9 }, (_, i) => ({ id: 'p' + i, size_kb: 100 * i, stars: 0, open_issues: 0 })));
-  if (fifteen.length !== 15) { fails++; console.error(`FAIL 6 public + 9 private should give 15 towers, got ${fifteen.length}`); }
+  if (fifteen.length !== 10) { fails++; console.error(`FAIL 6 public + 9 private should give a 10-building window, got ${fifteen.length}`); }
   if (layout(all).some((b) => b.small)) { fails++; console.error('FAIL the street should have towers only, no houses'); }
-  for (const n of [0, 1, 7, 15, 33, 60]) {
+  for (const n of [0, 1, 7, 10, 15, 33, 60]) {
     const got = layout(Array.from({ length: n }, (_, i) => repo('r' + i, 100 * i))).length;
-    if (got !== n) { fails++; console.error(`FAIL ${n} repos gave ${got} towers`); }
+    if (got !== Math.min(n, 10)) { fails++; console.error(`FAIL ${n} repos gave ${got} towers`); }
+    const big = layoutCity({ username: 'durvesh-n-gangan', city_size: 60, repos: Array.from({ length: n }, (_, i) => repo('r' + i, 100 * i)) }).length;
+    if (big !== n) { fails++; console.error(`FAIL with a 60-building window, ${n} repos gave ${big} towers`); }
+  }
+  // The window keeps your most recently pushed repos, public or private; the
+  // profile repo (pushed by the bot every hour) only gets a leftover spot.
+  {
+    const at = (d) => `2026-${d}T00:00:00Z`;
+    const pubs = Array.from({ length: 8 }, (_, i) => ({ ...repo('pub' + i, 500), pushed_at: at(`0${i + 1}-15`), created_at: at('01-01') }));
+    const privs = Array.from({ length: 6 }, (_, i) => ({ id: 'priv' + i, size_kb: 500, stars: 0, open_issues: 0, pushed_at: at(`0${i + 1}-20`), created_at: at('01-02') }));
+    const prof = { ...repo('durvesh-n-gangan', 9000), profile: true, pushed_at: at('12-16'), created_at: at('01-03') };
+    const kept = layout([...pubs, prof], privs).map((b) => b.repo.name).sort().join();
+    const want = ['pub2', 'pub3', 'pub4', 'pub5', 'pub6', 'pub7', 'priv2', 'priv3', 'priv4', 'priv5'].sort().join();
+    if (kept !== want) { fails++; console.error(`FAIL window should keep the 10 latest pushes, got ${kept}`); }
+    const few = layout([pubs[0], prof]).map((b) => b.repo.name).join();
+    if (few !== 'pub0,durvesh-n-gangan') { fails++; console.error(`FAIL profile repo should fill a spare spot, got ${few}`); }
   }
   // The profile repo is a tower but never gets a name sign.
   const withProfile = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 5, calendar: [], repos: [...all, { ...repo('durvesh-n-gangan', 300), profile: true }], recent_commits: [] }, { todayISO: today });

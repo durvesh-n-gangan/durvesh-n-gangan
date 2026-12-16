@@ -96,18 +96,28 @@ export function resolveTheme(theme) {
 
 const repoScore = (r) => Math.log2(1 + (r.stars || 0) * 4 + (r.commits || 0) + (r.size_kb || 0) / 200);
 
-// One tower per repository you own (public with a name sign, private and
-// your profile repo without), and nothing else on the street, so counting
-// the towers gives your repository count. Towers stand left to right in the
-// order the repos were created (oldest left), and a tower's height comes from
-// that repo's own size and stars.
+// One tower for each of your most recently pushed repos (public with a name
+// sign, private and your profile repo without): a rolling window of
+// CITY_SIZE buildings, so the street never gets cramped as you add repos.
+// The top label still counts all of your repos. Towers stand left to right
+// in the order the repos were created (oldest left), and a tower's height
+// comes from that repo's own size and stars.
+export const CITY_SIZE = 10;
 export const MAX_TOWERS = 60; // more than this can't fit in 900px
+// The bot pushes to your profile repo every hour, so its push date says
+// nothing about your work: it only gets a building when there is room left.
+const pushedAt = (r) => {
+  const t = Date.parse(r.pushed_at);
+  return r.profile || Number.isNaN(t) ? -Infinity : t;
+};
 export function layoutCity(data) {
+  const size = clamp(Math.round(Number(data.city_size) || CITY_SIZE), 1, MAX_TOWERS);
   const towers = [
     ...(data.repos || []).map((r) => ({ key: 'pub:' + r.name, repo: r })),
-    ...(data.private_towers || []).map((p) => ({ key: 'priv:' + p.id, repo: { name: p.id, private: true, size_kb: p.size_kb, stars: p.stars, open_issues: p.open_issues, days_since_push: p.days_since_push, day_counts: p.day_counts, created_at: p.created_at } })),
+    ...(data.private_towers || []).map((p) => ({ key: 'priv:' + p.id, repo: { name: p.id, private: true, size_kb: p.size_kb, stars: p.stars, open_issues: p.open_issues, days_since_push: p.days_since_push, day_counts: p.day_counts, created_at: p.created_at, pushed_at: p.pushed_at } })),
   ];
-  const shown = towers.sort((a, b) => repoScore(b.repo) - repoScore(a.repo)).slice(0, MAX_TOWERS)
+  // Newest push first; ties go to the bigger repo, then a fixed order.
+  const shown = towers.sort((a, b) => pushedAt(b.repo) - pushedAt(a.repo) || repoScore(b.repo) - repoScore(a.repo) || hash('pick:' + a.key) - hash('pick:' + b.key)).slice(0, size)
     // Left to right in the order you created the repos: oldest on the left,
     // newest on the right, so a new repo always appears at the right end.
     // (Repos without a known date go last, in a fixed order.)

@@ -16,7 +16,7 @@
 This city is my GitHub account, redrawn every hour from my real activity. Here's how to read it.
 
 **Buildings**
-- **One building = one of my repositories** (public and private), so counting the buildings gives my repository count.
+- **One building = one of my repositories** (public and private). The street shows my **10 most recently pushed** repos, so it never gets cramped. Themes that show a repo count still count all of them.
 - **Order:** the buildings stand in the order I created the repos, my oldest on the left and my newest on the right. A new repo joins at the right end.
 - **Height:** bigger and more-starred repos are taller.
 - **Width:** has no meaning; it only varies so the skyline looks natural.
