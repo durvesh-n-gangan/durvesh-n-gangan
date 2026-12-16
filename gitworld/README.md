@@ -33,7 +33,7 @@ Clicking the city on the profile opens `index.html` (served by GitHub Pages: Set
 
 `classic-blue` `synthwave` `neon-rain` `winter-night` `diwali` `pastel-day` `github-light` `sakura-dusk` `golden-hour` `gameboy` `mars-colony` `underwater` `matrix` `aurora` `cyberpunk` `autumn` `halloween` `new-year` `holi` `noir` `desert-oasis` `lunar-base` `3d-city`
 
-**3d-city** draws every tower as a solid block (lit roof, shaded side, shadow on the plaza); the fronts stay flat so every day-window still shows. **golden-hour**, **aurora** and **mars-colony** paint a backdrop behind the city: procedural paintings made by `gitworld/art/paint.py` (needs numpy and Pillow), committed as small JPEGs and embedded in the SVG. Every theme except the pixel-art Game Boy one also gets a gradient sky, a deeper skyline, glowing windows and rooftop details; those are decoration and stand for nothing.
+**3d-city** draws every tower as a solid block (lit roof, shaded side, shadow on the plaza); the fronts stay flat so every day-window still shows. Every theme paints its own backdrop behind the city (mountains, dunes, a far skyline, clouds, stars, a reef...): procedural paintings made by `gitworld/art/paint.py` (needs numpy and Pillow; `python3 gitworld/art/paint.py <theme>` repaints one), committed as small JPEGs and embedded in the SVG. They are scenery and stand for nothing. Every theme except the pixel-art Game Boy one also gets a gradient sky, a deeper skyline, glowing windows and rooftop details; those are decoration and stand for nothing.
 
 ## What the city shows
 

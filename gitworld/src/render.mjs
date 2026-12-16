@@ -238,7 +238,7 @@ export function render(themeIn, data) {
     ctx.defs.push(E('linearGradient', { id: 'sky', x1: 0, y1: 0, x2: 0, y2: 1 }, t.sky.map((c, i) => E('stop', { offset: r1(i / (n - 1)), 'stop-color': c })).join('')));
     p.push(E('rect', { x: 0, y: 0, width: W, height: GY + 1, fill: 'url(#sky)' }));
   } else t.sky.forEach((c, i) => p.push(E('rect', { x: 0, y: (i * GY) / n, width: W, height: GY / n + 1, fill: c })));
-  if (t.backdrop) p.push(E('image', { href: backdrop(t.backdrop), x: 0, y: 0, width: W, height: GY + 1, preserveAspectRatio: 'xMidYMax slice' }));
+  if (t.backdrop) p.push(E('image', { href: backdrop(t.backdrop), x: 0, y: 0, width: W, height: GY + 1, preserveAspectRatio: 'xMidYMax slice', ...(t.crisp ? { style: 'image-rendering:pixelated' } : {}) }));
   // (Stars come from the same random stream as the windows: keep the calls
   // even when a painted backdrop has its own stars, so nothing reshuffles.)
   if (t.stars) for (let i = 0; i < 60; i++) { const st = E('circle', { cx: R() * W, cy: R() * 150, r: R() < 0.15 ? 1.5 : 0.8, fill: t.stars, class: 'tw', style: twinkle(R, 2, 3) }); if (!t.backdrop) p.push(st); }

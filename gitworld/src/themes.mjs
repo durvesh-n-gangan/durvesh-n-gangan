@@ -12,7 +12,7 @@ const NEON = ['#ff4fd8', '#36e2ff', '#ffd36b', '#7ee787', '#ffa657', '#a371f7'];
 export const THEMES = [
   // ------------------------------------------------------------ originals
   {
-    name: 'classic-blue', label: 'Classic blue', mode: 'dark',
+    name: 'classic-blue', label: 'Classic blue', mode: 'dark', backdrop: 'classic-blue',
     sky: ['#020510', '#050a18', '#081022', '#0a142b', '#0d1a33'], stars: '#58a6ff', far: '#0f2147',
     buildings: ['#2f6bc4', '#3b7bd8', '#4a8ae6'], win: ['#cfe3ff', '#9cc8ff', '#ffffff'], lit: 0.45, dwin: '#24508f',
     ground: { type: 'bands', colors: ['#1f6feb', '#1958c4', '#14449c', '#0f3375', '#0a2040'] },
@@ -21,7 +21,7 @@ export const THEMES = [
     pill: { bg: '#0d1117', fg: '#58a6ff' },
   },
   {
-    name: 'synthwave', label: 'Synthwave', mode: 'dark',
+    name: 'synthwave', label: 'Synthwave', mode: 'dark', backdrop: 'synthwave',
     sky: ['#1a0b3b', '#2c0f52', '#4a1268', '#71187a', '#a3207e', '#d8327a'], stars: '#ffb3f0', far: '#3a1257',
     buildings: 'language', fillers: ['#4b2275', '#5a2a86', '#3f1d66'], win: ['#ffe1fb', '#a8f0ff'], beacon: '#a8f0ff', lit: 0.35, dwin: '#2a1040',
     roof: '#ff4fd8', antenna: '#ff4fd8', hero: '#ffe1fb', monster: '#ff4fd8', lane: '#ff4fd8',
@@ -32,7 +32,7 @@ export const THEMES = [
   {
     // Redesigned: lighter indigo sky, brighter signs, light drizzle, real
     // mirrored reflections instead of the muddy version.
-    name: 'neon-rain', label: 'Neon rain', mode: 'dark',
+    name: 'neon-rain', label: 'Neon rain', mode: 'dark', backdrop: 'neon-rain',
     sky: ['#0d1030', '#141a42', '#1c2152', '#252760', '#30296c'], far: '#20244f',
     buildings: ['#1b2140', '#212850', '#283060'], win: ['#ffb86b', '#7ef0ff', '#ff7ad9', '#fff3c4'], beacon: '#7ef0ff', lit: 0.34, dwin: '#262d55',
     hero: '#e6edf3', heroStyle: 'umbrella', monster: '#a371f7', lane: '#7ef0ff',
@@ -41,7 +41,7 @@ export const THEMES = [
     pill: { bg: '#0b0e26', fg: '#9fb4ff' }, right: 'drizzle · {week} contributions this week',
   },
   {
-    name: 'winter-night', label: 'Winter night', mode: 'dark',
+    name: 'winter-night', label: 'Winter night', mode: 'dark', backdrop: 'winter-night',
     sky: ['#0b1530', '#0f1c3d', '#13244b', '#182c58', '#1d3566'], stars: '#dbe7ff', far: '#1a2a4f',
     buildings: ['#2b3a63', '#33456f', '#3b4f7c'], win: ['#ffcf7a', '#ffe3a8'], beacon: '#ff7b72', lit: 0.4, dwin: '#24345a', roof: '#e8eef8',
     hero: '#ff7b72', monster: '#79c0ff', lane: '#c3ccdb',
@@ -50,7 +50,7 @@ export const THEMES = [
     pill: { bg: '#0b1530', fg: '#dbe7ff' }, right: '{month} · winter',
   },
   {
-    name: 'diwali', label: 'Diwali night', mode: 'dark',
+    name: 'diwali', label: 'Diwali night', mode: 'dark', backdrop: 'diwali',
     sky: ['#120a26', '#1a0e33', '#231240', '#2d164c', '#3a1b57'], stars: '#ffd8a8', far: '#2a1442',
     buildings: ['#3a2350', '#45295e', '#4f2f69'], win: ['#ffb347', '#ffd27a', '#ff8a5c'], beacon: '#ffd27a', lit: 0.5, dwin: '#2c1a40',
     hero: '#ffd27a', monster: '#ff6b9a', lane: '#ffb347',
@@ -59,7 +59,7 @@ export const THEMES = [
     pill: { bg: '#120a26', fg: '#ffd27a' }, left: "happy diwali · {user}'s gitworld", right: 'festival mode',
   },
   {
-    name: 'pastel-day', label: 'Pastel day', mode: 'light',
+    name: 'pastel-day', label: 'Pastel day', mode: 'light', backdrop: 'pastel-day',
     sky: ['#9bd3ff', '#a8d9ff', '#b6dfff', '#c4e6ff', '#d3ecff'], far: '#c2dcf2',
     buildings: ['#ffc2d1', '#ffe59a', '#c5f2d2', '#d6c4ff', '#9cc3ff', '#ffd3b0'], win: ['#ffffff', '#e6f4ff'], beacon: '#ff6b9a', lit: 0.55, dwin: '#c9d3e6',
     // Day-window intensity (1, 2-3, 4-6, 7+ commits): sunny yellow to orange.
@@ -72,7 +72,7 @@ export const THEMES = [
   {
     // Fixed: the old preview crashed here. Windows now replay your real
     // contribution calendar in GitHub's own greens.
-    name: 'github-light', label: 'GitHub light', mode: 'light',
+    name: 'github-light', label: 'GitHub light', mode: 'light', backdrop: 'github-light',
     sky: ['#ddf4ff', '#e6f6ff', '#eef9ff', '#f4fbff', '#f8fcff'], far: '#d8e2ec',
     buildings: ['#8c959f', '#9aa3ad', '#a8b1bb'], win: ['#9be9a8', '#40c463', '#30a14e', '#216e39'], windowMode: 'contrib', dwin: '#eef1f4',
     roof: '#6e7781', antenna: '#57606a', beacon: '#cf222e', hero: '#24292f', monster: '#cf222e', cars: ['#0969da', '#8250df', '#bf3989'],
@@ -82,7 +82,7 @@ export const THEMES = [
     pill: { bg: '#ffffff', fg: '#24292f' }, right: 'windows = your contribution graph',
   },
   {
-    name: 'sakura-dusk', label: 'Sakura dusk', mode: 'dark',
+    name: 'sakura-dusk', label: 'Sakura dusk', mode: 'dark', backdrop: 'sakura-dusk',
     sky: ['#2b2350', '#43306c', '#663e80', '#93508b', '#c76a95', '#ee93a3'], stars: '#ffe1ec', far: '#55396f',
     buildings: ['#3d2f5c', '#46356a', '#503c75'], win: ['#ffd6a5', '#ffc2d1', '#fff1d6'], lit: 0.42, dwin: '#35284f', beacon: '#ffd6a5',
     hero: '#ffe1ec', monster: '#ff8fb1', lane: '#ffc2d1',
@@ -100,7 +100,7 @@ export const THEMES = [
     pill: { bg: '#2c1630', fg: '#ffd27a' }, right: '{followers} followers flying by',
   },
   {
-    name: 'gameboy', label: 'Game Boy 8-bit', mode: 'light', crisp: true, windowSize: 5, windowGap: 9,
+    name: 'gameboy', label: 'Game Boy 8-bit', mode: 'light', backdrop: 'gameboy', crisp: true, windowSize: 5, windowGap: 9,
     sky: ['#9bbc0f'], far: '#8bac0f', buildings: ['#306230'], win: ['#9bbc0f', '#8bac0f'], lit: 0.5, dwin: '#0f380f',
     roof: '#0f380f', antenna: '#0f380f', beacon: '#9bbc0f', dragon: '#0f380f', hero: '#9bbc0f', monster: '#8bac0f', lane: '#306230', cars: ['#9bbc0f', '#8bac0f'],
     ground: { type: 'road', base: '#0f380f', edge: '#306230' },
@@ -118,7 +118,7 @@ export const THEMES = [
     pill: { bg: '#1a0a08', fg: '#ffb38a' }, right: 'last push {last} · rocket flies if < 7d',
   },
   {
-    name: 'underwater', label: 'Underwater city', mode: 'dark', road: false, events: { dragon: false, tram: false },
+    name: 'underwater', label: 'Underwater city', mode: 'dark', backdrop: 'underwater', road: false, events: { dragon: false, tram: false },
     sky: ['#021b2e', '#03263f', '#043252', '#053e66', '#064a79'], far: '#06405f',
     buildings: ['#0f4c5c', '#12606f', '#0d5566'], win: ['#7fdbff', '#b3f0ff'], lit: 0.38, dwin: '#0a3a48',
     smallRoof: 'dome', domeColor: '#7fdbff', topDome: '#7fdbff', antenna: '#5fb3c7', beacon: '#7fdbff',
@@ -129,7 +129,7 @@ export const THEMES = [
 
   // ------------------------------------------------------------ new
   {
-    name: 'matrix', label: 'Matrix terminal', mode: 'dark',
+    name: 'matrix', label: 'Matrix terminal', mode: 'dark', backdrop: 'matrix',
     sky: ['#000000', '#010602', '#020a04', '#030e06'], far: '#03140a',
     buildings: ['#04200f', '#062a14', '#053018'], win: ['#00ff66', '#22ff88', '#0b8f3a'], lit: 0.4, dwin: '#06240f',
     antenna: '#0b8f3a', beacon: '#00ff66', hero: '#00ff66', monster: '#ff3b3b', lane: '#00ff66', cars: ['#00cc55', '#00aa44'],
@@ -147,7 +147,7 @@ export const THEMES = [
     pill: { bg: '#020814', fg: '#9fffd8' }, right: 'aurora brightens with activity',
   },
   {
-    name: 'cyberpunk', label: 'Cyberpunk', mode: 'dark',
+    name: 'cyberpunk', label: 'Cyberpunk', mode: 'dark', backdrop: 'cyberpunk',
     sky: ['#0a0614', '#140a24', '#1f0d33', '#2e1240', '#47184a', '#6b2347'], far: '#1c1430',
     buildings: ['#0f1c26', '#122431', '#16303f'], win: ['#ff9e3d', '#2de2e6', '#ffd166'], lit: 0.4, dwin: '#13222e',
     antenna: '#2de2e6', beacon: '#ff9e3d', hero: '#2de2e6', monster: '#ff9e3d', lane: '#ff9e3d', cars: ['#2de2e6', '#ff9e3d', '#ff4fd8'],
@@ -156,7 +156,7 @@ export const THEMES = [
     pill: { bg: '#08070f', fg: '#2de2e6' }, right: 'night city · {repos} districts',
   },
   {
-    name: 'autumn', label: 'Autumn evening', mode: 'dark',
+    name: 'autumn', label: 'Autumn evening', mode: 'dark', backdrop: 'autumn',
     sky: ['#3b2a4f', '#5a3557', '#82445a', '#b0585a', '#d8785a', '#eea05f'], far: '#4f2f45',
     buildings: ['#4a3340', '#553a48', '#5f4150'], win: ['#ffd27a', '#ffb35c'], lit: 0.45, dwin: '#3f2c38', beacon: '#ffd27a',
     hero: '#ffd27a', monster: '#c8452c', lane: '#eea05f',
@@ -165,7 +165,7 @@ export const THEMES = [
     pill: { bg: '#3b2a4f', fg: '#ffcf7a' }, right: 'autumn · {repos} repos',
   },
   {
-    name: 'halloween', label: 'Halloween', mode: 'dark',
+    name: 'halloween', label: 'Halloween', mode: 'dark', backdrop: 'halloween',
     sky: ['#0d0618', '#170a26', '#211035', '#2b1443', '#351850'], stars: '#ffcf99', far: '#1f0f30',
     buildings: ['#1d1029', '#24132f', '#2b1736'], win: ['#ff9a1f', '#ffd166', '#a6ff4d'], beacon: '#a6ff4d', lit: 0.3, dwin: '#21122d',
     hero: '#ffd166', monster: '#e8e0ff', monsterStyle: 'ghost', lane: '#ff9a1f',
@@ -174,7 +174,7 @@ export const THEMES = [
     pill: { bg: '#0d0618', fg: '#ffb347' }, right: 'spooky season · {repos} repos',
   },
   {
-    name: 'new-year', label: 'New Year', mode: 'dark',
+    name: 'new-year', label: 'New Year', mode: 'dark', backdrop: 'new-year',
     sky: ['#03061a', '#060b24', '#0a102e', '#0e1638', '#121c42'], stars: '#ffe8a3', far: '#141d3d',
     buildings: ['#1b2440', '#212c4d', '#28345a'], win: ['#ffe08a', '#fff4cf'], beacon: '#ffe08a', lit: 0.5, dwin: '#1a2240',
     hero: '#ffe08a', monster: '#ff7b72', lane: '#ffe08a',
@@ -183,7 +183,7 @@ export const THEMES = [
     pill: { bg: '#03061a', fg: '#ffe08a' }, right: '{contributions} contributions last year',
   },
   {
-    name: 'holi', label: 'Holi', mode: 'light',
+    name: 'holi', label: 'Holi', mode: 'light', backdrop: 'holi',
     sky: ['#bfe9ff', '#cdeeff', '#dbf3ff', '#e8f8ff'], far: '#d3e6f5',
     buildings: ['#fff4e6', '#ffe8f0', '#e8f7ff', '#f0ffe8'], win: ['#ff5fa2', '#ffb000', '#2ec4b6', '#7b5cff'], beacon: '#ff5fa2', lit: 0.5, dwin: '#dcdcec',
     roof: '#ff9fb1', antenna: '#7b8494', hero: '#2b2140', monster: '#7b5cff',
@@ -192,7 +192,7 @@ export const THEMES = [
     pill: { bg: '#ffffff', fg: '#7b2cbf' }, left: "happy holi · {user}'s gitworld", right: 'festival mode',
   },
   {
-    name: 'noir', label: 'Film noir', mode: 'dark',
+    name: 'noir', label: 'Film noir', mode: 'dark', backdrop: 'noir',
     sky: ['#0b0b0c', '#121214', '#19191c', '#202024', '#27272c'], far: '#1a1a1d',
     buildings: ['#0f0f11', '#141417', '#18181b'], win: ['#ffd84d'], lit: 0.18, dwin: '#202024',
     antenna: '#555555', beacon: '#ffd84d', hero: '#e6e6e6', monster: '#888888', lane: '#888888', cars: ['#e6e6e6', '#ffd84d', '#999999'],
@@ -201,7 +201,7 @@ export const THEMES = [
     pill: { bg: '#0a0a0b', fg: '#ffd84d' }, right: 'case file: {repos} repos',
   },
   {
-    name: 'desert-oasis', label: 'Desert oasis', mode: 'light',
+    name: 'desert-oasis', label: 'Desert oasis', mode: 'light', backdrop: 'desert-oasis',
     sky: ['#ffd9a0', '#ffc98a', '#ffb77a', '#ffa46e', '#f79066'], far: '#e8a06a',
     buildings: ['#d9a066', '#c98f5a', '#e0b07a'], win: ['#5a3a2a', '#3b6e8f'], lit: 0.5, dwin: '#b07a48',
     smallRoof: 'dome', domeColor: '#2f8f9d', topDome: '#2f8f9d', antenna: '#7a4e2c', beacon: '#d62828', hero: '#5a3a2a', monster: '#7a4e2c', lane: '#fff3d6',
@@ -210,7 +210,7 @@ export const THEMES = [
     pill: { bg: '#fff3d6', fg: '#7a4e2c' }, right: 'oasis · {stars} stars collected',
   },
   {
-    name: 'lunar-base', label: 'Lunar base', mode: 'dark',
+    name: 'lunar-base', label: 'Lunar base', mode: 'dark', backdrop: 'lunar-base',
     sky: ['#000002', '#02030a', '#04060f'], stars: '#ffffff', far: '#14161c',
     buildings: ['#5c6370', '#6b7280', '#7a8290'], win: ['#cfe8ff', '#ffffff'], lit: 0.45, dwin: '#3a3f4a',
     smallRoof: 'dome', domeColor: '#a9d8ff', topDome: '#a9d8ff', antenna: '#c9d1d9', beacon: '#ff5c5c',
@@ -224,7 +224,7 @@ export const THEMES = [
     // Same city, drawn as solid blocks: each tower gets a lit roof, a shaded
     // side and a shadow on the plaza. Fronts stay flat, so every day-window
     // still shows.
-    name: '3d-city', label: '3D city', mode: 'dark', depth: { dx: 9, dy: 6 },
+    name: '3d-city', label: '3D city', mode: 'dark', backdrop: '3d-city', depth: { dx: 9, dy: 6 },
     sky: ['#0a0f2c', '#1a1a4a', '#3b2566', '#6d2f78', '#b2457a', '#f07a5f', '#ffb36b'], stars: '#ffe9d6', far: '#2a2152',
     buildings: ['#24365f', '#2b4170', '#314a7d', '#283c69', '#3a3f78'], win: ['#ffd27a', '#ffe9b0', '#8fe8ff'], lit: 0.35,
     antenna: '#9aa4c8', beacon: '#ff5c8a', hero: '#ffd27a', monster: '#ff6b9a', lane: '#ffd27a', cars: ['#ff6b9a', '#8fe8ff', '#ffd27a'],
