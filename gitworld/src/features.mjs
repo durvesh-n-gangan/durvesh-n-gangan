@@ -72,7 +72,11 @@ function skySpot(ctx, key, o) {
   const { x, y, r, fixed } = o, W = 900, m = r * 1.25 + 4;
   if (fixed || !ctx.city) return (ctx.spots[key] = { x, y, r });
   const signed = (b) => b.repo && !b.repo.private && !b.repo.profile;
-  const zones = ctx.city.map((b) => ({ x0: b.x - (signed(b) ? 10 : 2), x1: b.x + b.w + (signed(b) ? 10 : 2), y0: b.y - (signed(b) ? SIGN.rod + SIGN.h + 4 : 4) }));
+  // A sign can hang wider than its tower, as wide as its whole name.
+  const half = (b) => Math.max(b.w / 2 + 10, (textW(b.repo.name.slice(0, 24)) + 10) / 2 + 4);
+  const zones = ctx.city.map((b) => signed(b)
+    ? { x0: b.x + b.w / 2 - half(b), x1: b.x + b.w / 2 + half(b), y0: b.y - SIGN.rod - SIGN.h - 4 }
+    : { x0: b.x - 2, x1: b.x + b.w + 2, y0: b.y - 4 });
   const tr = ctx.topRow || { left: 0, right: W };
   const ok = (cx, cy) => cy - m >= 2 && cx - m >= 4 && cx + m <= W - 4 &&
     !zones.some((z) => cx + m > z.x0 && cx - m < z.x1 && cy + m > z.y0) &&
@@ -82,7 +86,7 @@ function skySpot(ctx, key, o) {
   };
   // No open sky (a crowded city, or a big sun): let it sit lower, partly
   // behind the towers, as long as it stays out from under every sign.
-  const signs = ctx.city.filter(signed).map((b) => ({ x0: b.x - 10, x1: b.x + b.w + 10, y0: b.y - SIGN.rod - SIGN.h - 4, y1: b.y }));
+  const signs = ctx.city.filter(signed).map((b) => ({ x0: b.x + b.w / 2 - half(b), x1: b.x + b.w / 2 + half(b), y0: b.y - SIGN.rod - SIGN.h - 4, y1: b.y }));
   const behind = (cx, cy) => cy - m >= 2 && cx - m >= 4 && cx + m <= W - 4 &&
     !signs.some((z) => cx + m > z.x0 && cx - m < z.x1 && cy + m > z.y0 && cy - m < z.y1) &&
     !ctx.city.some((b) => cx + r > b.x && cx - r < b.x + b.w && cy > b.y - 2) && // top half shows
