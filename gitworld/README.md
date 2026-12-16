@@ -53,7 +53,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Rocket on a roof (every theme but mars-colony, whose big rocket means a push) | That repo published a release in the last 7 days |
 | Shooting star | A repo got a new star in the last 14 days |
 | Monsters / ghosts | Open issues on your repos |
-| Cars (1-3), coins (up to 10), bubbles (up to 24) | Contributions in the last 7 days |
+| 7 streetlamps (every theme but underwater) | Your last 7 days, today on the right: lit if you contributed that day, brighter for more (1, 2-3, 4-6, 7+) |
+| The walker (every theme but underwater) | You: walks into the repo you pushed to most recently (its door lights up while you're inside); your profile repo is skipped because the bot pushes to it |
+| Coins (up to 10), bubbles (up to 24) | Contributions in the last 7 days |
+| Alt text (README image and every SVG) | The city in words, rewritten on every redraw: buildings, contributions, streak, lit lamps, open issues and pull requests (counts only, never private names) |
 | Birds (golden-hour, pastel-day) | Followers, up to 16 birds |
 | Cherry blossoms | Fuller as your streak grows |
 | Rocket launch (mars-colony) | You pushed code in the last 7 days |

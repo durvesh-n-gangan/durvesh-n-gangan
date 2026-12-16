@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { THEMES } from './src/themes.mjs';
-import { render } from './src/render.mjs';
+import { render, describe } from './src/render.mjs';
 import { fetchRaw, derive } from './src/data.mjs';
 import { demoRaw } from './src/demo.mjs';
 import { selectThemes, localDate } from './src/select.mjs';
@@ -100,7 +100,10 @@ if (existsSync(readmePath) && liveFiles.dark && liveFiles.light) {
   const esc = rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const next = readme.replace(new RegExp(`\\./${esc}/(?:live/)?gitworld-(dark|light)(?:-[0-9a-f]{10})?\\.svg`, 'g'),
     (_, mode) => `./${rel}/live/${liveFiles[mode]}`);
-  if (next !== readme) writeFileSync(readmePath, next);
+  // The image's alt text describes the live city in words.
+  const alt = describe(data, THEMES.find((t) => t.name === pick.dark)?.label) + ' Click to try other themes.';
+  const next2 = next.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/gitworld-dark)`), (_, a, b) => a + alt.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
+  if (next2 !== readme) writeFileSync(readmePath, next2);
 }
 
 // One-line summary on the run's page: what the city was built from.

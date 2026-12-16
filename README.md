@@ -40,7 +40,8 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 
 **On the street**
 - **The little creatures** are open issues on my public repos (up to 6).
-- **The cars** show how busy my last 7 days were: 1 to 3 cars.
+- **The 7 streetlamps** are my last 7 days, oldest on the left and today on the right. A lamp is lit if I contributed that day, brighter the more I did; today's lit lamp glows gently.
+- **The person walking** is me: I walk in, go into the building of the repo I pushed to most recently (its door lights up while I'm inside), then walk on.
 
 **The labels**
 - **Top left:** my total contributions over the last year.

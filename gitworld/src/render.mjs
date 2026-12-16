@@ -22,6 +22,8 @@ const CSS = `
 @keyframes carR{from{transform:translateX(980px)}to{transform:translateX(-80px)}}
 @keyframes leg{from{transform:rotate(-25deg)}to{transform:rotate(25deg)}}
 @keyframes bob{50%{transform:translateY(-3px)}}
+@keyframes step{50%{transform:translateY(-1.2px)}}
+@keyframes arm{from{transform:rotate(-42deg)}to{transform:rotate(42deg)}}
 @keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(1160px)}}
 @keyframes rain{from{transform:translate(0,0)}to{transform:translate(-56px,280px)}}
 @keyframes ripple{0%{transform:scale(.15);opacity:0}8%{opacity:1}100%{transform:scale(1.5);opacity:0}}
@@ -68,8 +70,8 @@ const DEFAULTS = {
   crisp: false,
   road: true,
   lane: '#ffffff',
-  cars: ['#ff6b6b', '#ffd166', '#7ee787'],
-  carStyle: 'car',
+  lamp: '#ffe08a',
+  lampPole: null,
   hero: '#f0f6fc',
   heroStyle: 'walker',
   monster: '#da3633',
@@ -145,6 +147,18 @@ export function layoutCity(data) {
   return slots;
 }
 
+// Alt text: the city in words, from counts only (never a private repo's
+// name), for screen readers and for the README image.
+export function describe(data, label) {
+  const n = layoutCity(data).length, total = data.total_repos ?? data.repo_count ?? n;
+  const week = (data.calendar || []).slice(-7).filter((d) => d.count > 0).length;
+  const plural = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
+  return `${data.username}'s GitWorld${label ? ` (${label})` : ''}: an animated city drawn from their GitHub activity. ` +
+    `${plural(n, 'building')} for the ${n === total ? '' : `${n} most recently pushed of `}${plural(total, 'repository', 'repositories')}. ` +
+    `${plural(data.contributions || 0, 'contribution')} in the last year, a ${data.streak || 0}-day streak, and contributions on ${week} of the last 7 days (${plural(week, 'streetlamp')} lit). ` +
+    `${plural(data.issues || 0, 'open issue')}, ${plural(data.prs || 0, 'open pull request')}.`;
+}
+
 function fmt(tpl, d) {
   return tpl.replace(/\{(\w+)\}/g, (_, k) => {
     const v = {
@@ -161,33 +175,77 @@ function pill(x, y, text, bg, fg) {
   return { w, svg: E('rect', { x, y, width: w, height: 18, rx: 5, fill: bg, opacity: 0.88 }) + E('text', { x: x + 8, y: y + 13, 'font-family': 'monospace', 'font-size': 11, fill: fg }, esc(text)) };
 }
 
-function drawHero(t, ctx) {
-  if (!t.hero) return '';
-  const c = t.hero;
-  let body = E('circle', { cx: 0, cy: 204, r: 3.5, fill: c }) + E('rect', { x: -2.5, y: 207, width: 5, height: 7, fill: c });
-  if (t.heroStyle === 'umbrella') body += E('path', { d: 'M-9 202q9-12 18 0z', fill: '#ff4fd8' }) + E('line', { x1: 0, y1: 202, x2: 0, y2: 210, stroke: '#ff4fd8', 'stroke-width': 1 });
-  if (t.heroStyle === 'astronaut') body = E('circle', { cx: 0, cy: 203, r: 4.5, fill: c }) + E('rect', { x: -2.5, y: 201.5, width: 5, height: 3, rx: 1.5, fill: '#79c0ff' }) + E('rect', { x: -3.5, y: 207, width: 7, height: 7, rx: 2, fill: c }) + E('rect', { x: -6, y: 207, width: 3, height: 6, fill: '#c9d1d9' });
-  const legs = [0, 1].map((k) => E('line', { x1: 0, y1: 214, x2: 0, y2: 220, stroke: c, 'stroke-width': 2, style: `transform-box:view-box;transform-origin:0px 214px;animation:leg .45s ease-in-out infinite alternate${k ? '-reverse' : ''}` })).join('');
-  return E('g', { style: anim('carL', 40, { delay: 8 }) }, E('g', { style: anim('bob', 0.45, { timing: 'ease-in-out' }) }, body) + legs);
+// Commits that day -> light level 0-4 (1, 2-3, 4-6, 7+), as in the windows.
+const levelOf = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4);
+
+// Streetlamps: one per day of the last 7 days, oldest on the left and today
+// on the right. A lamp is lit if you contributed that day, brighter the more
+// you contributed; today's lit lamp glows gently.
+export const LAMP_XS = [67, 190, 314, 437, 560, 684, 807];
+function drawLamps(t, ctx) {
+  const days = (ctx.data.calendar || []).slice(-7);
+  while (days.length < 7) days.unshift({ count: 0 });
+  const light = t.lamp, pole = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1);
+  const dark = mixHex(pole, '#000000', 0.45), cap = mixHex(pole, '#ffffff', 0.15);
+  ctx.defs.push(E('radialGradient', { id: 'lampglow' }, E('stop', { offset: 0, 'stop-color': light, 'stop-opacity': 1 }) + E('stop', { offset: 1, 'stop-color': light, 'stop-opacity': 0 })));
+  const halo = t.mode === 'light' ? [0, 0.35, 0.45, 0.55, 0.65] : [0, 0.45, 0.6, 0.75, 0.9];
+  return LAMP_XS.map((x, i) => {
+    const lv = levelOf(days[i].count || 0), today = i === 6, gy = 180; // gy: centre of the lantern glass
+    let s = '';
+    if (lv) {
+      s += E('ellipse', { cx: x, cy: 222, rx: 8 + 3 * lv, ry: 2.6, fill: light, opacity: r1(halo[lv] * 0.4) });
+      s += E('circle', { cx: x, cy: gy, r: 9 + 3 * lv, fill: 'url(#lampglow)', opacity: halo[lv], ...(today ? { class: 'tw', style: 'animation-duration:2.4s' } : {}) });
+    }
+    s += E('rect', { x: x - 1.1, y: gy + 5, width: 2.2, height: 216 - gy, fill: pole });
+    s += E('path', { d: `M${x - 3} 222v-3q0-2 2-2h2q2 0 2 2v3z`, fill: pole });
+    s += E('rect', { x: x - 2.6, y: gy + 4, width: 5.2, height: 2, rx: 0.6, fill: pole });
+    s += E('rect', { x: x - 3, y: gy - 4.5, width: 6, height: 8.5, rx: 1, fill: lv ? light : dark });
+    s += E('path', { d: `M${x - 4.6} ${gy - 4.5}h9.2l-2.6-3.6h-4z`, fill: cap });
+    s += E('path', { d: `M${x - 0.6} ${gy - 10}h1.2v2h-1.2z`, fill: cap });
+    return E('g', { class: 'lamp', 'data-day': 6 - i, 'data-level': lv }, s);
+  }).join('');
 }
 
-function drawCars(t, ctx) {
-  if (!t.cars) return '';
-  const n = ctx.data.week > 0 ? clamp(1 + Math.floor(ctx.data.week / 5), 1, 3) : 1;
-  const lanes = [['carL', 9, 0, 226], ['carR', 12, 5, 242], ['carL', 15, 9, 226]].slice(0, n);
-  return lanes.map((c, k) => {
-    const col = t.cars[k % t.cars.length];
-    const fwd = c[0] === 'carL';
-    let g;
-    if (t.carStyle === 'rover') {
-      g = E('rect', { x: 0, y: c[3] - 9, width: 20, height: 7, rx: 2, fill: col }) + E('line', { x1: 14, y1: c[3] - 9, x2: 16, y2: c[3] - 16, stroke: col, 'stroke-width': 1.5 }) +
-        E('circle', { cx: 16, cy: c[3] - 17, r: 2, fill: '#79c0ff' }) + [3, 10, 17].map((wx) => E('circle', { cx: wx, cy: c[3], r: 2.6, fill: '#2b2f36' })).join('');
-    } else {
-      g = E('rect', { x: 0, y: c[3] - 6, width: 20, height: 7, rx: 2, fill: col }) + E('rect', { x: 5, y: c[3] - 10, width: 10, height: 5, rx: 1.5, fill: col }) +
-        E('rect', { x: fwd ? 19 : -2, y: c[3] - 5, width: 3, height: 2, fill: '#fff6c2' });
-    }
-    return E('g', { style: anim(c[0], c[1], { delay: c[2] }) }, g);
-  }).join('');
+// The walker is you: they stroll in from the left, go into the building of
+// the repo you pushed to most recently (its door lights up while you're
+// inside), come back out and walk off to the right. Your profile repo is
+// skipped: the bot pushes to it every hour.
+function lastPushed(city) {
+  let best = null, bt = -Infinity;
+  for (const b of city) {
+    const ts = Date.parse(b.repo?.pushed_at);
+    if (b.repo?.profile || Number.isNaN(ts)) continue;
+    if (ts > bt) { bt = ts; best = b; }
+  }
+  return best;
+}
+function drawWalker(t, ctx) {
+  if (!t.hero) return '';
+  const c = t.hero, back = mixHex(c, '#000000', 0.3), style = t.heroStyle;
+  const limb = (x2, y1, y2, col, w, dir, origin) => E('line', { x1: 0.2, y1, x2, y2, stroke: col, 'stroke-width': w, 'stroke-linecap': 'round',
+    style: `transform-box:view-box;transform-origin:0.2px ${origin}px;animation:${origin < 210 ? 'arm' : 'leg'} .45s ease-in-out infinite alternate${dir ? '-reverse' : ''}` });
+  let body = limb(0.2, 212, 220.4, back, 2.2, 1, 212) + limb(0.2, 205, 210.6, back, 1.6, 0, 205);
+  if (style === 'astronaut') body += E('rect', { x: -4.4, y: 203.5, width: 3, height: 7, rx: 1, fill: '#c9d1d9' });
+  body += E('path', { d: 'M-2.3 205q0-2 2-2h1.2q2 0 2 2v7h-5.2z', fill: c });
+  body += limb(0.2, 212, 220.4, c, 2.2, 0, 212) + limb(0.2, 205, 210.6, c, 1.6, 1, 205);
+  if (style === 'astronaut') body += E('circle', { cx: 0.4, cy: 199, r: 4.2, fill: c }) + E('rect', { x: 0.6, y: 197.3, width: 3.6, height: 2.8, rx: 1.4, fill: '#79c0ff' });
+  else body += E('circle', { cx: 0.5, cy: 199.4, r: 3.1, fill: c });
+  if (style === 'umbrella') body += E('line', { x1: 2.4, y1: 192, x2: 2.4, y2: 207, stroke: '#ff4fd8', 'stroke-width': 0.9 }) + E('path', { d: 'M-7.6 193q10-12 20 0z', fill: '#ff4fd8' });
+  const fig = E('g', { style: anim('step', 0.45, { timing: 'ease-in-out' }) }, body);
+
+  // Timing: walk at 24px/s; stop at the door, go in for 5s, come back out.
+  const v = 24, x0 = -30, x1 = 930, b = lastPushed(ctx.city);
+  if (!b) {
+    ctx.css.push(`@keyframes walk{from{transform:translateX(${x0}px)}to{transform:translateX(${x1}px)}}`);
+    return E('g', { class: 'walker', style: anim('walk', r1((x1 - x0) / v)) }, fig);
+  }
+  const dx = r1(b.x + b.w / 2 - 1), tin = (dx - x0) / v, stop = 0.5, fade = 0.4, inside = 5, tout = (x1 - dx) / v, rest = 3;
+  const T = tin + stop + 2 * fade + inside + tout + rest, P = (s) => r1((s / T) * 100);
+  const k1 = P(tin), k2 = P(tin + stop), k3 = P(tin + stop + fade), k4 = P(tin + stop + fade + inside), k5 = P(tin + stop + 2 * fade + inside), k6 = P(T - rest);
+  ctx.css.push(`@keyframes walk{0%{transform:translateX(${x0}px);opacity:1}${k1}%,${k2}%{transform:translateX(${dx}px);opacity:1}${k3}%,${k4}%{transform:translateX(${dx}px);opacity:0}${k5}%{transform:translateX(${dx}px);opacity:1}${k6}%,100%{transform:translateX(${x1}px);opacity:1}}` +
+    `@keyframes door{0%,${k2}%{opacity:0}${k3}%,${k4}%{opacity:1}${k5}%,100%{opacity:0}}`);
+  const door = E('rect', { class: 'door', x: r1(dx - 3.5), y: 201, width: 7, height: 9, rx: 1, fill: t.lamp, opacity: 0, style: anim('door', r1(T)) });
+  return door + E('g', { class: 'walker', style: anim('walk', r1(T)) }, fig);
 }
 
 // Monsters = your open issues (max 6). No open issues, no monsters.
@@ -276,7 +334,6 @@ export function render(themeIn, data) {
   // high as it is recent instead.
   const DAY = 86400000, todayMs = Date.parse((data.today || '2000-01-01') + 'T12:00:00Z');
   const dayISO = (back) => new Date(todayMs - back * DAY).toISOString().slice(0, 10);
-  const levelOf = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4);
   const fill = (days) => (days == null ? 0.35 : clamp(1 - (Math.log10(1 + days) / Math.log10(401)) * 0.95, 0.05, 1));
   const density = clamp(t.lit * 1.9, 0.35, 0.95);
   const released = (r) => on('rocket') && r?.last_release_at && (todayMs - Date.parse(r.last_release_at)) / DAY <= 7.5;
@@ -374,7 +431,7 @@ export function render(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: 'M0 236h900', stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCars(t, ctx), drawHero(t, ctx), drawMonsters(t, ctx));
+    p.push(drawLamps(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx));
   }
   p.push(layer('front'));
   p.push(layer('over')); // name signs, above everything that moves
@@ -382,7 +439,7 @@ export function render(themeIn, data) {
   // labels
   p.push(L.svg, Rp.svg, layer('ui'));
 
-  const title = `${data.username}'s GitWorld (${t.label})`;
+  const title = describe(data, t.label);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(title)}"${t.crisp ? ' shape-rendering="crispEdges"' : ''}>` +
     `<title>${esc(title)}</title><style>${CSS}${ctx.css.join('')}</style>` +
     (ctx.defs.length ? `<defs>${ctx.defs.join('')}</defs>` : '') +

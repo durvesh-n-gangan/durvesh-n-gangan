@@ -82,7 +82,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
   }
   // The profile repo is a tower but never gets a name sign.
   const withProfile = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 5, calendar: [], repos: [...all, { ...repo('durvesh-n-gangan', 300), profile: true }], recent_commits: [] }, { todayISO: today });
-  for (const t of THEMES) if (/>durvesh-n[^<&'@]*</.test(render(t, withProfile).replace(/<title>[\s\S]*?<\/title>/, ''))) { fails++; console.error(`FAIL ${t.name}: profile repo got a name sign`); }
+  for (const t of THEMES) if (/>durvesh-n[^<&'@]*</.test(render(t, withProfile).replace(/<title>[\s\S]*?<\/title>/, '').replace(/ aria-label="[^"]*"/, ''))) { fails++; console.error(`FAIL ${t.name}: profile repo got a name sign`); }
   // No theme shows a billboard or commit messages, even if the data has them.
   const data = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 5, calendar: [], repos: all,
     recent_commits: [{ repo: 'Floating-Timer', msg: 'SECRETMSG license' }] }, { todayISO: today });
@@ -99,7 +99,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     const svg = render(t, withIssues);
     const speeds = [...svg.matchAll(/tw beacon" style="animation-duration:([\d.]+)s/g)].map((m) => Number(m[1])).sort((a, b) => a - b);
     if (speeds.length !== 2 || !(speeds[0] < speeds[1])) { fails++; console.error(`FAIL ${t.name}: expected 2 antennas, faster for more issues, got ${speeds}`); }
-    if (/open issue|issues?:/.test(svg.replace(/<title>[\s\S]*?<\/title>/, '').replace(/ghosts = open issues/, ''))) { fails++; console.error(`FAIL ${t.name}: issue text still drawn`); }
+    if (/open issue|issues?:/.test(svg.replace(/<title>[\s\S]*?<\/title>/, '').replace(/ aria-label="[^"]*"/, '').replace(/ghosts = open issues/, ''))) { fails++; console.error(`FAIL ${t.name}: issue text still drawn`); }
   }
   console.log('issue antennas and blink speed checked in every theme');
 
@@ -198,6 +198,37 @@ for (const [name, raw] of Object.entries(fixtures)) {
     if (new Set(lit.map((w) => w.f)).size !== 3) { fails++; console.error(`FAIL ${t.name}: 10, 1 and 3 commits should give 3 different intensities`); }
   }
   console.log('day windows checked in every theme: today top-right, 3 intensities, old days not shown');
+}
+
+// Streetlamps: 7 per street, one per day of the last 7 days, lit on days
+// with contributions; the walker goes into the last-pushed repo (never the
+// profile repo); the alt text gives counts and never a private repo's name.
+{
+  const { layoutCity, describe, LAMP_XS } = await import('./src/render.mjs');
+  const day = (back) => new Date(Date.UTC(2026, 10, 15) - back * 864e5).toISOString().slice(0, 10);
+  const counts = [0, 2, 1, 0, 5, 9, 3];
+  const calendar = counts.map((count, i) => ({ date: day(6 - i), count }));
+  const repos = [
+    { name: 'older', fork: false, stars: 0, size_kb: 500, pushed_at: '2026-11-10T00:00:00Z', created_at: '2025-01-01T00:00:00Z' },
+    { name: 'newest-push', fork: false, stars: 0, size_kb: 500, pushed_at: '2026-11-14T00:00:00Z', created_at: '2025-02-01T00:00:00Z' },
+    { name: 'durvesh-n-gangan', profile: true, fork: false, stars: 0, size_kb: 500, pushed_at: '2026-11-15T09:00:00Z', created_at: '2025-03-01T00:00:00Z' },
+  ];
+  const d = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 20, calendar, repos, recent_commits: [], languages: [],
+    private_towers: [{ id: 'abc123', size_kb: 100, stars: 0, open_issues: 0, pushed_at: '2026-11-01T00:00:00Z', created_at: '2024-01-01T00:00:00Z' }] }, { todayISO: day(0) });
+  const target = layoutCity(d).find((b) => b.repo.name === 'newest-push');
+  for (const t of THEMES) {
+    const svg = render(t, d);
+    if (t.road === false) continue;
+    const lv = [...svg.matchAll(/class="lamp" data-day="(\d)" data-level="(\d)"/g)].map((m) => +m[2]);
+    if (lv.length !== LAMP_XS.length || lv.join() !== '0,2,1,0,3,4,2') { fails++; console.error(`FAIL ${t.name}: lamps should be 0,2,1,0,3,4,2, got ${lv}`); }
+    if (/carStyle|class="car"/.test(svg)) { fails++; console.error(`FAIL ${t.name}: cars still drawn`); }
+    const stop = svg.match(/@keyframes walk\{[^}]*\}([\d.]+)%,([\d.]+)%\{transform:translateX\(([\d.-]+)px\)/);
+    if (!stop || Math.abs(+stop[3] - (target.x + target.w / 2 - 1)) > 1) { fails++; console.error(`FAIL ${t.name}: walker should stop at newest-push's door, got ${stop && stop[3]}`); }
+  }
+  const alt = describe(d, 'Classic blue');
+  for (const want of ['4 buildings', '20 contributions', 'contributions on 5 of the last 7 days', '0 open issues']) if (!alt.includes(want)) { fails++; console.error(`FAIL alt text missing "${want}": ${alt}`); }
+  if (alt.includes('abc123')) { fails++; console.error('FAIL alt text leaks a private repo id'); }
+  console.log('streetlamps, walker and alt text checked in every theme');
 }
 
 // Buildings stand in creation order: oldest left, newest right, public and
