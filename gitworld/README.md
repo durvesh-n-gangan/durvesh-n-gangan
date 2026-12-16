@@ -29,6 +29,16 @@ Without a personal key, the city only knows your public repos. To add your priva
 
 Clicking the city on the profile opens `index.html` (served by GitHub Pages: Settings → Pages → Deploy from a branch → main, root). Visitors can search and scroll through every theme there; it changes only their own view and resets when they leave.
 
+## The city page
+
+Clicking the city opens its page on GitHub Pages (`index.html` in this repo). On it:
+
+- **Hover a building** to see the repo's name, language, stars, last push, open issues and checks; **click it** to open the repo. Private buildings say only "A private repo".
+- **Replay the year** plays the city at the end of each of the last 12 months, in your configured theme; drag the slider to pick a month. Past months are rebuilt from your commit history: repos appear when you created them, and open issues and checks are left out, since GitHub keeps no history of them.
+- Try any theme; only you see it.
+
+The workflow writes what the page needs next to the images: `city.json` (where each building stands, with details for public repos only) and `timelapse/` (one image per month).
+
 ## Themes
 
 `classic-blue` `synthwave` `neon-rain` `winter-night` `diwali` `pastel-day` `github-light` `sakura-dusk` `golden-hour` `gameboy` `mars-colony` `underwater` `matrix` `aurora` `cyberpunk` `autumn` `halloween` `new-year` `holi` `noir` `desert-oasis` `lunar-base`

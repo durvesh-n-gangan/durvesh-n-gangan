@@ -53,3 +53,18 @@ export function commitMessage(prev, next) {
   }
   return out.length > 1 ? `${subject}\n\n${out.map((x) => `- ${x}`).join('\n')}\n` : subject + '\n';
 }
+
+// city.json: where each building stands, for the page's hover cards and
+// links. Public repos get details; a private building is only a shape.
+const r1 = (v) => Math.round(v * 10) / 10;
+export function cityMap(data, timelapse) {
+  const info = (r) => r.private ? { private: true } : {
+    name: r.name, url: `https://github.com/${data.username}/${r.name}`, language: r.language || null, stars: r.stars || 0,
+    pushed: r.pushed_at ? r.pushed_at.slice(0, 10) : null, issues: r.open_issues || 0, ci: r.ci || null, ...(r.profile ? { profile: true } : {}),
+  };
+  return {
+    user: data.username, date: data.today,
+    buildings: layoutCity(data).map((b) => ({ x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo) })),
+    timelapse,
+  };
+}

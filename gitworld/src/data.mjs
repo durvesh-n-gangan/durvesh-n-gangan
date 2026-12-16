@@ -259,3 +259,29 @@ export function derive(raw0, { todayISO, learning = '', hide = [] }) {
     year: month === 11 ? year + 1 : year,
   };
 }
+
+// The city as it stood at the end of a past day, for the time-lapse: only
+// repos that existed then, each "last pushed" on its last commit up to that
+// day, and the contribution calendar cut off there. Details GitHub keeps no
+// history of (open issues, pull requests, checks) are left out of past days;
+// stars and languages are today's.
+export function rawAsOf(raw, dayISO) {
+  const end = Date.parse(dayISO + 'T23:59:59Z');
+  const by = (iso) => !!iso && Date.parse(iso) <= end;
+  const shape = (r) => {
+    const days = Array.isArray(r.commit_days) ? r.commit_days.filter(([d]) => d <= dayISO) : r.commit_days;
+    const last = Array.isArray(days) ? days.reduce((m, [d]) => (d > m ? d : m), '') : '';
+    const pushed = by(r.pushed_at) ? r.pushed_at : last ? last + 'T12:00:00Z' : r.created_at || null;
+    return { ...r, commit_days: days, pushed_at: pushed, open_issues: 0, open_prs: 0, ci: null,
+      last_release_at: by(r.last_release_at) ? r.last_release_at : null, last_starred_at: by(r.last_starred_at) ? r.last_starred_at : null };
+  };
+  const existed = (r) => !r.created_at || by(r.created_at);
+  const calendar = (raw.calendar || []).filter((d) => d.date <= dayISO);
+  return {
+    ...raw,
+    repos: (raw.repos || []).filter(existed).map(shape),
+    private_towers: (raw.private_towers || []).filter(existed).map(shape),
+    calendar,
+    contributions: calendar.reduce((a, d) => a + (d.count || 0), 0),
+  };
+}

@@ -19,12 +19,12 @@ import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { THEMES } from './src/themes.mjs';
-import { render, describe } from './src/render.mjs';
-import { fetchRaw, derive, privateCode } from './src/data.mjs';
+import { render, describe, layoutCity } from './src/render.mjs';
+import { fetchRaw, derive, privateCode, rawAsOf } from './src/data.mjs';
 import { demoRaw } from './src/demo.mjs';
 import { selectThemes, localDate } from './src/select.mjs';
 import { checkSvg } from './src/check.mjs';
-import { cityState, commitMessage } from './src/summary.mjs';
+import { cityState, commitMessage, cityMap } from './src/summary.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -95,6 +95,33 @@ for (const [mode, name] of [['dark', pick.dark], ['light', pick.light]]) {
 }
 // Keep only the current versions.
 for (const f of readdirSync(liveDir)) if (!Object.values(liveFiles).includes(f)) unlinkSync(join(liveDir, f));
+// The time-lapse: the city at the end of each of the last 12 months, in
+// your configured theme (festivals aside, so past months don't redraw when
+// a festival starts). Past months come out the same every run, so only the
+// newest frames change in git.
+const tlTheme = THEMES.find((t) => t.name === cfg.theme) || THEMES.find((t) => t.name === pick.dark) || THEMES[0];
+const tlDir = join(out, 'timelapse');
+mkdirSync(tlDir, { recursive: true });
+const frames = [];
+for (let k = 12; k >= 1; k--) {
+  const [y, m] = today.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m - k, 0)).toISOString().slice(0, 10); // last day of that month
+  const past = derive(rawAsOf(raw, last), { todayISO: last, learning: cfg.learning || '', hide });
+  if (cfg.buildings) past.city_size = cfg.buildings;
+  try {
+    const svg = render(tlTheme, past);
+    checkSvg(`timelapse ${last}`, svg);
+    const file = `${last.slice(0, 7)}.svg`;
+    writeFileSync(join(tlDir, file), svg);
+    frames.push({ month: last.slice(0, 7), date: last, file, buildings: layoutCity(past).length, contributions: past.contributions });
+  } catch (e) { failures.push(`timelapse ${last}: ${e.message}`); }
+}
+for (const f of readdirSync(tlDir)) if (!frames.some((x) => x.file === f)) unlinkSync(join(tlDir, f));
+
+// city.json: where each building stands, for the page's hover cards and
+// links. Public repos only get details; a private building is just a shape.
+writeFileSync(join(out, 'city.json'), JSON.stringify(cityMap(data, { theme: tlTheme.name, label: tlTheme.label, frames }), null, 1));
+
 // What changed since the last redraw, for the bot's commit message.
 const statePath = join(out, 'themes.json');
 let prevState = null;
@@ -118,7 +145,7 @@ if (existsSync(readmePath) && liveFiles.dark && liveFiles.light) {
   const next = readme.replace(new RegExp(`\\./${esc}/(?:live/)?gitworld-(dark|light)(?:-[0-9a-f]{10})?\\.svg`, 'g'),
     (_, mode) => `./${rel}/live/${liveFiles[mode]}`);
   // The image's alt text describes the live city in words.
-  const alt = describe(data, THEMES.find((t) => t.name === pick.dark)?.label) + ' Click to try other themes.';
+  const alt = describe(data, THEMES.find((t) => t.name === pick.dark)?.label) + ' Click to explore it and try other themes.';
   const next2 = next.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/gitworld-dark)`), (_, a, b) => a + alt.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
   if (next2 !== readme) writeFileSync(readmePath, next2);
 }

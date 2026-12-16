@@ -63,6 +63,24 @@
   .owner input { font: inherit; flex: 1; min-width: 220px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
   .owner button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; }
   .owner a { color: var(--accent); }
+  .stagewrap { position: relative; }
+  .stage button.nav { z-index: 2; }
+  .hot { position: absolute; inset: 0; z-index: 1; }
+  .hot a, .hot span { position: absolute; display: block; border-radius: 3px; outline-offset: -2px; }
+  .hot span { cursor: default; }
+  .hot a:hover, .hot a:focus-visible, .hot span:hover, .hot span:focus-visible { background: rgba(255, 255, 255, 0.1); outline: 2px solid var(--accent); }
+  .tip { position: absolute; z-index: 5; pointer-events: none; transform: translate(-50%, calc(-100% - 8px)); background: var(--raised); color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; font-size: 12px; line-height: 1.45; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); white-space: nowrap; }
+  .tip b { display: block; font-size: 13px; }
+  .tip .m { color: var(--muted); }
+  .tip .go { color: var(--accent); margin-top: 3px; }
+  .when { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); z-index: 2; background: rgba(0, 0, 0, 0.62); color: #fff;
+    border-radius: 999px; padding: 3px 14px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .tl { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  .tl input { flex: 1; accent-color: var(--accent); }
+  .play { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; white-space: nowrap; }
+  .play:hover { border-color: var(--accent); }
+  .tlLabel { min-width: 84px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
   @media (max-width: 600px) { .card { flex-basis: 150px; } .search { margin-left: 0; width: 100%; } .search input { width: 100%; max-width: none; } }
 </style>
 </head>
@@ -74,10 +92,20 @@
     <a class="back" id="back" href="https://github.com/">← Back to profile</a>
   </header>
 
-  <div class="stage">
-    <img id="city" alt="">
-    <button class="nav prev" id="prev" aria-label="Previous theme">‹</button>
-    <button class="nav next" id="next" aria-label="Next theme">›</button>
+  <div class="stagewrap">
+    <div class="stage">
+      <img id="city" alt="">
+      <div class="hot" id="hot" role="group" aria-label="Buildings: hover for details, click to open the repo"></div>
+      <div class="when" id="when" hidden></div>
+      <button class="nav prev" id="prev" aria-label="Previous theme">‹</button>
+      <button class="nav next" id="next" aria-label="Next theme">›</button>
+    </div>
+    <div class="tip" id="tip" role="tooltip" hidden></div>
+  </div>
+  <div class="tl" id="tlRow" hidden>
+    <button class="play" id="play">▶ Replay the year</button>
+    <input type="range" id="tl" min="0" max="12" value="12" step="1" aria-label="Month to show">
+    <span class="tlLabel" id="tlLabel">Now</span>
   </div>
 
   <div class="bar">
@@ -194,6 +222,7 @@
       current = name;
       const t = themes.find((x) => x.name === name);
       $('city').src = src(name); $('city').alt = t.label + ' city';
+      toNow();
       $('now').textContent = t.label;
       $('ownerTag').hidden = name !== owner;
       $('reset').hidden = name === owner;
@@ -225,6 +254,95 @@
       if (e.key === 'ArrowRight') step(1);
       if (e.key === 'ArrowLeft') step(-1);
     });
+    // ---- Buildings you can hover and click, and the time-lapse. Both come
+    // from city.json, which the city workflow writes with the images.
+    let city = null, playing = null;
+    const DAY = 864e5;
+    const ago = (iso) => {
+      if (!iso || !city) return '';
+      const d = Math.round((Date.parse(city.date) - Date.parse(iso)) / DAY);
+      return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 45 ? d + ' days ago' : d < 600 ? Math.round(d / 30) + ' months ago' : Math.round(d / 365) + ' years ago';
+    };
+    const line = (text, cls) => { const e = document.createElement('div'); if (cls) e.className = cls; e.textContent = text; return e; };
+    function tipFor(b, el) {
+      const tip = $('tip');
+      tip.replaceChildren();
+      if (b.private) {
+        tip.append(line('A private repo', ''), line('Its details stay private.', 'm'));
+        tip.firstChild.style.fontWeight = 600;
+      } else {
+        const name = document.createElement('b'); name.textContent = b.profile ? b.name + ' (this profile)' : b.name; tip.append(name);
+        const bits = [b.language, (b.stars || 0) + (b.stars === 1 ? ' star' : ' stars')].filter(Boolean).join(' · ');
+        tip.append(line(bits, 'm'));
+        if (b.pushed) tip.append(line('Last push ' + ago(b.pushed), 'm'));
+        if (b.issues) tip.append(line(b.issues + (b.issues === 1 ? ' open issue' : ' open issues'), 'm'));
+        if (b.ci) tip.append(line({ pass: 'Checks passing', fail: 'Checks failing', running: 'Checks running' }[b.ci], 'm'));
+        tip.append(line('Click to open on GitHub ↗', 'go'));
+      }
+      tip.hidden = false;
+      const wrap = $('hot').getBoundingClientRect(), r = el.getBoundingClientRect(), half = tip.offsetWidth / 2;
+      const x = Math.min(Math.max(r.left - wrap.left + r.width / 2, half - 4), wrap.width - half + 4);
+      tip.style.left = x + 'px'; tip.style.top = (r.top - wrap.top) + 'px';
+    }
+    const hideTip = () => { $('tip').hidden = true; };
+    function hotspots() {
+      $('hot').replaceChildren();
+      for (const b of city.buildings) {
+        const el = document.createElement(b.private ? 'span' : 'a');
+        if (b.private) { el.tabIndex = 0; el.setAttribute('aria-label', 'A private repo'); }
+        else { el.href = b.url; el.target = '_blank'; el.rel = 'noopener'; el.setAttribute('aria-label', b.name + ', open on GitHub'); }
+        Object.assign(el.style, { left: (b.x / 9) + '%', top: (b.y / 2.6) + '%', width: (b.w / 9) + '%', height: (b.h / 2.6) + '%' });
+        el.addEventListener('mouseenter', () => tipFor(b, el));
+        el.addEventListener('focus', () => tipFor(b, el));
+        el.addEventListener('mouseleave', hideTip);
+        el.addEventListener('blur', hideTip);
+        $('hot').appendChild(el);
+      }
+    }
+    const frames = () => (city && city.timelapse && city.timelapse.frames) || [];
+    const monthName = (f) => new Date(f.date + 'T12:00:00Z').toLocaleDateString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+    function stop() { if (playing) { clearInterval(playing); playing = null; } $('play').textContent = '▶ Replay the year'; }
+    function toNow() {
+      stop();
+      if (!city) return;
+      $('tl').value = frames().length; $('tlLabel').textContent = 'Now';
+      $('when').hidden = true; $('hot').hidden = false;
+    }
+    function frame(i) {
+      const f = frames()[i];
+      if (!f) { const keep = current; toNow(); $('city').src = src(keep); return; }
+      hideTip();
+      $('hot').hidden = true;
+      $('city').src = 'assets/gitworld/timelapse/' + f.file + bust;
+      $('city').alt = 'The city at the end of ' + monthName(f);
+      $('when').hidden = false;
+      $('when').textContent = monthName(f) + ' · ' + f.buildings + (f.buildings === 1 ? ' building' : ' buildings') + ' · ' + f.contributions + ' contributions';
+      $('tlLabel').textContent = monthName(f);
+      $('tl').value = i;
+    }
+    $('tl').addEventListener('input', (e) => { stop(); frame(Number(e.target.value)); });
+    $('play').onclick = () => {
+      if (playing) { stop(); return; }
+      for (const f of frames()) { const im = new Image(); im.src = 'assets/gitworld/timelapse/' + f.file + bust; }
+      let i = Number($('tl').value) >= frames().length ? 0 : Number($('tl').value);
+      frame(i);
+      $('play').textContent = '❚❚ Pause';
+      playing = setInterval(() => {
+        i++;
+        if (i >= frames().length) { const keep = current; stop(); $('city').src = src(keep); toNow(); return; }
+        frame(i);
+      }, 900);
+    };
+    fetch('assets/gitworld/city.json' + bust, { cache: 'no-store' }).then((r) => r.json()).then((c) => {
+      city = c;
+      hotspots();
+      if (frames().length) {
+        $('tl').max = frames().length; $('tl').value = frames().length;
+        $('tlRow').hidden = false;
+        $('play').title = 'Your city at the end of each month, in ' + c.timelapse.label;
+      }
+    }).catch(() => {});
+
     show(owner);
   }).catch(() => { $('now').textContent = 'Could not load the themes. Try refreshing.'; });
 </script>

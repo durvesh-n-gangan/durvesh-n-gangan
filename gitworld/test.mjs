@@ -286,6 +286,35 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('traffic lights and hide checked');
 }
 
+// Round 4: city.json for hover cards and links, and past days for the time-lapse.
+{
+  const { cityMap } = await import('./src/summary.mjs');
+  const { rawAsOf, privateCode } = await import('./src/data.mjs');
+  const today = '2026-11-15';
+  const raw = {
+    username: 'durvesh-n-gangan', followers: 1, contributions: 9, recent_commits: [], languages: [],
+    calendar: [{ date: '2026-03-01', count: 4 }, { date: '2026-11-14', count: 5 }],
+    repos: [
+      { name: 'old-repo', fork: false, stars: 3, size_kb: 900, language: 'Python', created_at: '2025-06-01T00:00:00Z', pushed_at: '2026-11-14T00:00:00Z', open_issues: 2, ci: 'pass', commit_days: [['2026-03-01', 4], ['2026-11-14', 5]] },
+      { name: 'new-repo', fork: false, stars: 0, size_kb: 300, created_at: '2026-10-01T00:00:00Z', pushed_at: '2026-10-02T00:00:00Z', commit_days: [['2026-10-02', 1]] },
+    ],
+    private_towers: [{ id: privateCode('top-secret'), size_kb: 800, stars: 0, open_issues: 1, created_at: '2025-01-01T00:00:00Z', pushed_at: '2026-11-01T00:00:00Z', commit_days: [] }],
+  };
+  const map = cityMap(derive(raw, { todayISO: today }), null), text = JSON.stringify(map);
+  if (map.buildings.length !== 3) { fails++; console.error(`FAIL city.json has ${map.buildings.length} buildings`); }
+  if (/top-secret/.test(text) || map.buildings.some((b) => b.private && Object.keys(b).some((k) => !['x', 'y', 'w', 'h', 'private'].includes(k)))) { fails++; console.error('FAIL city.json gives away a private repo'); }
+  const o = map.buildings.find((b) => b.name === 'old-repo');
+  if (!o || o.url !== 'https://github.com/durvesh-n-gangan/old-repo' || o.stars !== 3 || o.pushed !== '2026-11-14' || !(o.h > 0)) { fails++; console.error('FAIL city.json details for old-repo: ' + JSON.stringify(o)); }
+  // the end of April: new-repo didn't exist, old-repo's last push was 1 March, no issues or checks
+  const past = rawAsOf(raw, '2026-04-30');
+  const pr = past.repos.map((r) => r.name).join(',');
+  if (pr !== 'old-repo') { fails++; console.error(`FAIL time-lapse April repos: ${pr}`); }
+  if (past.repos[0].pushed_at.slice(0, 10) !== '2026-03-01' || past.repos[0].open_issues || past.repos[0].ci) { fails++; console.error('FAIL time-lapse April details: ' + JSON.stringify(past.repos[0])); }
+  if (past.contributions !== 4 || past.calendar.length !== 1) { fails++; console.error('FAIL time-lapse April calendar'); }
+  for (const t of THEMES) render(t, derive(past, { todayISO: '2026-04-30' }));
+  console.log('city map and time-lapse checked');
+}
+
 // Buildings stand in creation order: oldest left, newest right, public and
 // private mixed by date; a new repo appears at the right end.
 {
