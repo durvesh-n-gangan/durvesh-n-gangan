@@ -78,7 +78,7 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Flag on a roof | Waves on your most-starred public repo, or your largest public repo while none has a star. Shorter if a name sign hangs low, and on a pole out from the wall when the roof has no room |
 | Kerb | A raised pavement edge with a shadow on the road (themes with a road or banded street) |
 | Subway | Runs in a tunnel cut away under the street: one carriage per repo you pushed to in the last 7 days (up to 8; the profile repo doesn't count, since the bot pushes to it every hour). The more you contributed in the last 7 days, the faster it runs. No pushes this week, no train |
-| Departure board (on the subway tunnel's wall) | Lists the public repos you pushed to today; private ones only as a count ("+2 private"), never by name. "no departures today" otherwise |
+| Departure board (on the subway tunnel's wall) | Lists the public repos you pushed to today; private ones only as a count ("+2 private"), never by name. "none yet today" otherwise |
 | Giant monster behind the skyline (every theme) | Your repos have 8 or more open issues between them |
 | Dragon (every theme but underwater) | Your streak is 7 days or more |
 | Rocket on a roof (every theme but mars-colony, whose big rocket means a push) | That repo published a release in the last 7 days |

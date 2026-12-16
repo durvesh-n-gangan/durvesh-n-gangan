@@ -405,7 +405,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     const withPriv = mk([rp('a', 0), rp('b', 3)], 4, [{ id: 'secret-tower', size_kb: 300, stars: 0, open_issues: 0, created_at: '2025-01-01T00:00:00Z', pushed_at: day(0), commit_days: [] }]);
     const board = (render(t, withPriv).match(/class="departures"[^]*?<\/g>/) || [''])[0];
     if (!/>a · \+1 private</.test(board) || /secret/.test(board)) { fails++; console.error(`FAIL ${t.name}: departure board should read "a · +1 private", got ${board.replace(/<[^>]+>/g, ' ')}`); }
-    if (!/no departures today/.test(render(t, mk([rp('b', 3)], 2)))) { fails++; console.error(`FAIL ${t.name}: board should say no departures today`); }
+    if (!/none yet today/.test(render(t, mk([rp('b', 3)], 2)))) { fails++; console.error(`FAIL ${t.name}: board should say none yet today`); }
   }
   const many = mk(Array.from({ length: 12 }, (_, i) => rp('r' + i, 1)), 2);
   if ((render(THEMES[0], many).match(/class="subway" data-cars="(\d+)"/) || [])[1] !== '8') { fails++; console.error('FAIL subway should stop at 8 cars'); }

@@ -881,7 +881,7 @@ export const FEATURES = {
       const pushedToday = (r) => !r.profile && (r.pushed_at || '').slice(0, 10) === data.today;
       const names = (data.repos || []).filter((r) => !r.private && pushedToday(r)).map((r) => r.name);
       const priv = (data.private_towers || []).filter(pushedToday).length;
-      let msg = names.join(' · ') + (priv ? `${names.length ? ' · ' : ''}+${priv} private` : '') || 'no departures today';
+      let msg = names.join(' · ') + (priv ? `${names.length ? ' · ' : ''}+${priv} private` : '') || 'none yet today';
       const cw = 3.8, maxc = Math.floor((W * 0.5 - 60) / cw);
       if (msg.length > maxc) msg = msg.slice(0, maxc - 1) + '…';
       const bx = 16, bw = r1(51 + msg.length * cw), amber = '#ffb02e';
