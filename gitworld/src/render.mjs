@@ -142,9 +142,12 @@ export function layoutCity(data) {
   const unit = Math.min(avail / weights.reduce((s, w) => s + w, 0), 80);
   const used = weights.reduce((s, w) => s + w * unit, 0) + gap * (shown.length - 1);
   let x = 12 + (span - used) / 2;
+  // The phone city's towers are a little shorter, leaving room above the
+  // tallest one for a two-line name sign under the top labels.
+  const [lo, rise] = span < 876 ? [56, 56] : [70, 70];
   const slots = shown.map((it, i) => {
     const w = weights[i] * unit;
-    const s = { x, w, h: 70 + 70 * clamp(repoScore(it.repo) / 10, 0, 1), small: false, repo: it.repo, seed: frac('s:' + it.key) };
+    const s = { x, w, h: lo + rise * clamp(repoScore(it.repo) / 10, 0, 1), small: false, repo: it.repo, seed: frac('s:' + it.key) };
     x += w + gap;
     return s;
   });
