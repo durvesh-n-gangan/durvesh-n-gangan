@@ -69,7 +69,7 @@ export function cityMap(data, timelapse, phone) {
     // Public repos not on the street right now, so the page's search can
     // still say where they are (never a private repo).
     others: (data.repos || []).filter((r) => !shown.has(r.name)).sort((p, q) => String(q.pushed_at).localeCompare(String(p.pushed_at)))
-      .map((r) => ({ name: r.name, url: `https://github.com/${data.username}/${r.name}`, pushed: r.pushed_at ? r.pushed_at.slice(0, 10) : null })),
+      .map((r) => ({ name: r.name, url: `https://github.com/${data.username}/${r.name}`, pushed: r.pushed_at ? r.pushed_at.slice(0, 10) : null, ...(r.profile ? { profile: true } : {}) })),
     // The phone version: fewer buildings across a narrower picture.
     ...(phone ? { phone: { width: phone.width, buildings: layoutCity(phone).map((b) => ({ x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo) })) } } : {}),
     timelapse,

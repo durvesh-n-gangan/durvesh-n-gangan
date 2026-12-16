@@ -414,6 +414,7 @@
       select(null);
       const wide = city.buildings.find((b) => b.name === hit), off = (city.others || []).find((o) => o.name === hit);
       if (wide) { say(hit + " isn't in the phone view; it stands in the full city on a wider screen. ", { url: wide.url, text: 'Open it on GitHub ↗' }); return; }
+      if (off.profile) { say(hit + ' is this profile repo. The bot pushes to it every hour, so it only gets a building when there is a spare spot. ', { url: off.url, text: 'Open it on GitHub ↗' }); return; }
       say(hit + " isn't on the street right now: only the " + city.buildings.length + ' most recently pushed repos stand here' + (off.pushed ? ', and its last push was ' + ago(off.pushed) : '') + '. ', { url: off.url, text: 'Open it on GitHub ↗' });
     }
     $('find').addEventListener('input', (e) => { if (city) find(e.target.value); });
