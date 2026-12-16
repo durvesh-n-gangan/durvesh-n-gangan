@@ -131,6 +131,77 @@
    "ci": null
   }
  ],
+ "phone": {
+  "width": 420,
+  "buildings": [
+   {
+    "x": 12,
+    "y": 70,
+    "w": 67.5,
+    "h": 140,
+    "name": "Everyday-Object-Catalog",
+    "url": "https://github.com/durvesh-n-gangan/Everyday-Object-Catalog",
+    "language": "Jupyter Notebook",
+    "stars": 0,
+    "pushed": "2026-11-23",
+    "issues": 0,
+    "ci": null
+   },
+   {
+    "x": 83.5,
+    "y": 89.2,
+    "w": 65.3,
+    "h": 120.8,
+    "private": true
+   },
+   {
+    "x": 152.8,
+    "y": 99.9,
+    "w": 54.2,
+    "h": 110.1,
+    "private": true
+   },
+   {
+    "x": 211,
+    "y": 116.7,
+    "w": 65.2,
+    "h": 93.3,
+    "name": "AWS_Route53_Clone",
+    "url": "https://github.com/durvesh-n-gangan/AWS_Route53_Clone",
+    "language": "TypeScript",
+    "stars": 0,
+    "pushed": "2026-11-11",
+    "issues": 0,
+    "ci": "pass"
+   },
+   {
+    "x": 280.2,
+    "y": 130.4,
+    "w": 60.7,
+    "h": 79.6,
+    "name": "AIFlow",
+    "url": "https://github.com/durvesh-n-gangan/AIFlow",
+    "language": "Python",
+    "stars": 0,
+    "pushed": "2026-12-14",
+    "issues": 0,
+    "ci": "pass"
+   },
+   {
+    "x": 344.9,
+    "y": 131,
+    "w": 63.1,
+    "h": 79,
+    "name": "guarded-nl2sql",
+    "url": "https://github.com/durvesh-n-gangan/guarded-nl2sql",
+    "language": "Python",
+    "stars": 0,
+    "pushed": "2026-12-06",
+    "issues": 0,
+    "ci": null
+   }
+  ]
+ },
  "timelapse": {
   "theme": "winter-night",
   "label": "Winter night",
