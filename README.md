@@ -20,7 +20,7 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **Order:** the buildings stand in the order I created the repos, my oldest on the left and my newest on the right. A new repo joins at the right end.
 - **Height:** bigger and more-starred repos are taller.
 - **Width:** has no meaning; it only varies so the skyline looks natural.
-- **Name sign:** public repos show their name on a sign held up on a rod above the roof, so it never covers a window (long names are shortened). Private repos and this profile repo have no name.
+- **Name sign:** public repos show their name on a sign held up on a rod above the roof, so it never covers a window; a long name wraps onto two lines (long names are shortened). Private repos and this profile repo have no name.
 
 **Windows**
 - **Every window is one day** of that repo. Read a building like a calendar: the bottom-left window is the oldest day, then left to right along each floor and floor by floor upward. The top-right window is today.

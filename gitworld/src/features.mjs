@@ -24,7 +24,24 @@ const spread = (arr, n) => {
 const MONO = 'monospace';
 
 // Name signs: 16px tall, standing on a rod this far above the roof.
-export const SIGN = { h: 16, rod: 14 };
+export const SIGN = { h: 16, h2: 28, rod: 14, cap: 14 };
+
+// A repo name as it goes on a sign: one line if it fits SIGN.cap letters,
+// else two lines (the box grows taller, not wider), broken where the name
+// already breaks (- _ . or a capital), as evenly as possible. A line still
+// too long ends in "…".
+export function wrapName(name) {
+  const cap = SIGN.cap, cut = (s) => (s.length > cap ? s.slice(0, cap - 1) + '…' : s);
+  if (name.length <= cap) return [name];
+  let best = -1;
+  for (let i = 1; i < name.length; i++) {
+    const brk = '-_. '.includes(name[i - 1]) || (/[a-z0-9]/.test(name[i - 1]) && /[A-Z]/.test(name[i]));
+    if (brk && (best < 0 || Math.max(i, name.length - i) < Math.max(best, name.length - best))) best = i;
+  }
+  if (best < 0) best = Math.ceil(name.length / 2);
+  return [cut(name.slice(0, best)), cut(name.slice(best))];
+}
+const linesW = (lines) => Math.max(...lines.map((l) => textW(l))) + 10;
 
 const SANS = 'Segoe UI, Helvetica, Arial, sans-serif';
 
@@ -73,9 +90,9 @@ function skySpot(ctx, key, o) {
   if (fixed || !ctx.city) return (ctx.spots[key] = { x, y, r });
   const signed = (b) => b.repo && !b.repo.private && !b.repo.profile;
   // A sign can hang wider than its tower, as wide as its whole name.
-  const half = (b) => Math.max(b.w / 2 + 10, (textW(b.repo.name.slice(0, 24)) + 10) / 2 + 4);
+  const half = (b) => Math.max(b.w / 2 + 10, linesW(wrapName(b.repo.name)) / 2 + 4);
   const zones = ctx.city.map((b) => signed(b)
-    ? { x0: b.x + b.w / 2 - half(b), x1: b.x + b.w / 2 + half(b), y0: b.y - SIGN.rod - SIGN.h - 4 }
+    ? { x0: b.x + b.w / 2 - half(b), x1: b.x + b.w / 2 + half(b), y0: b.y - SIGN.rod - SIGN.h2 - 4 }
     : { x0: b.x - 2, x1: b.x + b.w + 2, y0: b.y - 4 });
   const tr = ctx.topRow || { left: 0, right: W };
   const ok = (cx, cy) => cy - m >= 2 && cx - m >= 4 && cx + m <= W - 4 &&
@@ -86,7 +103,7 @@ function skySpot(ctx, key, o) {
   };
   // No open sky (a crowded city, or a big sun): let it sit lower, partly
   // behind the towers, as long as it stays out from under every sign.
-  const signs = ctx.city.filter(signed).map((b) => ({ x0: b.x + b.w / 2 - half(b), x1: b.x + b.w / 2 + half(b), y0: b.y - SIGN.rod - SIGN.h - 4, y1: b.y }));
+  const signs = ctx.city.filter(signed).map((b) => ({ x0: b.x + b.w / 2 - half(b), x1: b.x + b.w / 2 + half(b), y0: b.y - SIGN.rod - SIGN.h2 - 4, y1: b.y }));
   const behind = (cx, cy) => cy - m >= 2 && cx - m >= 4 && cx + m <= W - 4 &&
     !signs.some((z) => cx + m > z.x0 && cx - m < z.x1 && cy + m > z.y0 && cy - m < z.y1) &&
     !ctx.city.some((b) => cx + r > b.x && cx - r < b.x + b.w && cy > b.y - 2) && // top half shows
@@ -291,19 +308,22 @@ export const FEATURES = {
     // Pass 1 gives every landmark a sign about as wide as its own roof (it
     // hangs past the edges only over a neighbour low enough that neither its
     // roof nor its sign reach that height), so no tower ever loses its name.
-    // Pass 2 then widens each sign, left to right, to the longest name (up to
-    // 24 letters) that touches no other tower, antenna, sign, rod or label,
-    // on the short rod or, if that is crowded, a tall one. A wide sign may
-    // slide sideways on its rod into open sky.
+    // Pass 2 then grows each sign, left to right, to show as much of the name
+    // as fits without touching another tower, antenna, sign, rod or label:
+    // the full name first (a long one on two lines, so the sign grows taller
+    // rather than wider), then shorter cuts. It may use a tall rod, or slide
+    // sideways on its rod into open sky.
     // Signs are drawn above everything that moves, so they stay readable.
     draw(ctx, o = {}) {
       const { colors = ['#ff4fd8', '#36e2ff', '#ffd36b', '#7ee787', '#ffa657', '#a371f7'], bg = '#05060c', rod = ctx.t.antenna } = o;
       const H = SIGN.h, ROD = SIGN.rod, rods = [ROD, ROD + H + 4], city = ctx.city;
       const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
       const label = (name, len) => (len >= name.length ? name : name.slice(0, len - 1) + '…');
-      const spotAt = (b, text, r, lo = 6, hi = 894, shift = 0) => {
-        const base = b.y, cx = b.x + b.w / 2, w = Math.min(textW(text) + 10, hi - lo), x = clamp(cx - w / 2 + shift, lo, hi - w), top = base - r - H;
-        return { b, text, cx, base, w, x, top, box: { x0: x - 1, x1: x + w + 1, y0: top - 1, y1: top + H + 1 }, pole: { x0: cx - 1, x1: cx + 1, y0: top + H, y1: base } };
+      const shown = (lines) => lines.join('').replace('…', '').length;
+      const spotAt = (b, lines, r, lo = 6, hi = 894, shift = 0) => {
+        const h = lines.length > 1 ? SIGN.h2 : H;
+        const base = b.y, cx = b.x + b.w / 2, w = Math.min(linesW(lines), hi - lo), x = clamp(cx - w / 2 + shift, lo, hi - w), top = base - r - h;
+        return { b, lines, h, cx, base, w, x, top, box: { x0: x - 1, x1: x + w + 1, y0: top - 1, y1: top + h + 1 }, pole: { x0: cx - 1, x1: cx + 1, y0: top + h, y1: base } };
       };
       // Tower bodies, raised to the tip of any issue antenna.
       const bodies = city.map((b) => ({ b, x0: b.x - 1, x1: b.x + b.w + 1, y0: b.y - Math.max(b.deco || 0, b.repo?.open_issues > 0 ? ROD - 2 : 0), y1: 210 }));
@@ -321,7 +341,7 @@ export const FEATURES = {
         const lo = Math.max(6, b.x - reach(city[k - 1], -1)), hi = Math.min(894, b.x + b.w + reach(city[k + 1], 1));
         const max = Math.floor((hi - lo - 8) / 6.71);
         if (max < 3) return;
-        signs.push(spotAt(b, label(b.repo.name, max), ROD, lo, hi));
+        signs.push(spotAt(b, [label(b.repo.name, Math.min(max, SIGN.cap))], ROD, lo, hi));
       });
 
       // Pass 2: widen where there is room.
@@ -330,15 +350,17 @@ export const FEATURES = {
         const free = (sp) => sp.top >= 30 &&
           !bodies.some((q) => q.b !== sp.b && hit(q, sp.box)) && !keepOut.some((q) => hit(q, sp.box)) &&
           !others.some((q) => hit(q.box, sp.box) || hit(q.pole, sp.box) || hit(q.box, sp.pole));
-        for (let len = Math.min(name.length, 24); len >= 3; len--) {
-          const text = label(name, len), w = textW(text) + 10;
-          if (w <= cur.w) return; // no wider than it already is
+        const tries = [wrapName(name)];
+        for (let len = Math.min(name.length, SIGN.cap); len >= 3; len--) tries.push([label(name, len)]);
+        for (const lines of tries) {
+          if (shown(lines) <= shown(cur.lines)) continue; // shows no more than it already does
+          const w = linesW(lines);
           // centred first, then slid left or right (the rod stays on the roof
           // and at least 6px inside the sign)
           const shifts = [0];
           for (let d = 6; d <= w / 2 - 6; d += 6) shifts.push(-d, d);
           for (const r of rods) for (const sh of shifts) {
-            const sp = spotAt(cur.b, text, r, 6, 894, sh);
+            const sp = spotAt(cur.b, lines, r, 6, 894, sh);
             if (sp.cx < sp.x + 6 || sp.cx > sp.x + sp.w - 6) continue;
             if (free(sp)) { signs[i] = sp; return; }
           }
@@ -347,11 +369,11 @@ export const FEATURES = {
 
       return signs.map((sp, i) => {
         const c = colors[i % colors.length];
-        return E('line', { x1: sp.cx, y1: sp.base, x2: sp.cx, y2: sp.top + H, stroke: rod, 'stroke-width': 1.5 }) +
+        return E('line', { x1: sp.cx, y1: sp.base, x2: sp.cx, y2: sp.top + sp.h, stroke: rod, 'stroke-width': 1.5 }) +
           E('g', { style: anim('neon', 3 + ((i + 1) % 4) * 0.9, { delay: i + 1 }) },
-            (ctx.rich && ctx.t.mode !== 'light' ? E('rect', { x: sp.x - 2, y: sp.top - 2, width: sp.w + 4, height: H + 4, rx: 5, fill: 'none', stroke: c, 'stroke-width': 3, opacity: 0.25 }) : '') +
-            E('rect', { x: sp.x, y: sp.top, width: sp.w, height: H, rx: 3, fill: bg, stroke: c, 'stroke-width': 1.5 }) +
-            E('text', { x: sp.x + sp.w / 2, y: sp.top + 12, 'text-anchor': 'middle', 'font-family': MONO, 'font-size': 11, fill: c }, esc(sp.text)));
+            (ctx.rich && ctx.t.mode !== 'light' ? E('rect', { x: sp.x - 2, y: sp.top - 2, width: sp.w + 4, height: sp.h + 4, rx: 5, fill: 'none', stroke: c, 'stroke-width': 3, opacity: 0.25 }) : '') +
+            E('rect', { x: sp.x, y: sp.top, width: sp.w, height: sp.h, rx: 3, fill: bg, stroke: c, 'stroke-width': 1.5 }) +
+            sp.lines.map((ln, k) => E('text', { x: sp.x + sp.w / 2, y: sp.top + 12 + k * 12, 'text-anchor': 'middle', 'font-family': MONO, 'font-size': 11, fill: c }, esc(ln))).join(''));
       }).join('');
     },
   },

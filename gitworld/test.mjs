@@ -96,8 +96,9 @@ for (const [name, raw] of Object.entries(fixtures)) {
     const towers = layoutCity(d);
     for (const t of THEMES) {
       const svg = render(t, d);
-      const signs = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="16" rx="3"[^>]*\/><text[^>]*>([^<]*)<\/text>/g)]
-        .map((m) => ({ x0: +m[1], y0: +m[2], x1: +m[1] + +m[3], y1: +m[2] + 16, text: m[4] }));
+      // (a long name wraps onto two lines: a 28px sign with two texts)
+      const signs = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="(16|28)" rx="3"[^>]*\/>((?:<text[^>]*>[^<]*<\/text>)+)/g)]
+        .map((m) => ({ x0: +m[1], y0: +m[2], x1: +m[1] + +m[3], y1: +m[2] + +m[4], text: m[5].replace(/<[^>]+>/g, '') }));
       if (signs.length !== towers.length) { fails++; console.error(`FAIL ${t.name} ${label}: ${towers.length} public towers but ${signs.length} signs`); }
       const over = (a, b) => a.x0 < b.x1 - 0.5 && a.x1 > b.x0 + 0.5 && a.y0 < b.y1 - 0.5 && a.y1 > b.y0 + 0.5;
       for (const s of signs) {
