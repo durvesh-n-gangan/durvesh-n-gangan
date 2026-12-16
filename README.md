@@ -1,7 +1,7 @@
 <a href="https://durvesh-n-gangan.github.io/durvesh-n-gangan/">
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="./assets/gitworld/live/gitworld-light-bec9092a83.svg">
-  <img alt="durvesh-n-gangan's GitWorld (Classic blue): an animated city drawn from their GitHub activity. 14 buildings for the 14 most recently pushed of 17 repositories. 184 contributions in the last year, a 3-day streak, and contributions on 3 of the last 7 days (3 streetlamps lit). 0 open issues, 0 open pull requests. Click to try other themes." src="./assets/gitworld/live/gitworld-dark-bec9092a83.svg" width="100%">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/gitworld/live/gitworld-light-d548795d82.svg">
+  <img alt="durvesh-n-gangan's GitWorld (Classic blue): an animated city drawn from their GitHub activity. 14 buildings for the 14 most recently pushed of 17 repositories. 185 contributions in the last year, a 3-day streak, and contributions on 3 of the last 7 days (3 streetlamps lit). 0 open issues, 0 open pull requests. Click to try other themes." src="./assets/gitworld/live/gitworld-dark-d548795d82.svg" width="100%">
 </picture>
 </a>
 <p align="right"><sub>Click the city to try other themes</sub></p>
