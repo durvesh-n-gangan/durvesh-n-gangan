@@ -16,7 +16,8 @@
 This city is my GitHub account, redrawn every hour from my real activity. Here's how to read it.
 
 **Buildings**
-- **One building = one of my repositories** (public and private). The street shows my **14 most recently pushed** repos, so it never gets cramped. Themes that show a repo count still count all of them.
+- **One building = one of my repositories** (public and private). The street is a rolling window of my **14 most recently pushed** repos, so it never gets cramped. When I push to a repo that isn't shown, it comes back and the least recently pushed one leaves. Themes that show a repo count still count all of them.
+- **This profile repo** only gets a building when there's a spare spot, because the bot pushes to it every hour.
 - **Order:** the buildings stand in the order I created the repos, my oldest on the left and my newest on the right. A new repo joins at the right end.
 - **Height:** bigger and more-starred repos are taller.
 - **Width:** has no meaning; it only varies so the skyline looks natural.
