@@ -297,31 +297,41 @@ function drawCars(t, ctx) {
   if (!n) return '';
   const tram = (ctx.data.prs || 0) > 0 && t.events !== false && t.events?.tram !== false;
   const colors = [t.beacon, ...t.win].filter(Boolean);
-  const light = t.lamp || '#ffe08a', tyre = '#1b1f24', hub = '#9aa4b2';
-  const lanes = { top: { b: 233, anim: 'carL', dur: 11 }, low: { b: 246, anim: 'carR', dur: 13 } };
+  const night = t.mode !== 'light', light = t.lamp || '#ffe08a', tyre = '#1b1f24', hub = '#a7b0bd';
+  const lanes = { top: { b: 233.5, anim: 'carL', dur: 11 }, low: { b: 247, anim: 'carR', dur: 13 } };
   const cars = Array.from({ length: n }, (_, k) => (tram || k % 2 === 0 ? 'top' : 'low'));
   const left = { top: cars.filter((l) => l === 'top').length, low: cars.filter((l) => l === 'low').length }, seen = { top: 0, low: 0 };
+  const y = (b, d) => r1(b - d); // a height above the road
   return cars.map((lane, k) => {
     const { b, anim: name, dur } = lanes[lane], i = seen[lane]++;
-    const body = colors[(k * 3 + 1) % colors.length], dark = mixHex(body, '#000000', 0.55), glass = mixHex(body, '#0b1020', 0.7), roof = mixHex(body, '#ffffff', 0.25);
+    const body = colors[(k * 3 + 1) % colors.length], dark = mixHex(body, '#000000', 0.5), glass = mixHex(body, '#0b1020', 0.72), shine = mixHex(body, '#ffffff', 0.3);
+    const wheel = (cx, r) => E('circle', { cx, cy: y(b, r), r, fill: tyre }) + E('circle', { cx, cy: y(b, r), r: r1(r * 0.45), fill: hub });
     let g;
     if (t.heroStyle === 'astronaut') {
-      // a moon or Mars rover: a box on three big wheels with a dish
-      g = E('rect', { x: 1, y: b - 10, width: 20, height: 6.5, rx: 1.5, fill: body }) + E('rect', { x: 3, y: b - 9, width: 5, height: 2.6, rx: 0.6, fill: glass }) +
-        E('line', { x1: 15, y1: b - 10, x2: 16.5, y2: b - 16, stroke: dark, 'stroke-width': 1 }) + E('path', { d: `M13.6 ${b - 16.6}q3 3 6 -1.4z`, fill: roof }) +
-        [4, 11, 18].map((wx) => E('circle', { cx: wx, cy: b - 1.8, r: 2.4, fill: tyre }) + E('circle', { cx: wx, cy: b - 1.8, r: 0.9, fill: hub })).join('') +
-        E('rect', { x: 20.6, y: b - 8.4, width: 1.4, height: 1.4, fill: light });
+      // a moon or Mars rover: a cabin on three big wheels, with a dish
+      g = E('rect', { x: 2, y: y(b, 14), width: 28, height: 8, rx: 2, fill: body }) + E('rect', { x: 18, y: y(b, 12.6), width: 9, height: 4, rx: 1, fill: glass }) +
+        E('rect', { x: 2, y: y(b, 7.4), width: 28, height: 1.2, fill: dark }) + E('line', { x1: 8, y1: y(b, 14), x2: 6, y2: y(b, 21), stroke: dark, 'stroke-width': 1.1 }) +
+        E('path', { d: `M2.6 ${y(b, 21.6)}q3.6 4 7.4 -1z`, fill: shine }) + E('rect', { x: 29.4, y: y(b, 11.6), width: 1.6, height: 1.8, fill: light }) +
+        [6, 16, 26].map((wx) => wheel(wx, 3.4)).join('');
     } else {
-      // a little car facing right: body, cabin with two windows, wheels, lights
-      g = E('path', { d: `M1 ${b - 2}v-3.6q0-1.6 1.6-1.8l3.6-0.4l3.4-3.6q0.8-0.8 2-0.8h4.8q1.2 0 1.9 1l2.4 3.4l1.9 0.4q1.4 0.3 1.4 1.8v3.6z`, fill: body }) +
-        E('path', { d: `M7.6 ${b - 7.9}l2.6-2.8q0.4-0.4 1-0.4h1.9v3.2z`, fill: glass }) + E('path', { d: `M14.1 ${b - 11.1}h2.2q0.6 0 1 0.5l1.9 2.7h-5.1z`, fill: glass }) +
-        E('rect', { x: 9, y: b - 11.2, width: 8, height: 0.7, rx: 0.35, fill: roof }) + E('path', { d: `M13.6 ${b - 7.6}v5.2`, stroke: dark, 'stroke-width': 0.4 }) +
-        E('rect', { x: 21, y: b - 6, width: 1.1, height: 1.3, fill: light }) + E('rect', { x: 0.6, y: b - 5.8, width: 1, height: 1.1, fill: '#ff4d4d' }) +
-        E('path', { d: `M22.4 ${b - 5.3}l14 -2.6v5.4z`, fill: light, opacity: 0.18 }) +
-        [5.5, 17.5].map((wx) => E('circle', { cx: wx, cy: b - 1.6, r: 2, fill: tyre }) + E('circle', { cx: wx, cy: b - 1.6, r: 0.8, fill: hub })).join('');
+      // a hatchback seen from the side, nose to the right: wheels in their
+      // arches, a sloped windscreen and rear window, two doors, lights
+      const shell = `M0.8 ${y(b, 3)}V${y(b, 7.6)}Q0.8 ${y(b, 9)} 2.4 ${y(b, 9.2)}L9 ${y(b, 9.6)}L12.5 ${y(b, 13.6)}Q13 ${y(b, 14.2)} 13.8 ${y(b, 14.2)}H21Q21.8 ${y(b, 14.2)} 22.4 ${y(b, 13.6)}` +
+        `L25.8 ${y(b, 9.8)}L31.6 ${y(b, 9)}Q33.4 ${y(b, 8.7)} 33.4 ${y(b, 7)}V${y(b, 3)}H30.3A3.8 3.8 0 0 0 22.7 ${y(b, 3)}H11.3A3.8 3.8 0 0 0 3.7 ${y(b, 3)}Z`;
+      g = E('path', { d: shell, fill: body }) +
+        E('path', { d: `M13.4 ${y(b, 9.8)}L15.6 ${y(b, 13.1)}H18.2V${y(b, 9.8)}Z`, fill: glass }) +
+        E('path', { d: `M19.2 ${y(b, 9.8)}V${y(b, 13.1)}H21.5L24.5 ${y(b, 9.8)}Z`, fill: glass }) +
+        E('path', { d: `M14.2 ${y(b, 14.1)}H20.8`, stroke: shine, 'stroke-width': 0.6 }) +
+        E('path', { d: `M12.4 ${y(b, 9.6)}V${y(b, 4)}M18.7 ${y(b, 9.8)}V${y(b, 3.2)}M25.2 ${y(b, 9.7)}V${y(b, 4.4)}M1 ${y(b, 4.4)}H3.6M11.4 ${y(b, 3.6)}H22.6M30.4 ${y(b, 4.4)}H33.2`, stroke: dark, 'stroke-width': 0.45, fill: 'none' }) +
+        E('rect', { x: 15.8, y: y(b, 8.6), width: 1.6, height: 0.5, rx: 0.25, fill: dark }) + E('rect', { x: 22.2, y: y(b, 8.6), width: 1.6, height: 0.5, rx: 0.25, fill: dark }) +
+        E('rect', { x: 24.6, y: y(b, 10.6), width: 1.6, height: 1.1, rx: 0.4, fill: dark }) +
+        E('rect', { x: 32.1, y: y(b, 8.2), width: 1.3, height: 1.5, rx: 0.3, fill: light }) + E('rect', { x: 0.8, y: y(b, 8.1), width: 1, height: 1.8, rx: 0.3, fill: '#ff4d4d' }) +
+        (night ? E('path', { d: `M33.6 ${y(b, 7.4)}l18 -3.4v7z`, fill: light, opacity: 0.18 }) : '') +
+        [7.5, 26.5].map((cx) => E('path', { d: `M${cx - 3.7} ${y(b, 3)}A3.7 3.7 0 0 1 ${cx + 3.7} ${y(b, 3)}Z`, fill: '#0d1117', opacity: 0.75 })).join('') + // dark wheel arches
+        wheel(7.5, 2.9) + wheel(26.5, 2.9);
     }
     // cars in the bottom lane drive the other way
-    if (lane === 'low') g = E('g', { transform: 'translate(22 0) scale(-1 1)' }, g);
+    if (lane === 'low') g = E('g', { transform: 'translate(34 0) scale(-1 1)' }, g);
     return E('g', { class: 'car', style: anim(name, dur, { delay: r1((i * dur) / left[lane] + k * 0.7) }) }, g);
   }).join('');
 }

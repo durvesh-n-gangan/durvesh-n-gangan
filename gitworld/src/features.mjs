@@ -815,9 +815,10 @@ export const FEATURES = {
       const light = t.mode === 'light' ? '#cfe8ff' : (t.lamp || '#ffe08a'), stripe = t.beacon || '#ff5c5c';
       const body = trainBody(t.pill.fg, light), dark = mixColor(body, 0.6), skirt = mixColor(body, 0.3), roofC = mixColor(body, 0.3, '#ffffff');
       const R = rng(hash('tram:' + ctx.data.username));
+      const K = 1.35, base = 246.6; // drawn at 1.35 times this size, wheels on the rail
       const rail = E('path', { d: `M0 246.5h${W}`, stroke: mixColor(body, 0.5), 'stroke-width': 1 }) +
-        E('path', { d: `M0 227.5h${W}`, stroke: mixColor(body, 0.45), 'stroke-width': 0.6, opacity: 0.7 });
-      let tr = E('path', { d: `M-2 ${y + 6}l-22 -4v8z`, fill: light, opacity: 0.18 }); // headlight beam ahead (left)
+        E('path', { d: `M0 223.4h${W}`, stroke: mixColor(body, 0.45), 'stroke-width': 0.6, opacity: 0.7 });
+      let tr = t.mode === 'light' ? '' : E('path', { d: `M-2 ${y + 6}l-22 -4v8z`, fill: light, opacity: 0.18 }); // headlight beam ahead (left)
       for (let k = 0; k <= n; k++) {
         const x = k * (car + gap), head = k === 0, last = k === n;
         // body: the driver's car has a rounded nose on the left
@@ -843,9 +844,12 @@ export const FEATURES = {
         if (!last) tr += E('rect', { x: x + car, y: y + 4.5, width: gap, height: 1.2, fill: dark });
         // the pantograph reaching up to the wire, on the middle car
         if (k === Math.ceil(n / 2))
-          tr += E('path', { d: `M${x + 8} ${y - 0.8}l4 -4.2l-4 -4.2M${x + 6} ${y - 9.2}h5`, stroke: dark, 'stroke-width': 0.7, fill: 'none' });
+          tr += E('path', { d: `M${x + 8} ${y - 0.8}l3 -3l-3 -3M${x + 6} ${y - 6.8}h5`, stroke: dark, 'stroke-width': 0.6, fill: 'none' });
       }
-      return rail + E('g', { class: 'tram', 'data-cars': n }, E('g', { style: anim('tram', 26, { delay: 6 }) }, tr));
+      const len = r1(((n + 1) * (car + gap) + 24) * K);
+      ctx.css.push(`@keyframes tram{from{transform:translateX(${W + 30}px)}to{transform:translateX(${-len}px)}}`);
+      return rail + E('g', { class: 'tram', 'data-cars': n }, E('g', { style: anim('tram', r1(26 * (W + len) / (920 + 200)), { delay: 6 }) },
+        E('g', { transform: `translate(0 ${base}) scale(${K}) translate(0 ${-base})` }, tr)));
     },
   },
   subway: {
@@ -860,8 +864,9 @@ export const FEATURES = {
       const n = Math.min(8, all.filter((r) => !r.profile && r.days_since_push != null && r.days_since_push < 7).length);
       if (!n) return '';
       const week = (data.calendar || []).slice(-7).reduce((a, d) => a + (d.count || 0), 0);
-      const W = view.W, y0 = 248, car = 26, gap = 2.5, top = 250.4, h = 7.4, bot = top + h, L = n * (car + gap);
-      const dur = r1(clamp(30 - week * 0.9, 9, 30) * (W + L) / (900 + 120));
+      const W = view.W, y0 = 248, car = 26, gap = 2.5, top = 249.6, h = 7.4, bot = top + h, L = n * (car + gap);
+      const K = 1.22, anchor = 248.6, Lk = r1(L * K); // the train is drawn 1.22 times this size
+      const dur = r1(clamp(30 - week * 0.9, 9, 30) * (W + Lk) / (900 + 120));
       const rock = t.far, tube = mixColor(rock, 0.62), edge = mixColor(rock, 0.25, t.mode === 'light' ? '#000000' : '#ffffff');
       const light = t.lamp || '#ffe08a', body = trainBody(mixColor(t.pill.fg, 0.2, '#9aa4b2'), light), stripe = t.beacon || '#ff5c5c';
       const dark = mixColor(body, 0.6), roofC = mixColor(body, 0.35, '#ffffff');
@@ -870,7 +875,7 @@ export const FEATURES = {
       // and sleepers under the track
       let s = E('rect', { x: 0, y: y0, width: W, height: 12, fill: tube }) + E('path', { d: `M0 ${y0}h${W}`, stroke: edge, 'stroke-width': 1 });
       for (let x = 30; x < W; x += 75) s += E('rect', { x, y: y0 + 1, width: 3, height: 1.2, fill: light, opacity: 0.35 });
-      s += E('path', { d: `M0 ${bot + 1.2}h${W}`, stroke: mixColor(rock, 0.4), 'stroke-width': 0.8 });
+      s += E('path', { d: `M0 259.4h${W}`, stroke: mixColor(rock, 0.4), 'stroke-width': 0.8 });
       // the train, nose first to the right; its headlight lights the tunnel ahead
       let tr = E('path', { d: `M${L} ${bot - 2.4}l26 -4v8z`, fill: light, opacity: 0.22 });
       for (let k = 0; k < n; k++) {
@@ -892,8 +897,9 @@ export const FEATURES = {
         if (nose) tr += E('path', { d: `M${x + car - 5.6} ${top + 0.9}h1.4q3.4 0 4 3.4h-5.4z`, fill: '#bfe3ff' }) + E('circle', { cx: x + car - 0.9, cy: bot - 2.4, r: 0.8, fill: '#ffffff' });
         if (tail) tr += E('rect', { x: x + 0.3, y: bot - 3, width: 0.9, height: 1.1, fill: '#ff4d4d' });
       }
-      ctx.css.push(`@keyframes subway{from{transform:translateX(${r1(-L - 30)}px)}to{transform:translateX(${W + 20}px)}}`);
-      return E('g', { class: 'subway', 'data-cars': n, 'data-week': week }, s + E('g', { style: anim('subway', dur, { delay: 2 }) }, tr));
+      ctx.css.push(`@keyframes subway{from{transform:translateX(${r1(-Lk - 40)}px)}to{transform:translateX(${W + 20}px)}}`);
+      return E('g', { class: 'subway', 'data-cars': n, 'data-week': week }, s + E('g', { style: anim('subway', dur, { delay: 2 }) },
+        E('g', { transform: `translate(0 ${anchor}) scale(${K}) translate(0 ${-anchor})` }, tr)));
     },
   },
   crane: {
