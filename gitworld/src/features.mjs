@@ -50,6 +50,10 @@ const linesW = (lines) => Math.max(...lines.map((l) => textW(l))) + 10;
 const SANS = 'Segoe UI, Helvetica, Arial, sans-serif';
 
 // Darken (or, with '#ffffff', lighten) a hex colour toward `to` by k.
+// How bright a colour looks, 0 (black) to 1 (white).
+const lum = (hex) => { let h = hex.replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); return [0, 2, 4].reduce((a, i, j) => a + parseInt(h.slice(i, i + 2), 16) / 255 * [0.3, 0.59, 0.11][j], 0); };
+// A train body dark enough for its lit windows to stand out.
+const trainBody = (c, light) => (Math.abs(lum(c) - lum(light)) < 0.3 ? mixColor(c, 0.55) : c);
 const mixColor = (hex, k, to = '#000000') => {
   const rgb = (h) => { h = h.replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
   const [a, b] = [rgb(hex), rgb(to)];
@@ -802,21 +806,46 @@ export const FEATURES = {
   tram: {
     layer: 'street',
     // A tram on rails along the road: one carriage per open pull request
-    // across your repos (up to 6). No open PRs, no tram.
+    // across your repos (up to 6), behind a driver's car. No open PRs, no
+    // tram. It runs right to left under an overhead wire.
     draw(ctx) {
       const n = Math.min(6, ctx.data.prs || 0);
       if (!n) return '';
-      const { t } = ctx, body = t.pill.fg, glass = t.pill.bg, y = 236;
-      const rail = E('path', { d: `M0 246.5h${view.W}`, stroke: mixColor(body, 0.5), 'stroke-width': 1 });
-      let car = '';
+      const { t } = ctx, W = view.W, y = 236, h = 9, car = 24, gap = 1.5;
+      const light = t.mode === 'light' ? '#cfe8ff' : (t.lamp || '#ffe08a'), stripe = t.beacon || '#ff5c5c';
+      const body = trainBody(t.pill.fg, light), dark = mixColor(body, 0.6), skirt = mixColor(body, 0.3), roofC = mixColor(body, 0.3, '#ffffff');
+      const R = rng(hash('tram:' + ctx.data.username));
+      const rail = E('path', { d: `M0 246.5h${W}`, stroke: mixColor(body, 0.5), 'stroke-width': 1 }) +
+        E('path', { d: `M0 227.5h${W}`, stroke: mixColor(body, 0.45), 'stroke-width': 0.6, opacity: 0.7 });
+      let tr = E('path', { d: `M-2 ${y + 6}l-22 -4v8z`, fill: light, opacity: 0.18 }); // headlight beam ahead (left)
       for (let k = 0; k <= n; k++) {
-        const x = k * 25, head = k === 0;
-        car += E('rect', { x, y, width: 23, height: 9, rx: head ? 4 : 2, fill: body }) +
-          [0, 1, 2].map((j) => E('rect', { x: x + 3 + j * 6.5, y: y + 2, width: 4.5, height: 3.5, fill: glass })).join('') +
-          E('circle', { cx: x + 5, cy: y + 9.5, r: 1.4, fill: glass }) + E('circle', { cx: x + 18, cy: y + 9.5, r: 1.4, fill: glass });
+        const x = k * (car + gap), head = k === 0, last = k === n;
+        // body: the driver's car has a rounded nose on the left
+        tr += E('path', { d: head ? `M${x + 5} ${y}h${car - 5}v${h}h-${car}v-4q0-5 5-5z` : `M${x} ${y}h${car}v${h}h-${car}z`, fill: body });
+        tr += E('rect', { x: x + (head ? 4 : 0.5), y: y - 0.8, width: car - (head ? 4.5 : 1), height: 1, rx: 0.5, fill: roofC });
+        tr += E('rect', { x, y: y + 6.6, width: car, height: 2.4, fill: skirt }) + E('rect', { x, y: y + 6, width: car, height: 0.6, fill: stripe });
+        // windows (with a passenger now and then) and a door
+        const wins = head ? [[5.5, 4], [10.5, 4]] : [[2.5, 4.2], [7.6, 4.2], [18.2, 4]];
+        for (const [dx, w] of wins) {
+          tr += E('rect', { x: x + dx, y: y + 1.6, width: w, height: 3.4, rx: 0.4, fill: light });
+          if (R() < 0.55) tr += E('circle', { cx: r1(x + dx + 1 + R() * (w - 2)), cy: y + 3.6, r: 0.8, fill: dark }) + E('rect', { x: r1(x + dx + 0.4 + R() * (w - 2.8)), y: y + 4.3, width: 2, height: 0.7, rx: 0.3, fill: dark });
+        }
+        const door = head ? 16.5 : 12.6;
+        tr += E('rect', { x: x + door, y: y + 1.2, width: 3.6, height: 7.4, fill: dark }) + E('rect', { x: x + door + 0.6, y: y + 1.8, width: 2.4, height: 2.6, fill: light, opacity: 0.8 });
+        if (head) {
+          tr += E('path', { d: `M${x + 0.9} ${y + 4.4}q0-3.4 3.6-3.6v3.6z`, fill: light }); // windscreen
+          tr += E('rect', { x: x + 5.5, y: y - 0.2, width: 6, height: 1.4, rx: 0.4, fill: '#ffb02e' }); // destination sign
+          tr += E('circle', { cx: x + 0.9, cy: y + 6.2, r: 0.9, fill: '#ffffff' });
+        }
+        if (last) tr += E('rect', { x: x + car - 1, y: y + 5.4, width: 1, height: 1.2, fill: '#ff4d4d' });
+        // wheels and the coupling to the next car
+        for (const wx of [4.5, car - 4.5]) tr += E('circle', { cx: x + wx - 1.3, cy: y + h + 0.6, r: 1, fill: dark }) + E('circle', { cx: x + wx + 1.3, cy: y + h + 0.6, r: 1, fill: dark });
+        if (!last) tr += E('rect', { x: x + car, y: y + 4.5, width: gap, height: 1.2, fill: dark });
+        // the pantograph reaching up to the wire, on the middle car
+        if (k === Math.ceil(n / 2))
+          tr += E('path', { d: `M${x + 8} ${y - 0.8}l4 -4.2l-4 -4.2M${x + 6} ${y - 9.2}h5`, stroke: dark, 'stroke-width': 0.7, fill: 'none' });
       }
-      car += E('rect', { x: -3, y: y + 5, width: 3, height: 2, fill: '#fff6c2' });
-      return rail + E('g', { style: anim('tram', 26, { delay: 6 }) }, car);
+      return rail + E('g', { class: 'tram', 'data-cars': n }, E('g', { style: anim('tram', 26, { delay: 6 }) }, tr));
     },
   },
   subway: {
@@ -831,24 +860,39 @@ export const FEATURES = {
       const n = Math.min(8, all.filter((r) => !r.profile && r.days_since_push != null && r.days_since_push < 7).length);
       if (!n) return '';
       const week = (data.calendar || []).slice(-7).reduce((a, d) => a + (d.count || 0), 0);
-      const W = view.W, y0 = 248, car = 22, gap = 2, L = n * (car + gap) + 6;
+      const W = view.W, y0 = 248, car = 26, gap = 2.5, top = 250.4, h = 7.4, bot = top + h, L = n * (car + gap);
       const dur = r1(clamp(30 - week * 0.9, 9, 30) * (W + L) / (900 + 120));
       const rock = t.far, tube = mixColor(rock, 0.62), edge = mixColor(rock, 0.25, t.mode === 'light' ? '#000000' : '#ffffff');
-      const light = t.lamp || '#ffe08a', body = mixColor(t.pill.fg, 0.2, '#9aa4b2'), stripe = t.beacon || '#ff5c5c';
+      const light = t.lamp || '#ffe08a', body = trainBody(mixColor(t.pill.fg, 0.2, '#9aa4b2'), light), stripe = t.beacon || '#ff5c5c';
+      const dark = mixColor(body, 0.6), roofC = mixColor(body, 0.35, '#ffffff');
+      const R = rng(hash('subway:' + data.username));
       // the tunnel: a cutaway under the street, with dim lamps in its roof
+      // and sleepers under the track
       let s = E('rect', { x: 0, y: y0, width: W, height: 12, fill: tube }) + E('path', { d: `M0 ${y0}h${W}`, stroke: edge, 'stroke-width': 1 });
       for (let x = 30; x < W; x += 75) s += E('rect', { x, y: y0 + 1, width: 3, height: 1.2, fill: light, opacity: 0.35 });
-      s += E('path', { d: `M0 258.5h${W}`, stroke: mixColor(rock, 0.4), 'stroke-width': 1 });
-      // the train, nose first to the right; a headlight lights the tunnel ahead
-      let tr = E('path', { d: `M${L - 6} 254l22 -3v7z`, fill: light, opacity: 0.25 });
+      s += E('path', { d: `M0 ${bot + 1.2}h${W}`, stroke: mixColor(rock, 0.4), 'stroke-width': 0.8 });
+      // the train, nose first to the right; its headlight lights the tunnel ahead
+      let tr = E('path', { d: `M${L} ${bot - 2.4}l26 -4v8z`, fill: light, opacity: 0.22 });
       for (let k = 0; k < n; k++) {
-        const x = k * (car + gap), nose = k === n - 1;
-        tr += E('path', { d: nose ? `M${x} 251h${car - 5}q5 0 5 4v3h-${car}z` : `M${x} 251h${car}v7h-${car}z`, fill: body });
-        tr += E('rect', { x, y: 256, width: car, height: 1, fill: stripe });
-        for (let j = 0; j < (nose ? 2 : 3); j++) tr += E('rect', { x: x + 3 + j * 6.5, y: 252.3, width: 4, height: 2.4, fill: light });
-        if (nose) tr += E('circle', { cx: x + car - 1, cy: 254.6, r: 0.9, fill: '#ffffff' });
+        const x = k * (car + gap), nose = k === n - 1, tail = k === 0;
+        tr += E('path', { d: nose ? `M${x} ${top}h${car - 6}q6 0 6 5v${r1(h - 5)}h-${car}z` : tail ? `M${x + 2} ${top}h${car - 2}v${h}h-${car}v-${r1(h - 2)}q0-2 2-2z` : `M${x} ${top}h${car}v${h}h-${car}z`, fill: body });
+        tr += E('rect', { x: x + 1, y: top + 0.2, width: car - (nose ? 6 : 2), height: 0.7, rx: 0.3, fill: roofC });
+        // windows with a passenger now and then, and two sliding doors
+        const wins = nose ? [[2.2, 3.6], [10.4, 5]] : [[2.2, 3.6], [10.4, 5], [20.2, 3.6]];
+        for (const [dx, w] of wins) {
+          tr += E('rect', { x: x + dx, y: top + 1.3, width: w, height: 2.7, rx: 0.3, fill: light });
+          if (w > 4) tr += E('rect', { x: x + dx + w / 2 - 0.2, y: top + 1.3, width: 0.4, height: 2.7, fill: dark });
+          if (R() < 0.5) tr += E('circle', { cx: r1(x + dx + 0.9 + R() * (w - 1.8)), cy: top + 2.9, r: 0.7, fill: dark });
+        }
+        for (const dx of nose ? [6.6] : [6.6, 16.4]) tr += E('rect', { x: x + dx, y: top + 1, width: 2.6, height: h - 1.6, fill: dark }) + E('rect', { x: x + dx + 0.5, y: top + 1.5, width: 1.6, height: 1.6, fill: light, opacity: 0.8 });
+        tr += E('rect', { x, y: bot - 2.2, width: nose ? car - 0.5 : car, height: 0.8, fill: stripe });
+        // wheels on two bogies, and the coupling to the next car
+        for (const wx of [5, car - 5]) tr += E('circle', { cx: x + wx - 1.3, cy: bot + 0.3, r: 0.8, fill: dark }) + E('circle', { cx: x + wx + 1.3, cy: bot + 0.3, r: 0.8, fill: dark });
+        if (!nose) tr += E('rect', { x: x + car, y: top + 4.2, width: gap, height: 1, fill: dark });
+        if (nose) tr += E('path', { d: `M${x + car - 5.6} ${top + 0.9}h1.4q3.4 0 4 3.4h-5.4z`, fill: '#bfe3ff' }) + E('circle', { cx: x + car - 0.9, cy: bot - 2.4, r: 0.8, fill: '#ffffff' });
+        if (tail) tr += E('rect', { x: x + 0.3, y: bot - 3, width: 0.9, height: 1.1, fill: '#ff4d4d' });
       }
-      ctx.css.push(`@keyframes subway{from{transform:translateX(${-L - 20}px)}to{transform:translateX(${W + 20}px)}}`);
+      ctx.css.push(`@keyframes subway{from{transform:translateX(${r1(-L - 30)}px)}to{transform:translateX(${W + 20}px)}}`);
       return E('g', { class: 'subway', 'data-cars': n, 'data-week': week }, s + E('g', { style: anim('subway', dur, { delay: 2 }) }, tr));
     },
   },
