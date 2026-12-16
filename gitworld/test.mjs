@@ -434,6 +434,35 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('round 11 checked: merged windows, tidy numbers, star sizes, language crossing');
 }
 
+// Round 12: a weekend market (one stall per 3 weekend contributions, up to 4,
+// clear of traffic lights), daytime shadows, layered trees, legend halo.
+{
+  const { lastWeekend } = await import('./src/render.mjs');
+  const wed = '2026-12-16';
+  if (lastWeekend({ today: wed, calendar: [] }).days.join() !== '2026-12-12,2026-12-13') { fails++; console.error('FAIL last weekend from a Wednesday'); }
+  if (lastWeekend({ today: '2026-12-19', calendar: [] }).days.join() !== '2026-12-19') { fails++; console.error('FAIL last weekend on a Saturday'); }
+  if (lastWeekend({ today: '2026-12-20', calendar: [] }).days.join() !== '2026-12-19,2026-12-20') { fails++; console.error('FAIL last weekend on a Sunday'); }
+  const repos = ['one', 'two', 'three', 'four'].map((name, i) => ({ name, fork: false, stars: 0, size_kb: 3000 * (i + 1), ci: 'pass',
+    pushed_at: wed + 'T08:00:00Z', created_at: '2025-0' + (i + 1) + '-01T00:00:00Z' }));
+  const mk = (sat, sun) => derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 5, repos, recent_commits: [],
+    calendar: [{ date: '2026-12-12', count: sat }, { date: '2026-12-13', count: sun }, { date: wed, count: 1 }] }, { todayISO: wed });
+  for (const t of THEMES) {
+    if (!t.road) continue;
+    const svg = render(t, mk(7, 6)), m = svg.match(/class="market" data-stalls="(\d+)" data-weekend="(\d+)"/);
+    if (!m || m[1] !== '4' || m[2] !== '13') { fails++; console.error(`FAIL ${t.name}: 13 weekend contributions should give 4 stalls, got ${m && m.slice(1)}`); }
+    const two = render(t, mk(2, 2)).match(/data-stalls="(\d+)"/)?.[1];
+    if (two !== '2') { fails++; console.error(`FAIL ${t.name}: 4 weekend contributions should give 2 stalls, got ${two}`); }
+    if (/class="market"/.test(render(t, mk(0, 0)))) { fails++; console.error(`FAIL ${t.name}: market without weekend coding`); }
+    const sig = [...svg.matchAll(/class="signal" data-ci="\w+"><rect x="([\d.]+)"/g)].map((q) => +q[1] + 1);
+    const stalls = [...(svg.match(/class="market"[^]*?<\/g>/)?.[0] || '').matchAll(/<rect x="([\d.]+)" y="212.4" width="1"/g)].filter((_, i) => i % 2 === 0).map((q) => +q[1] + 7.2);
+    if (stalls.some((x) => sig.some((g) => Math.abs(g - x) < 11))) { fails++; console.error(`FAIL ${t.name}: a stall stands on a traffic light`); }
+    if ((t.mode === 'light' && !t.crisp) !== /class="shadows"/.test(svg)) { fails++; console.error(`FAIL ${t.name}: shadows should show only in daytime themes`); }
+  }
+  const gl = THEMES.find((t) => t.name === 'github-light'), svg = render(gl, mk(1, 0));
+  if (!/paint-order="stroke"[^>]*>less</.test(svg)) { fails++; console.error('FAIL github-light: legend text should have a halo'); }
+  console.log('round 12 checked: weekend market, shadows, legend halo');
+}
+
 {
   const { layoutCity, PHONE } = await import('./src/render.mjs');
   const { cityMap } = await import('./src/summary.mjs');

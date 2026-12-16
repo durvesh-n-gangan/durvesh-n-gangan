@@ -22,6 +22,9 @@ const spread = (arr, n) => {
   return out;
 };
 const MONO = 'monospace';
+// A soft outline in the sky's colour behind text that has no box of its own,
+// so it stays readable over bright skies and clouds.
+const HALO = (ctx) => (ctx.t.mode === 'light' ? { stroke: ctx.t.pill?.bg || '#ffffff', 'stroke-width': 3, 'stroke-linejoin': 'round', 'paint-order': 'stroke' } : {});
 
 // Name signs: 16px tall, standing on a rod this far above the roof.
 export const SIGN = { h: 16, h2: 28, rod: 14, cap: 14 };
@@ -534,12 +537,17 @@ export const FEATURES = {
       const R = ctx.R;
       const k = bloom === 'streak' ? clamp(((ctx.data.streak || 0) + 1) / 8, 0.35, 1) : 1;
       let s = '';
+      // Layered leaves: a darker back layer, the tree's own colour in the
+      // middle and a few lit clumps on top, on a tapered trunk with a branch.
       for (let tx = 30; tx < view.W; tx += spacing) {
-        s += E('rect', { x: tx - 1.5, y: y - 16, width: 3, height: 17, fill: trunk });
+        const col = pick(R, canopy), back = mixColor(col, 0.72), lit = mixColor(col, 0.7, '#ffffff'), sz = 0.75 + 0.25 * k;
+        if (ctx.t.mode === 'light') s += E('ellipse', { cx: tx + 3, cy: y + 0.6, rx: 9, ry: 1.6, fill: '#1b1f24', opacity: 0.12 });
+        s += E('path', { d: `M${tx - 2} ${y + 1}l0.6 -17h2.8l0.6 17z`, fill: trunk }) + E('path', { d: `M${tx + 0.5} ${y - 8}l4 -4`, stroke: trunk, 'stroke-width': 1.2, 'stroke-linecap': 'round' });
         let g = '';
-        [[0, -20, 10], [-8, -14, 7], [8, -14, 7], [0, -12, 8], [-5, -25, 6], [6, -24, 6]].forEach((c, j) => {
-          if (j < 3 || R() < k) g += E('circle', { cx: tx + c[0], cy: y + c[1] - 2, r: c[2] * (0.75 + 0.25 * k), fill: pick(R, canopy) });
-        });
+        const blob = (cs, fill) => cs.forEach((c, j) => { if (j < 2 || R() < k) g += E('circle', { cx: tx + c[0], cy: y + c[1] - 2, r: r1(c[2] * sz), fill }); });
+        blob([[-7, -16, 7], [7, -16, 7], [0, -24, 7.5], [-3, -12, 6]], back);
+        blob([[0, -19, 8.5], [-6, -21, 6], [6, -21, 6], [3, -13, 6]], col);
+        blob([[-3, -24, 4], [-7, -19, 3], [3, -21, 3.2]], lit);
         s += E('g', { class: 'fb', style: anim('sway', 4, { timing: 'ease-in-out', delay: R() * 4 }) }, g);
       }
       return s;
@@ -1131,9 +1139,9 @@ export const FEATURES = {
     draw(ctx, o = {}) {
       const { fg = '#57606a' } = o, { x, y } = this.place(ctx, o);
       const L = ['#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39'];
-      return E('text', { x: x - 34, y: y + 9, 'font-family': MONO, 'font-size': 11, fill: fg }, 'less') +
+      return E('text', { x: x - 34, y: y + 9, 'font-family': MONO, 'font-size': 11, fill: fg, ...HALO(ctx) }, 'less') +
         L.map((c, i) => E('rect', { x: x + i * 13, y, width: 10, height: 10, rx: 2, fill: c })).join('') +
-        E('text', { x: x + 68, y: y + 9, 'font-family': MONO, 'font-size': 11, fill: fg }, 'more');
+        E('text', { x: x + 68, y: y + 9, 'font-family': MONO, 'font-size': 11, fill: fg, ...HALO(ctx) }, 'more');
     },
   },
 };

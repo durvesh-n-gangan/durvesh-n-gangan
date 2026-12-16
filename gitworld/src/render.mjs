@@ -320,6 +320,66 @@ function drawCrossing(t, ctx) {
   return E('g', { class: 'crossing', 'data-walk': go ? 'green' : 'red', 'data-langs': langs.map((l) => l.name).join(',') || undefined }, s);
 }
 
+// Where a repo's CI traffic light stands: the right end of its building,
+// or its left end if a lamp or the crossing light is in the way.
+const SIGNAL_CI = new Set(['fail', 'running', 'pass']);
+function signalX(b) {
+  if (!SIGNAL_CI.has(b.repo?.ci) || b.repo.profile || b.w < 14) return null;
+  const lamps = [...LAMP_XS.map(sx), crossX() + 10];
+  let x = r1(b.x + b.w - 6);
+  if (lamps.some((l) => Math.abs(l - x) < 10)) x = r1(b.x + 6);
+  return lamps.some((l) => Math.abs(l - x) < 10) ? null : x;
+}
+
+// A street market sets up if you coded last weekend: one stall for every
+// 3 contributions that Saturday and Sunday (up to 4). It stays until the next
+// weekend. Stalls stand between the lamps, clear of traffic lights.
+export function lastWeekend(data) {
+  const today = data.today || '', T = Date.parse(today + 'T12:00:00Z'), dow = new Date(T).getUTCDay();
+  const iso = (k) => new Date(T - k * 864e5).toISOString().slice(0, 10);
+  const days = dow === 6 ? [iso(0)] : dow === 0 ? [iso(1), iso(0)] : [iso(dow + 1), iso(dow)];
+  const n = (data.calendar || []).filter((d) => days.includes(d.date)).reduce((a, d) => a + (d.count || 0), 0);
+  return { days, n };
+}
+function drawMarket(t, ctx) {
+  const { n } = lastWeekend(ctx.data);
+  const want = n > 0 ? clamp(Math.ceil(n / 3), 1, 4) : 0;
+  if (!want) return '';
+  const blocked = [...LAMP_XS.map(sx), crossX() + 10, ...(ctx.city || []).map(signalX).filter((x) => x != null)];
+  const spots = [];
+  for (let x = sx(452); x < W - 14 && spots.length < want; x += 19) {
+    if (blocked.some((b) => Math.abs(b - x) < 12)) continue;
+    spots.push(r1(x));
+  }
+  const cols = t.crisp ? t.win : ['#e5484d', '#2f9e5b', '#3b82f6', '#f59e0b'], wood = t.crisp ? mixHex(t.win[0], '#000000', 0.5) : '#7a5232';
+  const goods = t.crisp ? t.win : ['#ff6b6b', '#ffd166', '#7bd389', '#ff9f43', '#c39bff'];
+  const s = spots.map((x, i) => {
+    const c = cols[i % cols.length];
+    let g = E('rect', { x: x - 7.2, y: 212.4, width: 1, height: 8.2, fill: wood }) + E('rect', { x: x + 6.2, y: 212.4, width: 1, height: 8.2, fill: wood });
+    g += E('rect', { x: x - 7.6, y: 216.4, width: 15.2, height: 4, rx: 0.5, fill: wood }) + E('rect', { x: x - 7.6, y: 216.4, width: 15.2, height: 0.8, fill: mixHex(wood, '#ffffff', 0.3) });
+    for (let k = 0; k < 5; k++) g += E('circle', { cx: r1(x - 5.6 + k * 2.8), cy: 215.5, r: 1.05, fill: goods[(i * 2 + k) % goods.length] });
+    // a striped awning with a scalloped edge
+    for (let k = 0; k < 6; k++) g += E('rect', { x: r1(x - 8.4 + k * 2.8), y: 209.8, width: 2.8, height: 2.6, fill: k % 2 ? '#ffffff' : c });
+    let sc = '';
+    for (let k = 0; k < 6; k++) sc += `M${r1(x - 8.4 + k * 2.8)} 212.4a1.4 1.4 0 0 0 2.8 0z`;
+    g += E('path', { d: sc, fill: c }) + E('path', { d: `M${r1(x - 8.8)} 209.8h17.6`, stroke: mixHex(c, '#000000', 0.3), 'stroke-width': 0.6 });
+    if (t.mode !== 'light') g += E('circle', { cx: x, cy: 213.6, r: 5, fill: t.lamp || '#ffe08a', opacity: 0.18 }) + E('circle', { cx: x, cy: 213.4, r: 0.7, fill: t.lamp || '#ffe08a' });
+    return g;
+  }).join('');
+  return E('g', { class: 'market', 'data-stalls': spots.length, 'data-weekend': n }, s);
+}
+
+// In daytime themes the buildings cast soft shadows across the pavement,
+// away from the sun.
+function drawShadows(t, ctx) {
+  if (t.mode !== 'light' || t.crisp) return '';
+  const sun = t.features.find((f) => (Array.isArray(f) ? f[0] : f) === 'sun');
+  const sunX = sx((Array.isArray(sun) && sun[1]?.x) || 120), lean = (b) => (b.x + b.w / 2 < sunX ? -7 : 7);
+  let d = '';
+  for (const b of ctx.city || []) d += `M${r1(b.x)} 210.2h${r1(b.w)}l${lean(b)} 10.4h${r1(-b.w)}z`;
+  return E('path', { class: 'shadows', d, fill: '#1b1f24', opacity: 0.15 });
+}
+
 function drawSignals(t, ctx) {
   const pole = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1);
   const box = mixHex(pole, '#000000', 0.35), off = mixHex(box, '#ffffff', 0.12);
@@ -327,11 +387,8 @@ function drawSignals(t, ctx) {
   return (ctx.city || []).map((b) => {
     const ci = b.repo?.ci;
     if (!COL[ci] || b.repo.profile || b.w < 14) return '';
-    // the right end of the building, or its left end if a lamp stands there
-    const lamps = [...LAMP_XS.map(sx), crossX() + 10];
-    let x = r1(b.x + b.w - 6);
-    if (lamps.some((l) => Math.abs(l - x) < 10)) x = r1(b.x + 6);
-    if (lamps.some((l) => Math.abs(l - x) < 10)) return '';
+    const x = signalX(b);
+    if (x == null) return '';
     const top = 186, H = 19;
     let s = E('rect', { x: x - 1, y: top + H, width: 2, height: 221 - top - H, fill: pole });
     s += E('path', { d: `M${x - 3} 221v-2q0-1.5 1.5-1.5h3q1.5 0 1.5 1.5v2z`, fill: pole });
@@ -704,11 +761,11 @@ function draw(themeIn, data) {
   // ground, street, traffic
   p.push(GROUNDS[t.ground.type](ctx, t.ground));
   if (t.road && ['road', 'bands', 'reflect'].includes(t.ground.type)) p.push(drawKerb(t, ctx));
-  if (t.road) p.push(drawFlowers(t, ctx));
+  if (t.road) p.push(drawShadows(t, ctx), drawFlowers(t, ctx));
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'));
   p.push(layer('over')); // name signs, above everything that moves
