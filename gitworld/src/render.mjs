@@ -270,10 +270,19 @@ function drawFlag(t, ctx) {
   const x = r1(b.x + 3.5), base = r1(b.y - (b.small ? 2 : 1));
   const over = (ctx.signBoxes || []).filter((q) => q.x1 > x - 2 && q.x0 < x + 11 && q.y0 < base).map((q) => q.y1);
   const h = Math.min(12, ...over.map((y) => base - y - 2));
-  if (h < 8) return '';
-  const top = r1(base - h);
   const pole = mixHex(t.antenna || '#9aa4b2', '#ffffff', 0.2), cloth = t.beacon || '#ff4d4d';
-  return E('g', { class: 'flag', 'data-stars': b.repo.stars },
+  if (h < 8) {
+    // no room on the roof: a flag on a short pole out from the wall instead,
+    // flying to the left
+    const wx = r1(b.x + 1.5), wy = r1(b.y + 9), tx = r1(wx - 6), ty = r1(wy - 6);
+    return E('g', { class: 'flag', 'data-stars': b.repo.stars, 'data-on': 'wall' },
+      E('line', { x1: wx, y1: wy, x2: tx, y2: ty, stroke: pole, 'stroke-width': 0.8 }) + E('circle', { cx: wx, cy: wy, r: 0.8, fill: pole }) +
+      E('g', { style: 'transform-box:fill-box;transform-origin:right center;animation:wave 2.4s ease-in-out infinite' },
+        E('path', { d: `M${tx - 0.2} ${ty}h-8.2l1.6 2.6l-1.6 2.6h8.2z`, fill: cloth }) +
+        E('path', { d: `M${tx - 0.2} ${r1(ty + 2.6)}h-6.6`, stroke: mixHex(cloth, '#000000', 0.3), 'stroke-width': 0.5 })));
+  }
+  const top = r1(base - h);
+  return E('g', { class: 'flag', 'data-stars': b.repo.stars, 'data-on': 'roof' },
     E('line', { x1: x, y1: base, x2: x, y2: top, stroke: pole, 'stroke-width': 0.8 }) + E('circle', { cx: x, cy: top - 0.4, r: 0.6, fill: pole }) +
     E('g', { style: 'transform-box:fill-box;transform-origin:left center;animation:wave 2.4s ease-in-out infinite' },
       E('path', { d: `M${x + 0.4} ${top + 0.2}h8.2l-1.6 2.6l1.6 2.6h-8.2z`, fill: cloth }) +
