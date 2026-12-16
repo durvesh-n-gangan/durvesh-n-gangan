@@ -238,6 +238,14 @@ for (const [name, raw] of Object.entries(fixtures)) {
     if (t.hero && !/animation:knee/.test(svg)) { fails++; console.error(`FAIL ${t.name}: walker has no knees`); }
     const rick = /auto-rickshaw|#1f9d55/.test(svg);
     if (rick !== !!t.rickshaws) { fails++; console.error(`FAIL ${t.name}: rickshaws ${rick ? 'shown' : 'missing'}`); }
+    // Round 10: a dog for a streak of 2+ days, a flower per day contributed this month, a kerb, a waving flag
+    if (t.hero && !/class="dog"/.test(svg)) { fails++; console.error(`FAIL ${t.name}: no dog during a 3-day streak`); }
+    const noStreak = cal.map((x, i) => (i >= cal.length - 2 ? { ...x, count: 0 } : x));
+    if (/class="dog"/.test(render(t, { ...d, calendar: noStreak, streak: 0 }))) { fails++; console.error(`FAIL ${t.name}: dog without a streak`); }
+    const fl = svg.match(/class="flowers" data-flowers="(\d+)" data-days="(\d+)"/);
+    if (!fl || fl[1] !== '5' || fl[2] !== '7') { fails++; console.error(`FAIL ${t.name}: expected 5 flowers over 7 days, got ${fl && fl.slice(1)}`); }
+    if (['road', 'bands', 'reflect'].includes(t.ground.type) !== /class="kerb"/.test(svg)) { fails++; console.error(`FAIL ${t.name}: kerb shown on the wrong ground`); }
+    if (!/class="flag"/.test(svg)) { fails++; console.error(`FAIL ${t.name}: no flag on the largest public repo`); }
     const stop = svg.match(/@keyframes walk\{[^}]*\}([\d.]+)%,([\d.]+)%\{transform:translateX\(([\d.-]+)px\)/);
     if (!stop || Math.abs(+stop[3] - (target.x + target.w / 2 - 1)) > 1) { fails++; console.error(`FAIL ${t.name}: walker should stop at newest-push's door, got ${stop && stop[3]}`); }
   }

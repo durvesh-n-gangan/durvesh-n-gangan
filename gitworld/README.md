@@ -73,6 +73,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Tram (every theme but underwater, whose submarines already show them) | Runs along the road: one carriage per open pull request across your repos (up to 6); no open PRs, no tram |
 | Cars | One per contribution today (up to 4), in two lanes; none until your first contribution of the day. When the tram is out they keep to the top lane. Moon and Mars themes drive rovers. Wheels turn as they drive; Diwali and Holi swap every other car for an auto-rickshaw |
 | Zebra crossing (between the third and fourth streetlamps) | Its light shows a red standing figure until your first contribution of the day, then a green walking one |
+| Street dog (themes with a walker) | Trots behind the walker while your streak is 2 days or more |
+| Flower bed along the buildings | One spot per day of this month so far, with a flower on each day you contributed; missed days stay bare |
+| Flag on a roof | Waves on your most-starred public repo, or your largest public repo while none has a star. Shorter if a name sign hangs low; left off if there's no room |
+| Kerb | A raised pavement edge with a shadow on the road (themes with a road or banded street) |
 | Subway | Runs in a tunnel cut away under the street: one carriage per repo you pushed to in the last 7 days (up to 8; the profile repo doesn't count, since the bot pushes to it every hour). The more you contributed in the last 7 days, the faster it runs. No pushes this week, no train |
 | Giant monster behind the skyline (every theme) | Your repos have 8 or more open issues between them |
 | Dragon (every theme but underwater) | Your streak is 7 days or more |

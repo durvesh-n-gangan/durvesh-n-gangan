@@ -30,7 +30,8 @@ const CSS = `
 @keyframes step{50%{transform:translateY(-1.2px)}}
 @keyframes arm{from{transform:rotate(-34deg)}to{transform:rotate(34deg)}}
 @keyframes knee{0%{transform:rotate(0)}60%{transform:rotate(8deg)}100%{transform:rotate(42deg)}}
-@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes wag{from{transform:rotate(-30deg)}to{transform:rotate(20deg)}}
+@keyframes wave{0%,100%{transform:skewY(0) scaleX(1)}25%{transform:skewY(7deg) scaleX(.92)}50%{transform:skewY(-2deg) scaleX(1)}75%{transform:skewY(-6deg) scaleX(.95)}}
 @keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(1160px)}}
 @keyframes rain{from{transform:translate(0,0)}to{transform:translate(-56px,280px)}}
 @keyframes ripple{0%{transform:scale(.15);opacity:0}8%{opacity:1}100%{transform:scale(1.5);opacity:0}}
@@ -221,6 +222,64 @@ function drawLamps(t, ctx) {
 // whose repo has checks (such as GitHub Actions) on its newest commit:
 // green when they passed, red when they failed, amber blinking while they
 // run. Repos without checks get none.
+// The pavement's front edge: a raised kerb with a lit top, a darker face
+// and a soft shadow on the road, plus faint paving joints.
+function drawKerb(t, ctx) {
+  const light = t.mode === 'light';
+  let s = E('rect', { x: 0, y: 220.2, width: W, height: 1, fill: '#ffffff', opacity: light ? 0.55 : 0.16 }) +
+    E('rect', { x: 0, y: 221.2, width: W, height: 1.4, fill: '#000000', opacity: light ? 0.16 : 0.3 }) +
+    E('rect', { x: 0, y: 222.6, width: W, height: 1.6, fill: '#000000', opacity: light ? 0.07 : 0.14 });
+  let j = '';
+  for (let x = 14; x < W; x += 28) j += `M${x} 214.5v5.6`;
+  s += E('path', { d: j + `M0 214.5h${W}`, stroke: light ? '#000000' : '#ffffff', 'stroke-width': 0.5, opacity: light ? 0.06 : 0.05 });
+  return E('g', { class: 'kerb' }, s);
+}
+
+// A flower bed along the foot of the buildings: one spot for each day of
+// this month so far, and a flower on every day you contributed. Days you
+// missed stay bare soil, so the bed reads like a small calendar.
+function drawFlowers(t, ctx) {
+  const today = ctx.data.today || '';
+  const days = (ctx.data.calendar || []).filter((d) => d.date.slice(0, 7) === today.slice(0, 7) && d.date <= today).sort((a, b) => a.date.localeCompare(b.date));
+  if (!days.length) return '';
+  const gap = (W - 24) / 30, soil = mixHex(t.ground.colors?.[0] || t.ground.base || '#3a2a1a', '#2a1a0c', 0.55), leaf = t.mode === 'light' ? '#3c9a4a' : '#2f7d3c';
+  // real flower colours, except in pixel themes that keep to their own palette
+  const petals = t.crisp ? [...t.win, t.beacon].filter(Boolean) : ['#ff6b8a', '#ffd166', '#ff9ff3', '#ffffff', '#ff8a5c', '#c39bff'];
+  let s = E('rect', { x: 8, y: 211.8, width: r1(W - 16), height: 2, rx: 1, fill: soil, opacity: 0.85 });
+  let n = 0;
+  days.forEach((d) => {
+    const i = +d.date.slice(8, 10) - 1, x = r1(12 + i * gap);
+    if (!(d.count > 0)) return;
+    n++;
+    const c = petals[(i * 5 + 2) % petals.length], h = r1(4.5 + (i % 3) * 1.1);
+    s += E('path', { d: `M${x} 212.6v${-h}`, stroke: leaf, 'stroke-width': 0.8, 'stroke-linecap': 'round' }) +
+      E('path', { d: `M${x} ${r1(212.6 - h * 0.4)}q1.8 -0.2 2.2 -1.8q-1.8 0 -2.2 1.8zM${x} ${r1(212.6 - h * 0.25)}q-1.8 -0.2 -2.2 -1.6q1.8 0 2.2 1.6z`, fill: leaf }) +
+      [0, 72, 144, 216, 288].map((a) => E('circle', { cx: r1(x + 1.25 * Math.sin((a * Math.PI) / 180)), cy: r1(212.6 - h - 1.25 * Math.cos((a * Math.PI) / 180)), r: 1.05, fill: c })).join('') +
+      E('circle', { cx: x, cy: r1(212.6 - h), r: 0.7, fill: c === '#ffd166' ? '#c8691c' : '#ffe08a' });
+  });
+  return E('g', { class: 'flowers', 'data-flowers': n, 'data-days': days.length }, s);
+}
+
+// A flag waves on the roof of your most-starred public repo (your largest
+// public repo while none has a star yet).
+function drawFlag(t, ctx) {
+  const b = (ctx.city || []).filter((q) => q.repo && !q.repo.private && !q.repo.profile && q.w >= 16)
+    .sort((a, q) => (q.repo.stars || 0) - (a.repo.stars || 0) || (q.repo.size_kb || 0) - (a.repo.size_kb || 0))[0];
+  if (!b || roofTaken(ctx, b)) return '';
+  // as tall as 12, shorter if a name sign hangs low over this roof
+  const x = r1(b.x + 3.5), base = r1(b.y - (b.small ? 2 : 1));
+  const over = (ctx.signBoxes || []).filter((q) => q.x1 > x - 2 && q.x0 < x + 11 && q.y0 < base).map((q) => q.y1);
+  const h = Math.min(12, ...over.map((y) => base - y - 2));
+  if (h < 8) return '';
+  const top = r1(base - h);
+  const pole = mixHex(t.antenna || '#9aa4b2', '#ffffff', 0.2), cloth = t.beacon || '#ff4d4d';
+  return E('g', { class: 'flag', 'data-stars': b.repo.stars },
+    E('line', { x1: x, y1: base, x2: x, y2: top, stroke: pole, 'stroke-width': 0.8 }) + E('circle', { cx: x, cy: top - 0.4, r: 0.6, fill: pole }) +
+    E('g', { style: 'transform-box:fill-box;transform-origin:left center;animation:wave 2.4s ease-in-out infinite' },
+      E('path', { d: `M${x + 0.4} ${top + 0.2}h8.2l-1.6 2.6l1.6 2.6h-8.2z`, fill: cloth }) +
+      E('path', { d: `M${x + 0.4} ${top + 2.8}h6.6`, stroke: mixHex(cloth, '#000000', 0.3), 'stroke-width': 0.5 })));
+}
+
 // The zebra crossing sits between the third and fourth streetlamps. Its
 // "walk" light is red until your first contribution of the day, then green.
 export const crossX = () => r1(sx((LAMP_XS[2] + LAMP_XS[3]) / 2));
@@ -305,7 +364,21 @@ function drawWalker(t, ctx) {
     E('path', { d: 'M-2.4 199.6a2.9 2.9 0 0 1 5.7 -0.8q-1.6 -0.9 -3.4 -0.4q-0.9 0.3 -1.2 1.6z', fill: shoe }) + // hair
     E('circle', { cx: 2.6, cy: 199.2, r: 0.35, fill: shoe }); // eye, looking where they walk
   if (style === 'umbrella') body += E('line', { x1: 2.4, y1: 192, x2: 2.4, y2: 207, stroke: '#ff4fd8', 'stroke-width': 0.9 }) + E('path', { d: 'M-7.6 193q10-12 20 0z', fill: '#ff4fd8' });
-  const fig = E('g', { style: anim('step', 0.45, { timing: 'ease-in-out' }) }, body);
+  // A street dog trots behind you while your streak lasts (2 days or more).
+  let dog = '';
+  if ((ctx.data.streak || 0) >= 2) {
+    const fur = style === 'astronaut' ? '#c9d1d9' : t.crisp ? mixHex(c, '#000000', 0.35) : t.mode === 'light' ? '#8a5a35' : '#c89462', dark = mixHex(fur, '#000000', 0.4);
+    const paw = (x, dir) => E('line', { x1: x, y1: 216.2, x2: x, y2: 220.4, stroke: dir ? dark : fur, 'stroke-width': 1.1, 'stroke-linecap': 'round',
+      style: `transform-box:view-box;transform-origin:${x}px 216.2px;animation:leg .3s ease-in-out infinite alternate${dir ? '-reverse' : ''}` });
+    dog = E('g', { class: 'dog', transform: 'translate(-12 0)' },
+      paw(-3.2, 1) + paw(1.6, 1) +
+      E('path', { d: 'M-4.6 214.4q0-1.6 1.8-1.8h4.4q1.6 0 1.8 1.6l0.2 1.8q0 1-1.2 1.1h-5.6q-1.4 0-1.4-1.2z', fill: fur }) + // body
+      E('path', { d: 'M2.2 213.4l0.4-2.4q0.4-1.4 1.8-1.4h1.4l1.4 1.2q0.4 0.6-0.2 1l-1.6 0.6l-0.4 1.4z', fill: fur }) + // head and snout
+      E('path', { d: 'M3.4 209.8l-0.6-1.6l1.4 0.8z', fill: dark }) + E('circle', { cx: 5, cy: 211, r: 0.3, fill: '#111' }) +
+      E('line', { x1: -4.4, y1: 213.4, x2: -6.6, y2: 211.2, stroke: fur, 'stroke-width': 1, 'stroke-linecap': 'round', style: 'transform-box:view-box;transform-origin:-4.4px 213.4px;animation:wag .25s ease-in-out infinite alternate' }) +
+      paw(-3.8, 0) + paw(1, 0));
+  }
+  const fig = E('g', { style: anim('step', 0.45, { timing: 'ease-in-out' }) }, body) + dog;
 
   // Timing: walk at 24px/s; stop at the door, go in for 5s, come back out.
   const v = 24, x0 = -30, x1 = W + 30, b = lastPushed(ctx.city);
@@ -593,6 +666,8 @@ function draw(themeIn, data) {
 
   // ground, street, traffic
   p.push(GROUNDS[t.ground.type](ctx, t.ground));
+  if (t.road && ['road', 'bands', 'reflect'].includes(t.ground.type)) p.push(drawKerb(t, ctx));
+  if (t.road) p.push(drawFlowers(t, ctx));
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
@@ -600,6 +675,7 @@ function draw(themeIn, data) {
   }
   p.push(layer('front'));
   p.push(layer('over')); // name signs, above everything that moves
+  p.push(drawFlag(t, ctx)); // after the signs, so it can keep out of their way
   // Cranes are sized by where the name signs landed, so they're drawn now,
   // into the spot their layer kept for them.
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
