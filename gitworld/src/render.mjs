@@ -210,6 +210,11 @@ function extras(data) {
   const mb = missedRepo(layoutCity(data), yearRecap(data) || todayN >= 10 ? 133 : 155);
   if (mb) out.push(`A sign on ${mb.repo.private ? 'a private repo' : mb.repo.name} says it misses you: no push for ${mb.repo.days_since_push} days.`);
   if (todayN) out.push(`A chai stall has poured ${plural(chaiCups(data), 'cup')}, one per contribution today.`);
+  if (cometDay(data)) out.push('A comet crosses the sky: today is the busiest day of the month so far.');
+  const city0 = layoutCity(data), tr = trophyRepo(city0, data);
+  if (tr) out.push(`A gold trophy stands on ${tr.b.repo.private ? 'a private repo' : tr.b.repo.name}, the repo with the most commits this year (${tr.n}).`);
+  const lb = lastPushed(city0), lv = cleanerLevel(lb, data.today);
+  if (lv) out.push(`A window cleaner is at work on ${lb.repo.private ? 'a private repo' : lb.repo.name}, ${plural(lv, 'step')} up for today's commits.`);
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   return out.length ? ' ' + out.join(' ') : '';
@@ -460,7 +465,7 @@ function yearEndFireworks(t, ctx) {
   return s;
 }
 function drawBanners(t, ctx) {
-  const L = LAMP_XS.map(sx), used = [], keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.boards || [])];
+  const L = LAMP_XS.map(sx), used = [], keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.boards || []), ...(ctx.placed || []).filter((q) => q.kind === 'initials')];
   const span = (gaps, prefer, y0, h) => {
     for (const i of prefer) {
       if (i + gaps >= L.length || used.some(([a, b]) => i < b && i + gaps > a)) continue;
@@ -967,6 +972,178 @@ function drawJoggers(t, ctx) {
   return E('g', { class: 'joggers', 'data-n': j.n, 'data-dur': j.dur }, s);
 }
 
+// A comet crosses the sky on your best day of the month so far: a day with
+// at least one contribution and none busier earlier this month.
+export function cometDay(data) {
+  const today = data.today || '', cal = (data.calendar || []).filter((d) => d.date.slice(0, 7) === today.slice(0, 7) && d.date <= today);
+  const n = cal.find((d) => d.date === today)?.count || 0;
+  return n > 0 && cal.every((d) => d.date === today || (d.count || 0) <= n);
+}
+function drawComet(t, ctx) {
+  if (!cometDay(ctx.data)) return '';
+  const w = 44, h = 16, ds = discs(ctx);
+  const keep = [...(ctx.placed || []), ...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || [])];
+  let best = null;
+  for (let y0 = 30; y0 <= 78; y0 += 4) for (let x0 = 12; x0 + w <= W - 12; x0 += 6) {
+    const x1 = x0 + w, y1 = y0 + h;
+    if (ds.some((q) => Math.max(x0 - q.x, 0, q.x - x1) ** 2 + Math.max(y0 - q.y, 0, q.y - y1) ** 2 < (q.r + 4) ** 2)) continue;
+    if (keep.some((q) => q.x1 > x0 - 3 && q.x0 < x1 + 3 && q.y1 > y0 - 3 && q.y0 < y1 + 3)) continue;
+    if ((ctx.city || []).some((b) => b.x < x1 && b.x + b.w > x0 && b.y - 30 < y1)) continue;
+    const score = y0 + Math.abs(x0 + w / 2 - W * 0.7) / 6;
+    if (!best || score < best.score) best = { x0, y0, score };
+  }
+  if (!best) return '';
+  const { x0, y0 } = best, hx = x0 + 4, hy = y0 + h - 4, night = t.mode !== 'light';
+  const core = night ? '#ffffff' : '#fff7d6', tail = night ? '#bfe3ff' : '#6f9fd6';
+  if (!ctx.cometDef) {
+    ctx.cometDef = true;
+    ctx.defs.push(E('linearGradient', { id: 'comet', x1: 0, y1: 1, x2: 1, y2: 0 }, E('stop', { offset: 0, 'stop-color': tail, 'stop-opacity': night ? 0.85 : 0.95 }) + E('stop', { offset: 1, 'stop-color': tail, 'stop-opacity': 0 })));
+  }
+  mark(ctx, 'comet', x0, y0, x0 + w, y0 + h);
+  const dx = w - 6, dy = h - 6;
+  return E('g', { class: 'comet', 'data-today': (ctx.data.calendar || []).find((d) => d.date === ctx.data.today)?.count },
+    E('path', { d: `M${r1(hx - 1)} ${r1(hy + 2.2)}L${r1(hx + dx)} ${r1(hy - dy)}L${r1(hx + 2)} ${r1(hy - 1.6)}z`, fill: 'url(#comet)' }) +
+    E('path', { d: `M${r1(hx)} ${r1(hy)}L${r1(hx + dx * 0.7)} ${r1(hy - dy - 1)}`, stroke: 'url(#comet)', 'stroke-width': 0.6 }) +
+    E('circle', { cx: r1(hx), cy: r1(hy), r: 4, fill: tail, opacity: night ? 0.3 : 0.5 }) +
+    E('circle', { cx: r1(hx), cy: r1(hy), r: 1.9, fill: core, class: 'tw', style: 'animation-duration:2.6s' }) +
+    (night ? '' : E('circle', { cx: r1(hx), cy: r1(hy), r: 1.9, fill: 'none', stroke: '#e0a43a', 'stroke-width': 0.6 })));
+}
+
+// A gold trophy on the roof of the repo with the most commits this year,
+// beside whatever else is up there.
+export function trophyRepo(city, data) {
+  const y = (data.today || '').slice(0, 4);
+  let best = null, bn = 0;
+  for (const b of city) {
+    if (!b.repo?.day_counts || b.repo.profile || b.small || b.w < 20) continue;
+    const n = Object.entries(b.repo.day_counts).reduce((a, [d, c]) => a + (d.startsWith(y) ? c : 0), 0);
+    if (n > bn) { best = b; bn = n; }
+  }
+  return best && { b: best, n: bn };
+}
+function drawTrophy(t, ctx) {
+  const tr = trophyRepo(ctx.city || [], ctx.data);
+  if (!tr || roofTaken(ctx, tr.b)) return '';
+  const b = tr.b, base = r1(b.y - 1), mid = b.x + b.w / 2, x0 = b.x + 3, tw = 8, th = 10;
+  const ant = b.repo.open_issues > 0 ? b.x + b.w - Math.min(5, b.w / 4) : null;
+  const keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.placed || []).filter((q) => ['flag', 'bird', 'billboard', 'scoreboard'].includes(q.kind))];
+  const xs = [b.deco > 2 ? x0 + 13 : x0, mid + 5, mid - 5 - tw, b.x + b.w - tw - 8];
+  const x = xs.map(r1).find((c) => c >= b.x + 1 && c + tw <= b.x + b.w - 1 && (ant == null || c + tw < ant - 2 || c > ant + 3) &&
+    !keep.some((q) => q.x1 > c - 1 && q.x0 < c + tw + 1 && q.y1 > base - th - 1 && q.y0 < base));
+  if (x == null) return '';
+  const gold = t.crisp ? t.win[t.win.length - 1] : '#f2c14e', deep = mixHex(gold, '#7a4a00', 0.45), lite = mixHex(gold, '#ffffff', 0.55), wood = t.crisp ? t.win[0] : '#5a3a22';
+  const c = x + tw / 2;
+  mark(ctx, 'trophy', x, base - th, x + tw, base);
+  return E('g', { class: 'trophy', 'data-commits': tr.n },
+    E('rect', { x: r1(c - 3), y: r1(base - 2), width: 6, height: 2, rx: 0.4, fill: wood }) +
+    E('path', { d: `M${r1(c - 1.8)} ${r1(base - 2)}h3.6l-0.8 -1.2h-2z M${r1(c - 0.5)} ${r1(base - 3.2)}h1v-1.8h-1z`, fill: deep }) +
+    E('path', { d: `M${r1(c - 3)} ${r1(base - 9.6)}h6q0 4.6 -3 4.6t-3 -4.6z`, fill: gold }) +
+    E('path', { d: `M${r1(c - 3)} ${r1(base - 8.8)}q-2 0 -1.6 1.6q0.4 1.2 2 1.2M${r1(c + 3)} ${r1(base - 8.8)}q2 0 1.6 1.6q-0.4 1.2 -2 1.2`, stroke: gold, 'stroke-width': 0.7, fill: 'none' }) +
+    E('path', { d: `M${r1(c - 1.9)} ${r1(base - 9)}q0.2 2.6 1.2 3.2`, stroke: lite, 'stroke-width': 0.6, fill: 'none' }) +
+    E('circle', { cx: r1(c + 1.6), cy: r1(base - 9.4), r: 0.5, fill: '#ffffff', class: 'tw', style: 'animation-duration:2.2s' }));
+}
+
+// A window cleaner's cradle hangs on the repo you pushed to last, once you've
+// committed to it today: it starts just above the street lamps and climbs a
+// step higher with each commit today (the top at 8).
+export function cleanerLevel(b, today) {
+  if (!b?.repo || b.small || b.w < 24) return 0;
+  const n = b.repo.day_counts ? b.repo.day_counts[today] || 0 : b.repo.days_since_push === 0 ? 1 : 0;
+  return Math.min(8, n);
+}
+function drawCleaner(t, ctx, low) {
+  const b = lastPushed(ctx.city || []), n = cleanerLevel(b, ctx.data.today);
+  if (!n) return '';
+  const top = b.y + 32;
+  if (top > low) return '';
+  const yb = r1(low - ((low - top) * (n - 1)) / 7), cx = r1(b.x + b.w * 0.66), hw = 6.5;
+  const rope = mixHex(t.antenna || '#9aa4b2', '#ffffff', 0.25), metal = t.crisp ? t.win[0] : '#9aa4b2', suit = t.crisp ? t.win[t.win.length - 1] : '#f59e0b';
+  const skin = '#c68642', dark = '#2b2f36';
+  let s = E('path', { d: `M${r1(cx - hw + 1)} ${r1(b.y + 0.5)}V${r1(yb - 4)}M${r1(cx + hw - 1)} ${r1(b.y + 0.5)}V${r1(yb - 4)}`, stroke: rope, 'stroke-width': 0.4 }) +
+    E('path', { d: `M${r1(cx - hw + 1)} ${r1(b.y + 0.5)}v-2.6h-1.6M${r1(cx + hw - 1)} ${r1(b.y + 0.5)}v-2.6h-1.6`, stroke: metal, 'stroke-width': 0.8, fill: 'none' });
+  // the worker, wiping the glass with a squeegee
+  s += E('circle', { cx: r1(cx - 1.5), cy: r1(yb - 9.6), r: 1.4, fill: skin }) + E('path', { d: `M${r1(cx - 3)} ${r1(yb - 10.2)}a1.5 1.5 0 0 1 3 0z`, fill: '#ffd43b' }) +
+    E('rect', { x: r1(cx - 2.8), y: r1(yb - 8.2), width: 2.6, height: 4.6, rx: 0.6, fill: suit }) +
+    E('g', { style: `transform-box:view-box;transform-origin:${r1(cx - 0.6)}px ${r1(yb - 7.6)}px;animation:sweep 1.6s ease-in-out infinite alternate` },
+      E('path', { d: `M${r1(cx - 0.6)} ${r1(yb - 7.6)}l2.6 -2.2`, stroke: skin, 'stroke-width': 0.8, 'stroke-linecap': 'round' }) + E('path', { d: `M${r1(cx + 1.4)} ${r1(yb - 11.2)}l1.4 1.6`, stroke: dark, 'stroke-width': 0.9 }));
+  // the cradle: a rail and a platform, with a bucket
+  s += E('path', { d: `M${r1(cx - hw)} ${r1(yb - 4)}h${r1(hw * 2)}M${r1(cx - hw)} ${r1(yb - 4)}v4M${r1(cx + hw)} ${r1(yb - 4)}v4M${r1(cx)} ${r1(yb - 4)}v4`, stroke: metal, 'stroke-width': 0.6 }) +
+    E('rect', { x: r1(cx - hw - 0.4), y: r1(yb - 0.6), width: r1(hw * 2 + 0.8), height: 1.6, rx: 0.3, fill: mixHex(metal, '#000000', 0.25) }) +
+    E('path', { d: `M${r1(cx + 1.6)} ${r1(yb - 0.6)}l0.3 -2.2h2.6l0.3 2.2z`, fill: '#3b82f6' });
+  mark(ctx, 'cleaner', cx - hw - 0.4, yb - 11.4, cx + hw + 0.4, yb + 1);
+  return E('g', { class: 'cleaner', 'data-level': n }, s);
+}
+
+// On New Year's Eve, lit windows spell your initials (3 x 5 windows a letter).
+export function initials(username) {
+  return (username || '').split(/[-_.\s]+/).filter(Boolean).map((w) => w[0].toUpperCase()).filter((c) => FONT3[c]).slice(0, 3).join('');
+}
+const LETTER_SLOT = '<g class="letter-slot"/>';
+function drawInitials(t, ctx, letters, skip) {
+  const gold = t.crisp ? t.win[t.win.length - 1] : '#ffd166', gx = t.windowGap, lim = 166;
+  // Where n letters (3 windows wide, 1 apart, 5 rows) fit on a building: a
+  // dark panel a window wider all round (as far as the building and the
+  // street lamps allow), so they stand clear of the lit windows. It must not
+  // cover anything already placed; columns are tried from the middle out.
+  const fit = (b, n) => {
+    const g = b.wgrid;
+    if (!g || skip.includes(b) || !b.repo || b.repo.profile || b.repo.days_since_push >= 180) return null;
+    const { xs, ys, ws } = g, sy = ws + 4.5, r0 = g.isNew ? 1 : 0, span = 4 * n - 1;
+    if (xs.length < span || ys[r0 + 4] == null || ys[r0 + 4] + ws * 1.25 > lim) return null;
+    const bot = ys[r0 + 5] != null && ys[r0 + 5] + ws * 1.25 <= lim ? sy : 2, mid = Math.floor((xs.length - span) / 2);
+    for (let d = 0; d <= xs.length; d++) for (const c0 of [mid - d, mid + d]) for (const under of [bot, 1.5]) {
+      if (c0 < 0 || c0 + span > xs.length) continue;
+      const box = { x0: r1(Math.max(b.x + 1, xs[c0] - gx + ws / 2 - 2)), x1: r1(Math.min(b.x + b.w - 1, xs[c0 + span - 1] + gx + ws / 2 + 2)), y0: r1(Math.max(b.y + 8, ys[r0] - (r0 > 0 ? sy : 2))), y1: r1(ys[r0 + 4] + ws * 1.25 + under) };
+      if (!(ctx.placed || []).some((q) => q.x1 > box.x0 && q.x0 < box.x1 && q.y1 > box.y0 && q.y0 < box.y1)) return { b, c0, r0, box };
+    }
+    return null;
+  };
+  const city = [...(ctx.city || [])].sort((a, c) => a.x - c.x);
+  // all the letters on one building, the rightmost with room; else from the
+  // right, as many of the remaining letters as each building has room for
+  let groups = null;
+  const one = city.map((b) => fit(b, letters.length)).filter(Boolean).pop();
+  if (one) groups = [{ ...one, text: letters }];
+  else {
+    let left = letters;
+    groups = [];
+    for (const b of [...city].reverse()) {
+      if (!left) break;
+      for (let k = left.length; k >= 1; k--) {
+        const f = fit(b, k);
+        if (f) { groups.unshift({ ...f, text: left.slice(-k) }); left = left.slice(0, -k); break; }
+      }
+    }
+    if (left) return '';
+  }
+  let s = '', glow = '';
+  for (const { b, c0, r0, box, text } of groups) {
+    const { xs, ys, ws } = b.wgrid;
+    let on = '', dim = '';
+    [...text].forEach((ch, n) => [...FONT3[ch]].forEach((bit, i) => {
+      const wx = r1(xs[c0 + 4 * n + (i % 3)]), wy = r1(ys[r0 + Math.floor(i / 3)]), d = `M${wx} ${wy}h${r1(ws)}v${r1(ws * 1.25)}h${r1(-ws)}z`;
+      if (bit === '1') on += d; else dim += d;
+    }));
+    mark(ctx, 'initials', box.x0, box.y0, box.x1, box.y1);
+    glow += on;
+    s += E('g', { class: 'initial', 'data-letter': text }, E('rect', { x: box.x0, y: box.y0, width: r1(box.x1 - box.x0), height: r1(box.y1 - box.y0), rx: 1, fill: mixHex(b.fill, '#000000', 0.5) }) +
+      E('path', { d: dim, fill: t.dwin || mixHex(b.fill, '#000000', 0.35), opacity: 0.6 }) + E('path', { d: on, fill: gold }));
+  }
+  if (ctx.rich && t.mode !== 'light') {
+    if (!ctx.defs.some((d) => d.includes('id="wglow"'))) ctx.defs.push(E('filter', { id: 'wglow', x: -0.1, y: -0.1, width: 1.2, height: 1.2 }, E('feGaussianBlur', { stdDeviation: 2.2 })));
+    s += E('path', { d: glow, fill: gold, opacity: 0.6, filter: 'url(#wglow)' });
+  }
+  return s;
+}
+const FONT3 = Object.fromEntries(Object.entries({
+  A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100', G: '011100101101011',
+  H: '101101111101101', I: '111010010010111', J: '001001001101010', K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101',
+  O: '010101101101010', P: '110101110100100', Q: '010101101110011', R: '110101110101101', S: '011100010001110', T: '111010010010010', U: '101101101101111',
+  V: '101101101101010', W: '101101111111101', X: '101101010101101', Y: '101101010010010', Z: '111001010100111',
+  0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110', 4: '101101111001001', 5: '111100110001110',
+  6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110',
+}));
+
 // The walker is you: they stroll in from the left, go into the building of
 // the repo you pushed to most recently (its door lights up while you're
 // inside), come back out and walk off to the right. Your profile repo is
@@ -1244,6 +1421,9 @@ function draw(themeIn, data) {
   // the plaque hangs above the street lamps' heads, and above the street
   // banners on days they're up
   const plaqueTop = yearRecap(data) || todayN >= 10 ? 133 : 155, missed = missedRepo(city, plaqueTop);
+  const cleanB = cleanerLevel(lastPushed(city), data.today) ? lastPushed(city) : null;
+  const letters = (data.today || '').endsWith('-12-31') ? initials(data.username) : '';
+  const born0 = (b) => b.repo?.created_at && todayMs - Date.parse(b.repo.created_at) <= 7.5 * DAY;
   for (const b of city) {
     b.fill = t.buildings === 'language' ? (b.repo?.language_color || pick(R, t.fillers)) : pick(R, t.buildings);
     p.push(E('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: b.fill }));
@@ -1285,6 +1465,8 @@ function draw(themeIn, data) {
         } else if (t.dwin) addWin('dark:' + t.dwin, box(wx, wy));
       });
       for (const [c, d] of wins) p.push(c.startsWith('dark:') ? E('path', { d, fill: c.slice(5) }) : E('path', { d, fill: c, opacity: asleep ? 0.5 : undefined }));
+      // (kept for the New Year's Eve letters, placed once the banners are up)
+      if (letters) b.wgrid = { xs: [...new Set(grid.map((g) => g[0]))].sort((a, c) => a - c), ys: [...new Set(grid.map((g) => g[1]))].sort((a, c) => a - c), ws, isNew: !!born0(b) };
       // Someone is at work in this repo today: one small figure at a desk
       // per commit today (up to 3), in the newest lit windows.
       const workers = b.repo && !b.repo.profile ? (counts ? Math.min(3, counts[data.today] || 0) : days === 0 ? 1 : 0) : 0;
@@ -1403,7 +1585,7 @@ function draw(themeIn, data) {
     ctx.defs.push(E('filter', { id: 'wglow', x: -0.1, y: -0.1, width: 1.2, height: 1.2 }, E('feGaussianBlur', { stdDeviation: 2.2 })));
     p.push(E('g', { filter: 'url(#wglow)', opacity: 0.75 }, glowPaths));
   }
-  p.push(layer('mid'));
+  p.push(LETTER_SLOT, layer('mid'), drawCleaner(t, ctx, plaqueTop - 3));
 
   // ground, street, traffic
   p.push(GROUNDS[t.ground.type](ctx, t.ground));
@@ -1418,7 +1600,7 @@ function draw(themeIn, data) {
   p.push(yearEndFireworks(t, ctx), BANNER_SLOT); // street banners go in once the signs are placed
   p.push(SIGN_LEGS); // legs of boards standing above a name sign, behind it
   p.push(layer('over')); // name signs, above everything that moves
-  p.push(drawFlag(t, ctx), drawBirds(t, ctx)); // after the signs, so they can keep out of their way
+  p.push(drawFlag(t, ctx), drawBirds(t, ctx), drawTrophy(t, ctx)); // after the signs, so they can keep out of their way
   // Cranes are sized by where the name signs landed, so they're drawn now,
   // into the spot their layer kept for them.
   const wi = p.indexOf(WHEEL_SLOT);
@@ -1427,7 +1609,9 @@ function draw(themeIn, data) {
   if (li >= 0) p[li] = sb.legs;
   const bi = p.indexOf(BANNER_SLOT);
   if (bi >= 0) p[bi] = drawBanners(t, ctx);
-  p.push(sb.panels, drawBlimp(t, ctx));
+  const lsi = p.indexOf(LETTER_SLOT);
+  if (lsi >= 0) p[lsi] = letters ? drawInitials(t, ctx, letters, [missed, cleanB]) : '';
+  p.push(sb.panels, drawBlimp(t, ctx), drawComet(t, ctx));
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 

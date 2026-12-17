@@ -70,6 +70,10 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **A neon NEW sign** hangs on any repo created in the last 7 days.
 - **A "misses you" sign** hangs on the busiest repo I've left alone for 3 weeks or more (up to 6 months, when ivy takes over), with the days since my last push.
 - **The chai stall** pours one cup per contribution today (up to 8), and its kettle steams once I've made one.
+- **A comet** crosses the sky on my busiest day of the month so far.
+- **A gold trophy** stands on the roof of the repo with the most commits this year.
+- **A window cleaner's cradle** hangs on the repo I pushed to last once I've committed to it today, a step higher with each commit (up to 8).
+- **On New Year's Eve** lit windows spell my initials.
 - **Joggers** run along the pavement while my streak lasts: one, two from a week, three from two weeks, faster the longer it gets.
 - **The flag** waves on the roof of my most-starred repo (my largest public repo until one has a star).
 - **The zebra crossing** is striped in my top languages' colours. Its light shows a red figure until my first contribution of the day, then a green walking one.

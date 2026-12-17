@@ -588,7 +588,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     const raw = demoRaw('2026-12-31');
     raw.calendar.at(-1).count = 14; raw.calendar.at(-5).count = 6; raw.calendar.at(-4).count = 7; // weekend + a big day
     raw.repos = raw.repos.map((r, i) => ({ ...r, ci: ['pass', 'fail', 'running'][i % 3], created_at: i % 2 ? '2026-05-01T00:00:00Z' : '2025-03-01T00:00:00Z', commit_days: [[D('2026-12-31', 1), 2], [D('2026-12-31', 0), i + 1]] }));
-    raw.private_towers = [{ id: 'p1', size_kb: 5000, stars: 0, open_issues: 2, created_at: '2026-02-01T00:00:00Z', pushed_at: '2026-12-31T05:00:00Z', commit_days: [[D('2026-12-31', 1), 3]] }];
+    raw.private_towers = [{ id: 'p1', size_kb: 5000, stars: 0, open_issues: 2, created_at: '2026-02-01T00:00:00Z', pushed_at: '2026-12-31T05:00:00Z', commit_days: [[D('2026-12-31', 1), 3], [D('2026-12-31', 0), 4]] }];
     raw.last_year = { year: 2025, total: 140 };
     const d = derive(raw, { todayISO: '2026-12-31' }); d.weekly_goal = 30; d.timezone = 'Asia/Kolkata';
     scen.busyNYE = d;
@@ -597,7 +597,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
   {
     const names = ['alpha-service-platform', 'beta', 'gamma-ui-kit', 'delta', 'epsilon-lab', 'zeta-data-pipeline', 'eta-notes', 'theta', 'iota-api', 'kappa-mobile-app', 'lambda-x', 'mu', 'nu-tools', 'xi'];
     const raw = demoRaw('2026-12-17');
-    raw.repos = names.map((name, i) => ({ name, stars: i, size_kb: 1500 + i * 900, pushed_at: D('2026-12-17', i) + 'T09:00:00Z', created_at: i % 4 ? '2026-0' + (1 + (i % 9)) + '-01T00:00:00Z' : D('2026-12-17', i % 8) + 'T00:00:00Z', language: 'Python', language_color: '#3572A5', open_issues: i % 3, ci: i % 2 ? 'pass' : null, commit_days: [[D('2026-12-17', 1), 1]] }));
+    raw.repos = names.map((name, i) => ({ name, stars: i, size_kb: 1500 + i * 900, pushed_at: D('2026-12-17', i) + 'T09:00:00Z', created_at: i % 4 ? '2026-0' + (1 + (i % 9)) + '-01T00:00:00Z' : D('2026-12-17', i % 8) + 'T00:00:00Z', language: 'Python', language_color: '#3572A5', open_issues: i % 3, ci: i % 2 ? 'pass' : null, commit_days: [[D('2026-12-17', 1), 1], ...(i === 0 ? [[D('2026-12-17', 0), 5]] : [])] }));
     raw.last_year = { year: 2025, total: 99 };
     const d = derive(raw, { todayISO: '2026-12-17' }); d.weekly_goal = 20;
     scen.allPublic = d;
@@ -610,7 +610,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j];
       if (ownSign(a, b) || ownSign(b, a)) continue;
-      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['lamp', 'house no', 'new sign', 'misses you', 'chai', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
+      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
       if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
       const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
       if (ox > 0.4 && oy > 0.4) {
@@ -746,6 +746,40 @@ for (const [name, raw] of Object.entries(fixtures)) {
   bad(chai < THEMES.filter((t) => t.road !== false).length, `chai stall in only ${chai}`);
   bad(jog < N - 6, `joggers in only ${jog}/${N}`);
   console.log(`round 18 checked: NEW ${news}, misses you ${missed}, chai ${chai}, joggers ${jog} of ${N}`);
+}
+
+// Round 19: a comet on the month's best day so far, a trophy on the repo with
+// the most commits this year, a window cleaner rising with today's commits on
+// the last-pushed repo, your initials in the windows on New Year's Eve.
+{
+  const R19 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const cal = (counts, end) => counts.map((c, i) => ({ date: new Date(Date.parse(end + 'T12:00:00Z') - (counts.length - 1 - i) * 864e5).toISOString().slice(0, 10), count: c }));
+  bad(!R19.cometDay({ today: '2026-12-05', calendar: cal([9, 0, 2, 3, 4, 4], '2026-12-05') }), 'comet: today ties the best of the month (the 9 was in November)');
+  bad(R19.cometDay({ today: '2026-12-05', calendar: cal([0, 5, 2, 3, 4], '2026-12-05') }), 'comet: a busier day earlier this month');
+  bad(R19.cometDay({ today: '2026-12-05', calendar: cal([0, 0, 0, 0, 0], '2026-12-05') }), 'comet: nothing today');
+  const city = [
+    { x: 0, w: 40, y: 100, repo: { name: 'a', day_counts: { '2026-03-01': 9, '2025-12-30': 50 } } },
+    { x: 50, w: 40, y: 100, repo: { name: 'b', day_counts: { '2026-05-01': 12 } } },
+    { x: 100, w: 40, y: 100, repo: { name: 'me', profile: true, day_counts: { '2026-05-01': 99 } } },
+  ];
+  bad(R19.trophyRepo(city, { today: '2026-12-17' })?.b.repo.name !== 'b', 'trophy goes to the most commits this year, not last year or the profile');
+  const b = { w: 40, repo: { day_counts: { '2026-12-17': 11 } } };
+  bad(R19.cleanerLevel(b, '2026-12-17') !== 8 || R19.cleanerLevel({ w: 40, repo: { day_counts: {} } }, '2026-12-17') !== 0, 'cleaner level: 1 per commit today, up to 8, none without');
+  bad(R19.initials('durvesh-n-gangan') !== 'DNG' || R19.initials('torvalds') !== 'T' || R19.initials('a_b.c-d') !== 'ABC', 'initials from the username');
+  // in the 31 December city: letters D and U in the windows, never behind the
+  // year-end banner; no letters on other days
+  const raw = demoRaw('2026-12-31');
+  const nye = derive(raw, { todayISO: '2026-12-31' });
+  let letters = 0;
+  for (const t of THEMES) {
+    const svg = render(t, nye);
+    const got = [...svg.matchAll(/class="initial" data-letter="(\w+)"/g)].map((m) => m[1]).join('');
+    if (got) { letters++; bad(got !== 'DU', `${t.name}: initials ${got}`); }
+  }
+  bad(letters < THEMES.length - 2, `initials in only ${letters}/${THEMES.length}`);
+  bad(/class="initial"/.test(render(THEMES[0], derive(demoRaw('2026-12-30'), { todayISO: '2026-12-30' }))), 'initials only on 31 December');
+  console.log(`round 19 checked: comet, trophy, cleaner, initials (${letters} themes)`);
 }
 
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };

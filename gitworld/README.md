@@ -97,6 +97,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Neon NEW sign | On each repo created in the last 7 days |
 | "Misses you" sign | On one repo: the busiest of the past year that you haven't pushed to for 21 to 179 days, with the days since your last push. Private repos get it too, never named |
 | Chai stall (on the pavement) | One cup per contribution today, up to 8; the kettle steams once you've made one |
+| Comet | On your busiest day of the month so far (at least one contribution, none busier earlier this month) |
+| Trophy (on a roof) | On the repo with the most commits this year |
+| Window cleaner | A cradle on the repo you pushed to last, once you've committed to it today: just above the street lamps for 1 commit, a step higher for each one more, the top at 8 |
+| Initials (31 December) | Lit windows spell your initials from your username ("durvesh-n-gangan" is DNG), on one building if one has room, else spread from the right; they keep clear of the year-end banner |
 | Joggers (on the pavement) | While your streak lasts: 1 jogger, 2 from 7 days, 3 from 14 days; the longer the streak, the faster they run |
 | Subway | Runs in a tunnel cut away under the street: one carriage per repo you pushed to in the last 7 days (up to 8; the profile repo doesn't count, since the bot pushes to it every hour). The more you contributed in the last 7 days, the faster it runs. No pushes this week, no train |
 | Departure board (on the subway tunnel's wall) | Lists the public repos you pushed to today; private ones only as a count ("+2 private"), never by name. "none yet today" otherwise |
