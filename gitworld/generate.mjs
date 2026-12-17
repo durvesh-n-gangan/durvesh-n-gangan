@@ -74,6 +74,7 @@ if (cfg.buildings) data.city_size = cfg.buildings;
 // count down to midnight while your streak waits for today's contribution.
 if (!opt('--date')) data.hour = localHour(cfg.timezone || 'Asia/Kolkata');
 data.timezone = cfg.timezone || 'Asia/Kolkata';
+if (cfg.weekly_goal) data.weekly_goal = cfg.weekly_goal;
 const out = join(root, cfg.output_dir || 'assets/gitworld');
 const rel = (cfg.output_dir || 'assets/gitworld').replace(/^\.?\/*/, ''); // as written in links
 mkdirSync(join(out, 'themes', 'phone'), { recursive: true });

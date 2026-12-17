@@ -90,6 +90,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Clock tower (behind the city) | Hands stopped at the time of your last push, in your `timezone`. Pushes to the profile repo don't count |
 | People at desks | In the newest lit windows of each repo you committed to today: one per commit, up to 3 |
 | Rainbow | On the day you contribute again after 3 or more quiet days; a pale moonbow in night themes |
+| Year-end recap (31 December) | A banner between the streetlamps: "2026 wrapped", your contributions this year, best streak, repos created and your busiest public repo (private repos are counted, never named). Fireworks too, in themes that don't already have them |
+| Finish-line banner | A chequered banner between two lamps on a day of 10 or more contributions |
+| Weekly goal board (on the pavement) | Set `"weekly_goal": 30` in the config: a board fills with this week's contributions, Monday to today, and reads "goal met" once you reach it. No goal, no board |
+| House numbers | A small plate under each roof with the repo's age in days |
 | Subway | Runs in a tunnel cut away under the street: one carriage per repo you pushed to in the last 7 days (up to 8; the profile repo doesn't count, since the bot pushes to it every hour). The more you contributed in the last 7 days, the faster it runs. No pushes this week, no train |
 | Departure board (on the subway tunnel's wall) | Lists the public repos you pushed to today; private ones only as a count ("+2 private"), never by name. "none yet today" otherwise |
 | Giant monster behind the skyline (every theme) | Your repos have 8 or more open issues between them |

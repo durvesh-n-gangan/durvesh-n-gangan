@@ -573,6 +573,39 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('round 15 checked: blimp, clock tower, workers, rainbow');
 }
 
+// Round 16: the year-end recap, the finish-line banner, the weekly goal and
+// house numbers.
+{
+  const { weekProgress, yearRecap } = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const cal = (end, counts) => counts.map((c, i) => ({ date: new Date(Date.parse(end) - (counts.length - 1 - i) * 864e5).toISOString().slice(0, 10), count: c }));
+  // Thursday 17 Dec: the week is Monday 14 to today; Sunday 13 doesn't count
+  const w = weekProgress({ weekly_goal: 10, today: '2026-12-17', calendar: cal('2026-12-17', [9, 4, 0, 2, 5]) });
+  bad(!w || w.done !== 11 || !w.met, `week progress Monday to Thursday should be 11 and met, got ${JSON.stringify(w)}`);
+  bad(weekProgress({ today: '2026-12-17', calendar: [] }) !== null, 'no goal in the config, no goal board');
+  const rp = (name, created, days, x = {}) => ({ name, fork: false, stars: 0, size_kb: 3000, created_at: created + 'T00:00:00Z', pushed_at: '2026-12-30T09:00:00Z', commit_days: days, ...x });
+  const repos = [rp('older', '2025-03-01', [['2026-05-01', 3]]), rp('busy', '2026-02-01', [['2026-06-01', 9], ['2026-12-31', 4]]), rp('durvesh-n-gangan', '2026-01-05', [['2026-12-31', 40]], { profile: true })];
+  const priv = [{ id: 'secretid', size_kb: 2000, stars: 0, open_issues: 0, created_at: '2026-04-01T00:00:00Z', pushed_at: '2026-12-31T09:00:00Z', commit_days: [['2026-07-01', 99]] }];
+  const mk = (day, counts, goal) => { const d = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 50, calendar: cal(day, counts), repos, private_towers: priv, recent_commits: [] }, { todayISO: day }); d.timezone = 'UTC'; if (goal) d.weekly_goal = goal; return d; };
+  const nye = mk('2026-12-31', [1, 2, 3, 0, 12], 30);
+  const rec = yearRecap(nye);
+  bad(!rec || rec.total !== 18 || rec.created !== 2 || rec.top !== 'busy', `recap should count 18, 2 new repos, top busy (never the private one), got ${JSON.stringify(rec)}`);
+  bad(yearRecap(mk('2026-12-30', [1], 0)) !== null, 'no recap before 31 December');
+  let recaps = 0, finishes = 0;
+  for (const t of THEMES) {
+    const svg = render(t, nye);
+    if (/class="recap" data-year="2026"/.test(svg)) recaps++;
+    if (/class="finish" data-today="12"/.test(svg)) finishes++;
+    bad(svg.includes('secretid'), `${t.name}: a private repo's id leaked`);
+    if (svg.includes('class="lamp"')) bad(!/class="goal" data-done="17" data-goal="30"/.test(svg), `${t.name}: weekly goal board should read 17/30 (Monday 28th to Thursday 31st)`);
+    bad(!/class="houseno" data-age="333"/.test(svg), `${t.name}: busy is 333 days old on 31 December`);
+  }
+  bad(recaps < THEMES.length - 2 || finishes < THEMES.length - 2, `recap in ${recaps} themes, finish banner in ${finishes} of ${THEMES.length}`);
+  const plain = render(THEMES[0], mk('2026-12-17', [1, 2, 9], 0));
+  bad(/class="recap"|class="finish"|class="goal"/.test(plain), 'no banners or goal board on an ordinary day without a goal');
+  console.log('round 16 checked: recap, finish line, weekly goal, house numbers');
+}
+
 {
   const { layoutCity, PHONE } = await import('./src/render.mjs');
   const { cityMap } = await import('./src/summary.mjs');
