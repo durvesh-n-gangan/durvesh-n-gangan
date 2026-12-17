@@ -1,9 +1,9 @@
 <a href="https://durvesh-n-gangan.github.io/durvesh-n-gangan/">
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="./assets/gitworld/live/gitworld-light-phone-49f0492761.svg">
-  <source media="(max-width: 600px)" srcset="./assets/gitworld/live/gitworld-dark-phone-49f0492761.svg">
-  <source media="(prefers-color-scheme: light)" srcset="./assets/gitworld/live/gitworld-light-af5a6bcb6c.svg">
-  <img alt="durvesh-n-gangan's GitWorld (Winter night): an animated city drawn from their GitHub activity. 14 buildings for the 14 most recently pushed of 17 repositories. 216 contributions in the last year, a 4-day streak, and contributions on 4 of the last 7 days (4 streetlamps lit). 0 open issues, 0 open pull requests. The lights are dimmed until the first contribution of the day. A blimp shows the best streak this year: 4 days. A Ferris wheel has 13 cabins, one per repo created this year. A stadium scoreboard reads 2026: 216, 2025: 0. A clock tower is stopped at 01:13, the time of the last push. This week: 66 of a 30-contribution goal (met). Click to explore it and try other themes." src="./assets/gitworld/live/gitworld-dark-af5a6bcb6c.svg" width="100%">
+  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="./assets/gitworld/live/gitworld-light-phone-4872898e0e.svg">
+  <source media="(max-width: 600px)" srcset="./assets/gitworld/live/gitworld-dark-phone-4872898e0e.svg">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/gitworld/live/gitworld-light-654a5544c7.svg">
+  <img alt="durvesh-n-gangan's GitWorld (Winter night): an animated city drawn from their GitHub activity. 14 buildings for the 14 most recently pushed of 17 repositories. 216 contributions in the last year, a 4-day streak, and contributions on 4 of the last 7 days (4 streetlamps lit). 0 open issues, 0 open pull requests. The lights are dimmed until the first contribution of the day. A blimp shows the best streak this year: 4 days. A Ferris wheel has 13 cabins, one per repo created this year. A stadium scoreboard reads 2026: 216, 2025: 0. A clock tower is stopped at 01:13, the time of the last push. This week: 66 of a 30-contribution goal (met). A sign on AWS_Route53_Clone says it misses you: no push for 37 days. A jogger runs along the pavement for the 4-day streak. Click to explore it and try other themes." src="./assets/gitworld/live/gitworld-dark-654a5544c7.svg" width="100%">
 </picture>
 </a>
 <p align="right"><sub>Click the city to explore it: find a repo, open one, replay my year or try other themes</sub></p>
