@@ -141,6 +141,31 @@ function billboardSpot(ctx) {
   const x = r1(b.x + (b.w - pw) / 2), y = r1(b.y - 6 - ph);
   return (ctx.billboard = { b, weeks, x, y, pw, ph });
 }
+// The contribution billboard's panel and its legs (down to s.legY), drawn
+// apart so the legs can stand behind a name sign.
+export function heatParts(ctx, s) {
+      const { t } = ctx, light = t.mode === 'light';
+      const lv = t.heat || (light ? ['#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39'] : ['#1f2630', '#0e4429', '#006d32', '#26a641', '#39d353']);
+      const panel = t.heatPanel || (light ? '#ffffff' : '#0d1117'), edge = mixColor(panel, 0.35, light ? '#000000' : '#ffffff');
+      const cal = ctx.data.calendar || [];
+      const lastDay = new Date((cal.at(-1)?.date || ctx.data.today) + 'T12:00:00Z');
+      const level = (d) => d.level ?? (d.count <= 0 ? 0 : d.count === 1 ? 1 : d.count <= 3 ? 2 : d.count <= 6 ? 3 : 4);
+      const byDate = new Map(cal.map((d) => [d.date, d]));
+      // Columns are weeks (Sunday at the top), this week on the right.
+      const start = new Date(lastDay.getTime() - (lastDay.getUTCDay() + 7 * (s.weeks - 1)) * 864e5);
+      let o = '';
+      const legs = E('path', { d: `M${r1(s.x + 6)} ${r1(s.y + s.ph)}V${r1(s.legY)}M${r1(s.x + s.pw - 6)} ${r1(s.y + s.ph)}V${r1(s.legY)}`, stroke: edge, 'stroke-width': 1.4 });
+      o += E('rect', { x: s.x, y: s.y, width: s.pw, height: s.ph, rx: 1.5, fill: panel, stroke: edge, 'stroke-width': 0.8 });
+      for (let w = 0; w < s.weeks; w++) for (let r = 0; r < 7; r++) {
+        const day = new Date(start.getTime() + (w * 7 + r) * 864e5), iso = day.toISOString().slice(0, 10);
+        if (day > lastDay) continue;
+        const d = byDate.get(iso), L = d ? level(d) : 0, today = iso === ctx.data.today && L > 0;
+        o += E('rect', { x: r1(s.x + 1.7 + w * 3.4), y: r1(s.y + 1.7 + r * 3.4), width: 2.6, height: 2.6, rx: 0.5, fill: lv[L], ...(today ? { class: 'tw', style: 'animation-duration:2.4s' } : {}) });
+      }
+      return { legs, board: o };
+}
+
+export { billboardSpot };
 export const roofTaken = (ctx, b) => hasCrane(b, ctx.data.today) || billboardSpot(ctx)?.b === b;
 
 export const CRANE_SLOT = '<g class="crane-slot"/>';
@@ -429,6 +454,7 @@ export const FEATURES = {
 
       ctx.signBoxes = signs.map((sp) => sp.box);
       ctx.signPoles = signs.map((sp) => sp.pole);
+      ctx.signs = signs;
       return signs.map((sp, i) => {
         const c = colors[i % colors.length];
         return E('line', { x1: sp.cx, y1: sp.base, x2: sp.cx, y2: sp.top + sp.h, stroke: rod, 'stroke-width': 1.5 }) +
@@ -974,26 +1000,8 @@ export const FEATURES = {
     draw(ctx) {
       const s = billboardSpot(ctx);
       if (!s) return '';
-      const { t } = ctx, light = t.mode === 'light';
-      const lv = t.heat || (light ? ['#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39'] : ['#1f2630', '#0e4429', '#006d32', '#26a641', '#39d353']);
-      const panel = t.heatPanel || (light ? '#ffffff' : '#0d1117'), edge = mixColor(panel, 0.35, light ? '#000000' : '#ffffff');
-      const cal = ctx.data.calendar || [];
-      const lastDay = new Date((cal.at(-1)?.date || ctx.data.today) + 'T12:00:00Z');
-      const level = (d) => d.level ?? (d.count <= 0 ? 0 : d.count === 1 ? 1 : d.count <= 3 ? 2 : d.count <= 6 ? 3 : 4);
-      const byDate = new Map(cal.map((d) => [d.date, d]));
-      // Columns are weeks (Sunday at the top), this week on the right.
-      const start = new Date(lastDay.getTime() - (lastDay.getUTCDay() + 7 * (s.weeks - 1)) * 864e5);
-      let o = '';
-      // legs, then the panel
-      o += E('path', { d: `M${r1(s.x + 6)} ${s.y + s.ph}V${s.b.y}M${r1(s.x + s.pw - 6)} ${s.y + s.ph}V${s.b.y}`, stroke: edge, 'stroke-width': 1.4 });
-      o += E('rect', { x: s.x, y: s.y, width: s.pw, height: s.ph, rx: 1.5, fill: panel, stroke: edge, 'stroke-width': 0.8 });
-      for (let w = 0; w < s.weeks; w++) for (let r = 0; r < 7; r++) {
-        const day = new Date(start.getTime() + (w * 7 + r) * 864e5), iso = day.toISOString().slice(0, 10);
-        if (day > lastDay) continue;
-        const d = byDate.get(iso), L = d ? level(d) : 0, today = iso === ctx.data.today && L > 0;
-        o += E('rect', { x: r1(s.x + 1.7 + w * 3.4), y: r1(s.y + 1.7 + r * 3.4), width: 2.6, height: 2.6, rx: 0.5, fill: lv[L], ...(today ? { class: 'tw', style: 'animation-duration:2.4s' } : {}) });
-      }
-      return E('g', { class: 'heatmap' }, o);
+      const q = heatParts(ctx, { ...s, legY: s.b.y });
+      return E('g', { class: 'heatmap' }, q.legs + q.board);
     },
   },
   ivy: {

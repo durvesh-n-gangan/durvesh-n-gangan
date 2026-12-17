@@ -84,7 +84,7 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Perched birds (every theme) | Perch on the roof of the repo you pushed to most recently (not the profile repo), clear of signs, cranes and flags |
 | Drifting background | The hills and the far skyline drift slowly from side to side |
 | Scooters | One parked outside each repo you committed to yesterday (private ones too), clear of lamps, lights, the meter and the market |
-| Stadium (behind the city, clear of signs and the Ferris wheel) | Its scoreboard shows your contributions so far this year against last year's total. Needs one extra GitHub lookup; without it, no stadium |
+| Stadium (behind the city, clear of signs and the Ferris wheel) | Its scoreboard shows your contributions so far this year against last year's total. Needs one extra GitHub lookup; without it, no stadium. With no clear gap in the skyline, the scoreboard stands on a named roof instead, above that repo's name sign, its legs behind the sign |
 | Rooftops and glass | Rounded water tanks, AC units with fans and vents, stair huts with a lit door; windows catch a faint glint of the sky |
 | Blimp | Your current streak and your best streak this year ("streak 3 · best 9"); "best streak 9" when today's streak is 0. Waits in clear sky; if there's none, no blimp. In pastel-day the drifting banner blimp carries it instead |
 | Clock tower (behind the city) | Hands stopped at the time of your last push, in your `timezone`. Pushes to the profile repo don't count |
@@ -97,7 +97,7 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Rocket on a roof (every theme but mars-colony, whose big rocket means a push) | That repo published a release in the last 7 days |
 | Shooting star | A repo got a new star in the last 14 days |
 | Monsters / ghosts | Open issues on your repos |
-| Billboard on an unnamed roof (every theme) | Your contribution graph for the last 8 to 16 weeks, one square a day, brighter for more contributions. It stands on a private repo's or the profile repo's roof, never on a named one |
+| Billboard (every theme) | Your contribution graph for the last 8 to 16 weeks, one square a day, brighter for more contributions. It stands on a private repo's or the profile repo's roof, never on a named one. It stands on an unnamed roof (a private repo or the profile repo). With none free, it stands above a repo's name sign instead: the sign keeps its size and place, and the billboard's legs run behind it |
 | Ivy on a building (every theme) | Nobody has pushed to that repo for 180 days (6 months) or more; it climbs higher the longer it waits and is gone after your next push |
 | Nothing moves | The visitor's device asks for less motion ("Reduce motion"), so the city stays still |
 | Hills behind the city (every theme) | Your contributions over the past year, one point per week, this week on the right |

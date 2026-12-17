@@ -366,7 +366,22 @@ for (const [name, raw] of Object.entries(fixtures)) {
   }
   // no unnamed roof free: no billboard, and nothing breaks
   const named = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 50, calendar, repos: [repo('fresh', 3)], recent_commits: [], languages: [], private_towers: [] }, { todayISO: today });
-  if (/class="heatmap"/.test(render(THEMES[0], named))) { fails++; console.error('FAIL billboard placed on a named repo'); }
+  let onSign = 0;
+  // ...so it stands above a name sign instead: the panel over the sign,
+  // drawn after it, and its legs drawn before it (behind the name).
+  for (const t of THEMES) {
+    const svg = render(t, named), m = svg.match(/<g class="heatmap"( data-on="sign")?><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/);
+    if (!m) continue;
+    onSign++;
+    if (!m[1]) { fails++; console.error(`FAIL ${t.name}: billboard on a named roof without standing above its sign`); continue; }
+    const [bx, by, bw, bh] = m.slice(2).map(Number), cx = bx + bw / 2, at = svg.indexOf('<g class="heatmap" data-on="sign">');
+    const sign = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)]
+      .find((r) => +r[1] < cx && +r[1] + +r[3] > cx && +r[2] >= by + bh && +r[2] <= by + bh + 6 && r.index !== at);
+    if (!sign) { fails++; console.error(`FAIL ${t.name}: no name sign right under the billboard`); continue; }
+    const legs = svg.indexOf('class="heatmap-legs"');
+    if (!(legs >= 0 && legs < sign.index && sign.index < at)) { fails++; console.error(`FAIL ${t.name}: billboard legs must be behind the sign and the panel in front`); }
+  }
+  if (onSign < THEMES.length / 2) { fails++; console.error(`FAIL billboard stood above a sign in only ${onSign} themes`); }
   console.log('heatmap billboard, ivy and reduced motion checked');
 }
 

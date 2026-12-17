@@ -1,6 +1,6 @@
 // Scene renderer: turns (theme, data) into one standalone animated SVG.
 import { E, anim, pick, rng, hash, textW, twinkle, clamp, esc, r1, view, sx } from './svg.mjs';
-import { FEATURES, GROUNDS, SIGN, roofTaken, CRANE_SLOT } from './features.mjs';
+import { FEATURES, GROUNDS, SIGN, roofTaken, CRANE_SLOT, heatParts, billboardSpot } from './features.mjs';
 import { backdrop } from './backdrops.mjs';
 
 export const H = 260, GY = 210;
@@ -378,7 +378,7 @@ function drawClock(t, ctx) {
   if (!tm || !ctx.city?.length) return '';
   const k = W < 900 ? 0.85 : 1, half = 7 * k, spot = lowSpot(t, ctx, half, 44 * k);
   if (!spot) return '';
-  (ctx.backSpots ||= []).push([spot.cx - half, spot.cx + half]);
+  claimBack(ctx, spot, half, 44 * k + 16);
   const { cx, top } = spot, night = t.mode !== 'light';
   const body = night ? mixHex(t.far, '#ffffff', 0.16) : mixHex(t.far, '#000000', 0.14), edge = mixHex(body, '#ffffff', 0.25), ink = '#2a2f38';
   const y0 = top - 30 * k, fy = top - 21 * k, fr = 5 * k, face = night ? (t.lamp ? mixHex(t.lamp, '#ffffff', 0.55) : '#fff3c4') : '#f6f2e6';
@@ -417,7 +417,7 @@ function drawBlimp(t, ctx) {
   const k = W < 900 ? 0.82 : 1;
   const fs = 4.8 * k, rx = Math.max(30 * k, (text.length * fs * 0.6 + 12) / 2 + 5), ry = 7.5 * k, ds = discs(ctx);
   const bb = ctx.billboard ? [{ x0: ctx.billboard.x, x1: ctx.billboard.x + ctx.billboard.pw, y0: ctx.billboard.y, y1: GY }] : [];
-  const keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...bb];
+  const keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || []), ...bb];
   let best0 = null;
   for (let cy = 44; cy <= 64; cy += 4) for (let cx = rx + 30; cx <= W - rx - 30; cx += 6) {
     const x0 = cx - rx - 14, x1 = cx + rx + 14, y0 = cy - ry - 4, y1 = cy + ry + 7;
@@ -448,8 +448,10 @@ function drawStadium(t, ctx) {
   if (!last || last.year !== year - 1 || !ctx.city?.length) return '';
   const now = (ctx.data.calendar || []).filter((d) => d.date.startsWith(String(year))).reduce((a, d) => a + (d.count || 0), 0);
   const half = 27, spot = lowSpot(t, ctx, half, 40);
-  if (!spot) return '';
-  (ctx.backSpots ||= []).push([spot.cx - half, spot.cx + half]);
+  // No clear gap in the skyline: the scoreboard alone stands on a named roof,
+  // above its name sign (see drawSignBoards).
+  if (!spot) { ctx.scoreLater = { year, now, last: last.total }; return ''; }
+  claimBack(ctx, spot, half, 40);
   const { cx } = spot, top = spot.top, night = t.mode !== 'light';
   const shell = night ? mixHex(t.far, '#ffffff', 0.18) : mixHex(t.far, '#000000', 0.12), rim = mixHex(shell, '#ffffff', 0.3);
   // the bowl's upper rim with its stands, and two floodlight masts
@@ -462,13 +464,71 @@ function drawStadium(t, ctx) {
     if (night) s += E('path', { d: `M${mx - 3} ${top - 24}l-6 20h18l-6 -20z`, fill: t.lamp || '#ffe08a', opacity: 0.1 }) + E('rect', { x: mx - 2.4, y: top - 26.4, width: 4.8, height: 1.8, fill: t.lamp || '#ffe08a' });
   }
   // the scoreboard on legs: this year in the theme's light colour, last year dimmer
-  const bw = 40, bx = cx - bw / 2, by = top - 38, led = t.lamp || '#ffb02e', dim = mixHex(led, '#0b0d10', 0.45);
-  s += E('path', { d: `M${cx - 8} ${by + 15}v${top - by - 15}M${cx + 8} ${by + 15}v${top - by - 15}`, stroke: shell, 'stroke-width': 1 }) +
-    E('rect', { x: bx, y: by, width: bw, height: 15, rx: 1.2, fill: '#0b0d10', stroke: rim, 'stroke-width': 0.6 }) +
-    E('text', { x: bx + 3, y: by + 6.4, 'font-family': 'monospace', 'font-size': 5.6, fill: led }, `${year}`) + E('text', { x: bx + bw - 3, y: by + 6.4, 'font-family': 'monospace', 'font-size': 5.6, fill: led, 'text-anchor': 'end' }, `${now}`) +
-    E('text', { x: bx + 3, y: by + 12.6, 'font-family': 'monospace', 'font-size': 5.6, fill: dim }, `${year - 1}`) + E('text', { x: bx + bw - 3, y: by + 12.6, 'font-family': 'monospace', 'font-size': 5.6, fill: dim, 'text-anchor': 'end' }, `${last.total}`);
+  const bw = 40, bx = cx - bw / 2, by = top - 38;
+  s += E('path', { d: `M${cx - 8} ${by + 15}v${top - by - 15}M${cx + 8} ${by + 15}v${top - by - 15}`, stroke: shell, 'stroke-width': 1 }) + scorePanel(t, bx, by, year, now, last.total, rim);
   return E('g', { class: 'stadium', 'data-now': now, 'data-last': last.total }, s);
 }
+
+// The scoreboard itself: this year in the theme's light colour, last year dimmer.
+function scorePanel(t, bx, by, year, now, last, rim) {
+  const bw = 40, led = t.lamp || '#ffb02e', dim = mixHex(led, '#0b0d10', 0.45);
+  return E('rect', { x: bx, y: by, width: bw, height: 15, rx: 1.2, fill: '#0b0d10', stroke: rim, 'stroke-width': 0.6 }) +
+    E('text', { x: bx + 3, y: by + 6.4, 'font-family': 'monospace', 'font-size': 5.6, fill: led }, `${year}`) + E('text', { x: bx + bw - 3, y: by + 6.4, 'font-family': 'monospace', 'font-size': 5.6, fill: led, 'text-anchor': 'end' }, `${now}`) +
+    E('text', { x: bx + 3, y: by + 12.6, 'font-family': 'monospace', 'font-size': 5.6, fill: dim }, `${year - 1}`) + E('text', { x: bx + bw - 3, y: by + 12.6, 'font-family': 'monospace', 'font-size': 5.6, fill: dim, 'text-anchor': 'end' }, `${last}`);
+}
+
+// Something placed behind the city: its x range for lowSpot, and its box.
+function claimBack(ctx, spot, half, up) {
+  (ctx.backSpots ||= []).push([spot.cx - half, spot.cx + half]);
+  (ctx.boards ||= []).push({ x0: spot.cx - half, x1: spot.cx + half, y0: spot.top - up, y1: spot.top });
+}
+
+// When the contribution billboard finds no unnamed roof, or the scoreboard
+// no gap in the skyline, each stands on a named roof instead: the panel
+// above that repo's name sign (the sign keeps its size and place), its legs
+// running down behind the sign to the roof. The lowest spot that is clear of
+// other signs, the top labels, the sun or moon and anything else up there
+// wins; with none, it's left out.
+const SIGN_LEGS = '<g class="sign-legs"/>';
+function overSign(ctx, bw, bh) {
+  const ds = discs(ctx), keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || [])];
+  let best = null;
+  for (const sp of ctx.signs || []) {
+    const cx = (sp.box.x0 + sp.box.x1) / 2, x0 = cx - bw / 2, x1 = cx + bw / 2, y1 = sp.box.y0 - 3, y0 = y1 - bh;
+    if (y0 < 32 || x0 < 8 || x1 > W - 8) continue;
+    if (keep.some((q) => q !== sp.box && q !== sp.pole && q.x1 > x0 - 2 && q.x0 < x1 + 2 && q.y1 > y0 - 2 && q.y0 < y1 + 1)) continue;
+    if (ds.some((q) => Math.max(x0 - q.x, 0, q.x - x1) ** 2 + Math.max(y0 - q.y, 0, q.y - y1) ** 2 < q.r ** 2)) continue;
+    if (!best || y1 > best.y1) best = { sp, cx, x0, x1, y0, y1, roof: sp.b.y };
+  }
+  if (best) (ctx.boards ||= []).push({ x0: best.x0, x1: best.x1, y0: best.y0, y1: best.y1 });
+  return best;
+}
+function drawSignBoards(t, ctx) {
+  let legs = '', panels = '';
+  const cal = ctx.data.calendar || [];
+  if (ctx.heatOn && !billboardSpot(ctx) && cal.length >= 7 && ctx.signs?.length) {
+    for (const weeks of [12, 10, 8]) {
+      const pw = r1(weeks * 3.4 + 3.4), ph = r1(7 * 3.4 + 3.4), at = overSign(ctx, pw + 4, ph);
+      if (!at) continue;
+      const q = heatParts(ctx, { x: r1(at.cx - pw / 2), y: r1(at.y0), pw, ph, weeks, legY: at.roof });
+      legs += E('g', { class: 'heatmap-legs' }, q.legs);
+      panels += E('g', { class: 'heatmap', 'data-on': 'sign' }, q.board);
+      ctx.billboard = { x: r1(at.cx - pw / 2), y: at.y0, pw };
+      break;
+    }
+  }
+  const sc = ctx.scoreLater;
+  if (sc && ctx.signs?.length) {
+    const at = overSign(ctx, 44, 15);
+    if (at) {
+      const night = t.mode !== 'light', rim = night ? mixHex(t.far, '#ffffff', 0.48) : mixHex(t.far, '#000000', 0.05);
+      legs += E('path', { class: 'score-legs', d: `M${r1(at.cx - 9)} ${r1(at.y1)}V${r1(at.roof)}M${r1(at.cx + 9)} ${r1(at.y1)}V${r1(at.roof)}`, stroke: night ? mixHex(t.far, '#ffffff', 0.3) : mixHex(t.far, '#000000', 0.2), 'stroke-width': 1.1 });
+      panels += E('g', { class: 'stadium', 'data-on': 'sign', 'data-now': sc.now, 'data-last': sc.last }, scorePanel(t, r1(at.cx - 20), r1(at.y0), sc.year, sc.now, sc.last, rim));
+    }
+  }
+  return { legs, panels };
+}
+
 function drawWheel(t, ctx) {
   const year = (ctx.data.today || '').slice(0, 4);
   const made = [...(ctx.data.repos || []), ...(ctx.data.private_towers || [])].filter((r) => !r.profile && !r.fork && (r.created_at || '').slice(0, 4) === year).length;
@@ -477,7 +537,7 @@ function drawWheel(t, ctx) {
   const R0 = W < 900 ? 24 : 32;
   const best = lowSpot(t, ctx, R0, R0 + 4);
   if (!best) return '';
-  (ctx.backSpots ||= []).push([best.cx - R0, best.cx + R0]);
+  claimBack(ctx, best, R0, 2 * R0 + 6);
   const cx = best.cx, cy = r1(best.top - 4), night = t.mode !== 'light';
   const steel = night ? mixHex(t.far, '#ffffff', 0.32) : mixHex(t.far, '#000000', 0.25), lampC = t.lamp || '#ffe08a';
   let legs = E('path', { d: `M${r1(cx - R0 * 0.55)} ${GY}L${cx} ${cy}L${r1(cx + R0 * 0.55)} ${GY}`, stroke: steel, 'stroke-width': 1.6, fill: 'none' });
@@ -833,6 +893,7 @@ function draw(themeIn, data) {
   // Data events every theme shows unless it switches them off.
   const on = (e) => t.events !== false && t.events?.[e] !== false;
   for (const e of EVENTS) if (on(e)) feats.push({ name: e, opts: {} });
+  ctx.heatOn = feats.some((f) => f.name === 'heatmap');
   const layer = (name) => feats.filter((f) => FEATURES[f.name].layer === name).map((f) => FEATURES[f.name].draw(ctx, f.opts)).join('');
   const p = [];
 
@@ -1072,13 +1133,16 @@ function draw(themeIn, data) {
     p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'));
+  p.push(SIGN_LEGS); // legs of boards standing above a name sign, behind it
   p.push(layer('over')); // name signs, above everything that moves
   p.push(drawFlag(t, ctx), drawBirds(t, ctx)); // after the signs, so they can keep out of their way
   // Cranes are sized by where the name signs landed, so they're drawn now,
   // into the spot their layer kept for them.
   const wi = p.indexOf(WHEEL_SLOT);
   if (wi >= 0) p[wi] = drawWheel(t, ctx) + drawStadium(t, ctx) + drawClock(t, ctx);
-  p.push(drawBlimp(t, ctx));
+  const sb = drawSignBoards(t, ctx), li = p.indexOf(SIGN_LEGS);
+  if (li >= 0) p[li] = sb.legs;
+  p.push(sb.panels, drawBlimp(t, ctx));
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 
