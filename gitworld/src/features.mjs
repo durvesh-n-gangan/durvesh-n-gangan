@@ -723,8 +723,13 @@ export const FEATURES = {
           E('rect', { x: -62 - w, y: 57, width: w, height: 18, rx: 3, fill: paper, stroke: ink, 'stroke-width': 1 }) +
           E('text', { x: -62 - w / 2, y: 70, 'text-anchor': 'middle', 'font-family': MONO, 'font-size': 11, fill: ink }, esc(text));
       }
-      g += E('ellipse', { cx: 0, cy: 66, rx: 32, ry: 12, fill }) + E('path', { d: 'M-24 66h48', stroke: stripe, 'stroke-width': 1.5 }) + E('rect', { x: -8, y: 77, width: 16, height: 6, rx: 2, fill: '#6b4a2c' });
-      return E('g', { style: anim('drift', 36, { delay: 12 }) }, g);
+      // Its body carries your streak (the same as the parked streak blimp
+      // other themes get), or a plain stripe with no contributions this year.
+      const st = ctx.streakBlimp;
+      g += E('ellipse', { cx: 0, cy: 66, rx: 32, ry: 12, fill }) + E('rect', { x: -8, y: 77, width: 16, height: 6, rx: 2, fill: '#6b4a2c' }) +
+        (st ? E('rect', { x: -27, y: 61.5, width: 54, height: 9, rx: 2, fill: stripe }) + E('text', { x: 0, y: 68.2, 'text-anchor': 'middle', 'font-family': MONO, 'font-size': 5.4, fill: '#ffffff' }, esc(st.text))
+          : E('path', { d: 'M-24 66h48', stroke: stripe, 'stroke-width': 1.5 }));
+      return E('g', { class: st ? 'blimp' : undefined, 'data-streak': st?.now, 'data-best': st?.best, style: anim('drift', 36, { delay: 12 }) }, g);
     },
   },
   bubbles: {

@@ -86,7 +86,7 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Scooters | One parked outside each repo you committed to yesterday (private ones too), clear of lamps, lights, the meter and the market |
 | Stadium (behind the city, clear of signs and the Ferris wheel) | Its scoreboard shows your contributions so far this year against last year's total. Needs one extra GitHub lookup; without it, no stadium |
 | Rooftops and glass | Rounded water tanks, AC units with fans and vents, stair huts with a lit door; windows catch a faint glint of the sky |
-| Blimp | Your current streak and your best streak this year ("streak 3 · best 9"); "best streak 9" when today's streak is 0. Waits in clear sky; if there's none, no blimp |
+| Blimp | Your current streak and your best streak this year ("streak 3 · best 9"); "best streak 9" when today's streak is 0. Waits in clear sky; if there's none, no blimp. In pastel-day the drifting banner blimp carries it instead |
 | Clock tower (behind the city) | Hands stopped at the time of your last push, in your `timezone`. Pushes to the profile repo don't count |
 | People at desks | In the newest lit windows of each repo you committed to today: one per commit, up to 3 |
 | Rainbow | On the day you contribute again after 3 or more quiet days; a pale moonbow in night themes |

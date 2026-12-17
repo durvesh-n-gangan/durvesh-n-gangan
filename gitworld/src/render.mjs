@@ -405,10 +405,16 @@ export function bestStreak(data) {
   for (const d of data.calendar || []) { if (!d.date.startsWith(y)) continue; run = d.count > 0 ? run + 1 : 0; best = Math.max(best, run); }
   return best;
 }
+export function streakText(data) {
+  const best = bestStreak(data), now = data.streak || 0;
+  return best || now ? { now, best: Math.max(best, now), text: now ? `streak ${now} · best ${Math.max(best, now)}` : `best streak ${best}` } : null;
+}
 function drawBlimp(t, ctx) {
-  const best = bestStreak(ctx.data), now = ctx.data.streak || 0;
-  if (!best) return '';
-  const k = W < 900 ? 0.82 : 1, text = now ? `streak ${now} · best ${Math.max(best, now)}` : `best streak ${best}`;
+  // themes that already fly a blimp carry the streak on it instead
+  const st = streakText(ctx.data);
+  if (!st || t.features.some((f) => (Array.isArray(f) ? f[0] : f) === 'blimp')) return '';
+  const best = st.best, now = st.now, text = st.text;
+  const k = W < 900 ? 0.82 : 1;
   const fs = 4.8 * k, rx = Math.max(30 * k, (text.length * fs * 0.6 + 12) / 2 + 5), ry = 7.5 * k, ds = discs(ctx);
   const bb = ctx.billboard ? [{ x0: ctx.billboard.x, x1: ctx.billboard.x + ctx.billboard.pw, y0: ctx.billboard.y, y1: GY }] : [];
   const keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...bb];
@@ -431,7 +437,7 @@ function drawBlimp(t, ctx) {
     E('text', { x: cx, y: r1(cy + 1.7 * k), 'font-family': 'monospace', 'font-size': r1(fs), fill: '#ffffff', 'text-anchor': 'middle' }, text) +
     E('rect', { x: r1(cx - 5 * k), y: r1(cy + ry - 0.4), width: r1(10 * k), height: r1(3.2 * k), rx: 1, fill: shade });
   if (night) s += E('circle', { cx: r1(cx - rx + 2), cy, r: 0.8, fill: '#ff5a5a', class: 'tw', style: 'animation-duration:2s' });
-  return E('g', { class: 'blimp', 'data-streak': now, 'data-best': Math.max(best, now), style: anim('bob', 7, { timing: 'ease-in-out' }) }, s);
+  return E('g', { class: 'blimp', 'data-streak': now, 'data-best': best, style: anim('bob', 7, { timing: 'ease-in-out' }) }, s);
 }
 
 // A stadium behind the city with a scoreboard: your contributions so far
@@ -822,6 +828,7 @@ function draw(themeIn, data) {
   // Things that cross the whole picture travel the narrower width too.
   const css0 = W === 900 ? [] : [`@keyframes tram{from{transform:translateX(${W + 20}px)}to{transform:translateX(-200px)}}`, `@keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(${W + 260}px)}}`, `@keyframes carL{from{transform:translateX(-80px)}to{transform:translateX(${W + 80}px)}}`, `@keyframes carR{from{transform:translateX(${W + 80}px)}to{transform:translateX(-80px)}}`];
   const ctx = { t, R, data, city, windows: [], defs: [], css: css0, skyAt: (y) => t.sky[clamp(Math.floor((y / GY) * t.sky.length), 0, t.sky.length - 1)] };
+  ctx.streakBlimp = streakText(data);
   const feats = t.features.map((f) => (Array.isArray(f) ? { name: f[0], opts: f[1] || {} } : { name: f, opts: {} }));
   // Data events every theme shows unless it switches them off.
   const on = (e) => t.events !== false && t.events?.[e] !== false;
