@@ -94,6 +94,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Finish-line banner | A chequered banner between two lamps on a day of 10 or more contributions |
 | Weekly goal board (on the pavement) | Set `"weekly_goal": 30` in the config: a board fills with this week's contributions, Monday to today, and reads "goal met" once you reach it. No goal, no board |
 | House numbers | A small plate under each roof with the repo's age in days |
+| Neon NEW sign | On each repo created in the last 7 days |
+| "Misses you" sign | On one repo: the busiest of the past year that you haven't pushed to for 21 to 179 days, with the days since your last push. Private repos get it too, never named |
+| Chai stall (on the pavement) | One cup per contribution today, up to 8; the kettle steams once you've made one |
+| Joggers (on the pavement) | While your streak lasts: 1 jogger, 2 from 7 days, 3 from 14 days; the longer the streak, the faster they run |
 | Subway | Runs in a tunnel cut away under the street: one carriage per repo you pushed to in the last 7 days (up to 8; the profile repo doesn't count, since the bot pushes to it every hour). The more you contributed in the last 7 days, the faster it runs. No pushes this week, no train |
 | Departure board (on the subway tunnel's wall) | Lists the public repos you pushed to today; private ones only as a count ("+2 private"), never by name. "none yet today" otherwise |
 | Giant monster behind the skyline (every theme) | Your repos have 8 or more open issues between them |

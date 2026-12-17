@@ -597,7 +597,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
   {
     const names = ['alpha-service-platform', 'beta', 'gamma-ui-kit', 'delta', 'epsilon-lab', 'zeta-data-pipeline', 'eta-notes', 'theta', 'iota-api', 'kappa-mobile-app', 'lambda-x', 'mu', 'nu-tools', 'xi'];
     const raw = demoRaw('2026-12-17');
-    raw.repos = names.map((name, i) => ({ name, stars: i, size_kb: 1500 + i * 900, pushed_at: D('2026-12-17', i) + 'T09:00:00Z', created_at: '2026-0' + (1 + (i % 9)) + '-01T00:00:00Z', language: 'Python', language_color: '#3572A5', open_issues: i % 3, ci: i % 2 ? 'pass' : null, commit_days: [[D('2026-12-17', 1), 1]] }));
+    raw.repos = names.map((name, i) => ({ name, stars: i, size_kb: 1500 + i * 900, pushed_at: D('2026-12-17', i) + 'T09:00:00Z', created_at: i % 4 ? '2026-0' + (1 + (i % 9)) + '-01T00:00:00Z' : D('2026-12-17', i % 8) + 'T00:00:00Z', language: 'Python', language_color: '#3572A5', open_issues: i % 3, ci: i % 2 ? 'pass' : null, commit_days: [[D('2026-12-17', 1), 1]] }));
     raw.last_year = { year: 2025, total: 99 };
     const d = derive(raw, { todayISO: '2026-12-17' }); d.weekly_goal = 20;
     scen.allPublic = d;
@@ -610,7 +610,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j];
       if (ownSign(a, b) || ownSign(b, a)) continue;
-      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['lamp', 'house no', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
+      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['lamp', 'house no', 'new sign', 'misses you', 'chai', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
       if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
       const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
       if (ox > 0.4 && oy > 0.4) {
@@ -705,6 +705,47 @@ for (const [name, raw] of Object.entries(fixtures)) {
   if (!card.includes("a&lt;b's GitWorld") || card.includes('a<b')) { fails++; console.error('FAIL preview card does not escape the name'); }
   if (!card.includes('width="1120" height="324"') || !card.includes('animation-play-state:paused')) { fails++; console.error('FAIL preview card city is not sized and stilled'); }
   console.log('phone version and link preview card checked');
+}
+
+// Round 18: a NEW sign on repos created this week, one "misses you" sign on
+// the busiest repo gone quiet for 3 weeks, a chai stall with a cup per
+// contribution today, joggers while the streak lasts.
+{
+  const R18 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const raw = demoRaw('2026-12-17');
+  const ago = (k) => new Date(Date.parse('2026-12-17T12:00:00Z') - k * 864e5).toISOString();
+  raw.repos[0].created_at = ago(3);
+  raw.repos[1].created_at = ago(30);
+  // web-app (40 days quiet) and cli-tool (70 days quiet): the busier one gets the sign
+  raw.repos[4].commit_days = [[ago(45).slice(0, 10), 5], [ago(41).slice(0, 10), 4]];
+  raw.repos[5].commit_days = [[ago(75).slice(0, 10), 2], [ago(71).slice(0, 10), 2]];
+  raw.calendar.at(-1).count = 11;
+  const d = derive(raw, { todayISO: '2026-12-17' });
+  const city = R18.layoutCity(d);
+  bad(R18.missedRepo(city)?.repo.name !== 'web-app', 'misses-you should pick web-app, got ' + R18.missedRepo(city)?.repo.name);
+  bad(R18.chaiCups(d) !== 8, 'chai cups cap at 8');
+  bad(R18.chaiCups({ ...d, calendar: d.calendar.map((c) => (c.date === d.today ? { ...c, count: 0 } : c)) }) !== 0, 'no cups before the first contribution');
+  bad(JSON.stringify(R18.joggers({ streak: 0 })) !== 'null' || R18.joggers({ streak: 3 }).n !== 1 || R18.joggers({ streak: 9 }).n !== 2 || R18.joggers({ streak: 20 }).n !== 3, 'jogger count by streak');
+  bad(!(R18.joggers({ streak: 20 }).dur < R18.joggers({ streak: 2 }).dur), 'joggers run faster on a longer streak');
+  let news = 0, missed = 0, chai = 0, jog = 0;
+  for (const t of THEMES) for (const opts of [{}, { width: 420 }]) {
+    const svg = render(t, d, opts);
+    if (/class="newsign"/.test(svg)) news++;
+    const m = svg.match(/class="missed" data-days="(\d+)"/);
+    if (m) { missed++; bad(m[1] !== '40', `${t.name}: misses-you days ${m[1]}`); }
+    bad((svg.match(/class="newsign"/g) || []).length > 1, `${t.name}: only portfolio is new`);
+    const c = svg.match(/class="chai" data-cups="(\d+)"/);
+    if (c) { chai++; bad(c[1] !== '8', `${t.name}: chai cups ${c[1]}`); }
+    if (/class="joggers" data-n="1"/.test(svg)) jog++;
+  }
+  const N = THEMES.length * 2;
+  bad(news < N - 4, `NEW sign in only ${news}/${N}`);
+  // (the phone city keeps only the most recently pushed repos, so a quiet one is often not on it)
+  bad(missed < THEMES.length - 2, `misses-you sign in only ${missed}/${N}`);
+  bad(chai < THEMES.filter((t) => t.road !== false).length, `chai stall in only ${chai}`);
+  bad(jog < N - 6, `joggers in only ${jog}/${N}`);
+  console.log(`round 18 checked: NEW ${news}, misses you ${missed}, chai ${chai}, joggers ${jog} of ${N}`);
 }
 
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };

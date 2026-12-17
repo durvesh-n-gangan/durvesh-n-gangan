@@ -67,6 +67,7 @@ const CSS = `
 @keyframes fogm{from{transform:translateX(-120px)}to{transform:translateX(160px)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes tram{from{transform:translateX(920px)}to{transform:translateX(-200px)}}
+@keyframes steam{0%{transform:translate(0,0) scale(.6);opacity:.75}100%{transform:translate(1.5px,-7px) scale(1.5);opacity:0}}
 @keyframes stomp{from{transform:translateX(-10px)}to{transform:translateX(10px)}}
 `;
 
@@ -203,6 +204,14 @@ function extras(data) {
   const w = weekProgress(data);
   if (w) out.push(`This week: ${w.done} of a ${w.goal}-contribution goal${w.met ? ' (met)' : ''}.`);
   if (quietGap(data) >= 3) out.push('A rainbow marks the first contribution after a quiet spell.');
+  const T = Date.parse((data.today || '2000-01-01') + 'T12:00:00Z');
+  const fresh = [...(data.repos || []), ...(data.private_towers || [])].filter((r) => !r.profile && !r.fork && r.created_at && T - Date.parse(r.created_at) <= 7.5 * 864e5).length;
+  if (fresh) out.push(`A neon NEW sign hangs on ${plural(fresh, 'repo')} created this week.`);
+  const mb = missedRepo(layoutCity(data), yearRecap(data) || todayN >= 10 ? 133 : 155);
+  if (mb) out.push(`A sign on ${mb.repo.private ? 'a private repo' : mb.repo.name} says it misses you: no push for ${mb.repo.days_since_push} days.`);
+  if (todayN) out.push(`A chai stall has poured ${plural(chaiCups(data), 'cup')}, one per contribution today.`);
+  const jg = joggers(data);
+  if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   return out.length ? ' ' + out.join(' ') : '';
 }
 
@@ -867,6 +876,97 @@ function drawSignals(t, ctx) {
   }).join('');
 }
 
+// A repo you'd been working on that has gone quiet for 3 weeks or more (but
+// not yet the 6 months that bring ivy): the busiest such repo of the past
+// year gets a little sign on its wall, "misses you", with the days since
+// your last push. Only one, so it reads as a nudge rather than a scolding.
+export function missedRepo(city, top = 155) {
+  let best = null, bn = 0;
+  for (const b of city) {
+    const r = b.repo, d = r?.days_since_push;
+    if (!r || r.profile || r.fork || b.small || b.w < 24 || b.y > top - 16 || d == null || d < 21 || d >= 180) continue;
+    const n = r.day_counts ? Object.values(r.day_counts).reduce((a, c) => a + c, 0) : 3;
+    if (n < 3) continue;
+    if (n > bn || (n === bn && d < best.repo.days_since_push)) { best = b; bn = n; }
+  }
+  return best;
+}
+
+// A chai stall on the pavement pours one cup for every contribution you've
+// made today (up to 8); its kettle steams once you've made one. It stands in
+// a free stretch of pavement, clear of everything already there.
+const monsterXs = (t, ctx) => {
+  if (!t.monster) return [];
+  const R = rng(hash('mon:' + ctx.data.username));
+  return Array.from({ length: Math.min(6, ctx.data.issues || 0) }, (_, m) => { const x = r1(sx(60 + m * 140 + R() * 60)); R(); return x; });
+};
+export function chaiCups(data) {
+  return Math.min(8, (data.calendar || []).find((d) => d.date === data.today)?.count || 0);
+}
+function drawChai(t, ctx) {
+  const STREET = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post']);
+  const busy = (ctx.placed || []).filter((q) => STREET.has(q.kind) && q.y1 > 200).map((q) => [q.x0 - 3, q.x1 + 3]);
+  for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
+  const want = W * 0.42;
+  let x = null;
+  for (let d = 0; d < W && x == null; d += 4) for (const c of [want - d, want + d]) {
+    if (c < 14 || c > W - 14) continue;
+    if (!busy.some(([a, b]) => c + 13.5 > a && c - 13.5 < b)) { x = r1(c); break; }
+  }
+  if (x == null) return '';
+  const cups = chaiCups(ctx.data), tyre = '#1b1f24';
+  const cart = t.crisp ? t.win[0] : t.mode === 'light' ? '#1f8a7a' : '#2a9d8f', wood = t.crisp ? mixHex(t.win[0], '#000000', 0.5) : '#7a5232', metal = '#c3c9d2';
+  let s = E('rect', { x: x - 9, y: 213.4, width: 18, height: 5.4, rx: 0.6, fill: cart }) +
+    E('text', { x, y: 217.5, 'font-family': 'monospace', 'font-size': 3.6, 'font-weight': 700, fill: '#fff6e0', 'text-anchor': 'middle' }, 'chai') +
+    E('rect', { x: x - 9.6, y: 212.5, width: 19.2, height: 1, rx: 0.3, fill: wood }) +
+    E('circle', { cx: x - 6, cy: 219.3, r: 1.3, fill: tyre }) + E('circle', { cx: x + 6, cy: 219.3, r: 1.3, fill: tyre }) +
+    // a stove with the kettle on it
+    E('rect', { x: x - 8.2, y: 211.3, width: 4.8, height: 1.2, fill: '#3a3f47' }) +
+    E('path', { d: `M${r1(x - 8)} 211.3q0-3.2 2.2-3.2t2.2 3.2zM${r1(x - 3.9)} 209.9l1.5-1.6`, fill: metal, stroke: metal, 'stroke-width': 0.6 }) +
+    E('circle', { cx: r1(x - 5.8), cy: 207.8, r: 0.45, fill: metal });
+  if (cups) {
+    let cup = '', tea = '';
+    for (let k = 0; k < cups; k++) { const cx = r1(x - 1.2 + k * 1.35); cup += `M${cx} 212.5v-1.5h1v1.5z`; tea += `M${cx} 211h1v0.35h-1z`; }
+    s += E('path', { d: cup, fill: '#f4efe6' }) + E('path', { d: tea, fill: '#b5743c' });
+    if (t.mode !== 'light') s += E('rect', { x: x - 8.2, y: 211.9, width: 4.8, height: 0.5, fill: '#ff8a3d', opacity: 0.9 });
+    for (let k = 0; k < 3; k++) s += E('circle', { cx: r1(x - 2.2 + k * 0.6), cy: 207.4, r: 0.9, fill: '#ffffff', opacity: 0.6, style: `transform-box:fill-box;transform-origin:center;animation:steam 2.2s ease-out infinite;animation-delay:-${r1(k * 0.73)}s` });
+  }
+  // drawn at 1.35 times its plan size, standing on the pavement
+  mark(ctx, 'chai', x - 13.5, 192, x + 13.5, 221);
+  return E('g', { class: 'chai', 'data-cups': cups, transform: `translate(${r1(x * -0.35)} ${r1(220.6 * -0.35)}) scale(1.35)` }, s);
+}
+
+// Joggers run along the pavement while your streak lasts: one for a streak
+// of a day or more, two from a week, three from two weeks. The longer the
+// streak, the faster they run. They run the other way from you.
+export function joggers(data) {
+  const k = data.streak || 0;
+  return k > 0 ? { n: k >= 14 ? 3 : k >= 7 ? 2 : 1, dur: r1(clamp(34 - k, 14, 33)) } : null;
+}
+function drawJoggers(t, ctx) {
+  const j = joggers(ctx.data);
+  if (!j || !t.hero) return '';
+  const shirts = t.crisp ? t.win : ['#ff6b6b', '#4dabf7', '#ffd43b'], skins = t.heroStyle === 'astronaut' ? ['#e6ebf2'] : ['#8d5524', '#c68642', '#e0ac69'];
+  let s = '';
+  for (let i = 0; i < j.n; i++) {
+    const shirt = shirts[(i + 1) % shirts.length], skin = skins[i % skins.length], shorts = '#2b2f36', shoe = '#f4f6fb', back = mixHex(skin, '#000000', 0.25);
+    const sw = (o, name, dir, inner) => E('g', { style: `transform-box:view-box;transform-origin:0.2px ${o}px;animation:${name} .28s ease-in-out infinite alternate${dir ? '-reverse' : ''}` }, inner);
+    const leg = (col, dir) => sw(211.6, 'leg', dir, E('path', { d: 'M0.2 211.6l2 3.6l-2 3.9h1.8', stroke: col, 'stroke-width': 1.7, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }) +
+      E('path', { d: 'M-0.4 220.2h2.6', stroke: shoe, 'stroke-width': 1.2, 'stroke-linecap': 'round' }));
+    const arm = (col, dir) => sw(205.4, 'arm', dir, E('path', { d: 'M0.6 205.4l-1.2 2.8l2.9 -0.9', stroke: col, 'stroke-width': 1.3, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    // leaning into the run from the hips
+    const upper = E('path', { d: 'M-1.8 205.8q0.4-2.6 2.6-2.4h0.8q2 0.3 1.8 2.6l-0.8 5h-4.6z', fill: shirt }) +
+      E('circle', { cx: 1.6, cy: 200.6, r: 2.4, fill: skin }) + E('path', { d: 'M-0.8 200.6a2.4 2.4 0 0 1 4.7 -0.7q-2.4 -0.4 -4.7 0.7z', fill: shorts }) +
+      E('circle', { cx: 3, cy: 200.3, r: 0.3, fill: shorts });
+    let f = leg(back, 1) + E('g', { transform: 'rotate(12 0.2 211)' }, arm(back, 0) + upper + arm(skin, 1)) +
+      E('rect', { x: -2.4, y: 210.2, width: 4.8, height: 2.4, rx: 0.6, fill: shorts }) + leg(skin, 0);
+    // drawn facing right, flipped to run left
+    f = E('g', { transform: 'scale(-1 1)' }, E('g', { style: anim('step', 0.28, { timing: 'ease-in-out' }) }, f));
+    s += E('g', { style: anim('carR', j.dur, { delay: r1((i * j.dur) / j.n + 2.3) }) }, f);
+  }
+  return E('g', { class: 'joggers', 'data-n': j.n, 'data-dur': j.dur }, s);
+}
+
 // The walker is you: they stroll in from the left, go into the building of
 // the repo you pushed to most recently (its door lights up while you're
 // inside), come back out and walk off to the right. Your profile repo is
@@ -1141,6 +1241,9 @@ function draw(themeIn, data) {
   // stay dimmed and don't glow; once you contribute, every light comes on.
   const todayN = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
   const asleep = (ctx.asleep = on('lights') && todayN === 0);
+  // the plaque hangs above the street lamps' heads, and above the street
+  // banners on days they're up
+  const plaqueTop = yearRecap(data) || todayN >= 10 ? 133 : 155, missed = missedRepo(city, plaqueTop);
   for (const b of city) {
     b.fill = t.buildings === 'language' ? (b.repo?.language_color || pick(R, t.fillers)) : pick(R, t.buildings);
     p.push(E('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: b.fill }));
@@ -1216,6 +1319,27 @@ function draw(themeIn, data) {
         p.push(E('g', { class: 'houseno', 'data-age': age }, E('rect', { x: px, y: r1(b.y + 2), width: pw, height: 5.4, rx: 0.8, fill: plate }) +
           E('text', { x: r1(px + pw / 2), y: r1(b.y + 6.3), 'font-family': 'monospace', 'font-size': 5, fill: ink, 'text-anchor': 'middle' }, age)));
       }
+      // A neon NEW sign on a repo created in the last 7 days, top right of
+      // its front (under the house number if the building is narrow).
+      if (born && b.repo && !b.repo.profile && !b.repo.fork && todayMs - born <= 7.5 * DAY && b.w >= 18) {
+        // (just below the roof line, clear of snow on the roof and the house number)
+        const nw = 17, nx = r1(Math.max(b.x + 2, b.x + b.w - 4 - nw)), ny = r1(b.y + 9);
+        const neon = t.mode === 'light' ? '#e5484d' : t.crisp ? t.beacon || t.win[0] : '#ff4fd8';
+        mark(ctx, 'new sign', nx, ny, nx + nw, ny + 8);
+        p.push(E('g', { class: 'newsign', ...(t.mode === 'light' ? {} : { style: anim('neon', 4.2, { delay: DR() * 4 }) }) },
+          E('rect', { x: nx, y: ny, width: nw, height: 8, rx: 1.2, fill: t.mode === 'light' ? '#ffffff' : '#140a1e', stroke: neon, 'stroke-width': 0.7 }) +
+          E('text', { x: r1(nx + nw / 2), y: r1(ny + 6.1), 'font-family': 'monospace', 'font-size': 6, 'font-weight': 700, fill: neon, 'text-anchor': 'middle' }, 'NEW')));
+      }
+      if (b === missed) {
+        const d = b.repo.days_since_push, mw = Math.min(30, b.w - 4), fs = r1(Math.min(4.2, (mw - 3) / 6)), mh = r1(fs * 2.6), cx = r1(b.x + b.w / 2), my = r1(clamp(b.y + (GY - b.y) * 0.35, b.y + 16, plaqueTop));
+        const paper = t.crisp ? t.win[t.win.length - 1] : '#f4efe6', ink = t.crisp ? t.win[0] : '#3a2a1a', nail = mixHex(b.fill, '#000000', 0.5);
+        mark(ctx, 'misses you', cx - mw / 2, my - 5, cx + mw / 2, my + mh);
+        p.push(E('g', { class: 'missed', 'data-days': d },
+          E('path', { d: `M${r1(cx - mw / 2 + 4)} ${my}L${cx} ${r1(my - 4.4)}L${r1(cx + mw / 2 - 4)} ${my}`, stroke: nail, 'stroke-width': 0.4, fill: 'none' }) + E('circle', { cx, cy: r1(my - 4.4), r: 0.6, fill: nail }) +
+          E('rect', { x: r1(cx - mw / 2), y: my, width: mw, height: mh, rx: 1, fill: paper, stroke: mixHex(paper, '#000000', 0.3), 'stroke-width': 0.4 }) +
+          E('text', { x: cx, y: r1(my + fs * 1.1), 'font-family': 'monospace', 'font-size': fs, fill: ink, 'text-anchor': 'middle' }, 'misses you') +
+          E('text', { x: cx, y: r1(my + fs * 2.2), 'font-family': 'monospace', 'font-size': fs, 'font-weight': 700, fill: '#c0392b', 'text-anchor': 'middle' }, `${d} days`)));
+      }
       if (rich || released(b.repo)) {
         // A ledge along the roof, and maybe a water tank, AC units or a
         // stair hut on the roof's left side (the centre holds the name sign's
@@ -1288,7 +1412,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawWalker(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'));
   p.push(yearEndFireworks(t, ctx), BANNER_SLOT); // street banners go in once the signs are placed
