@@ -330,18 +330,108 @@ const WHEEL_SLOT = '<g class="wheel-slot"/>';
 // The spot behind the city where the skyline is lowest, for something
 // `half` wide that rises `up` above the roofs: clear of name signs, the sun
 // or moon, and anything already placed there.
+// Where the sun, moon or planet actually landed (with their glow).
+const discs = (ctx) => Object.entries(ctx.spots || {}).filter(([, q]) => q && !q.none && q.r).map(([k, q]) => ({ x: q.x, y: q.y, r: q.r * (k === 'planet' ? 2.8 : 1.9) + 4 }));
 function lowSpot(t, ctx, half, up) {
-  const disc = t.features.map((f) => (Array.isArray(f) ? f : [f, {}])).find(([k]) => k === 'sun' || k === 'moon' || k === 'planet');
-  const avoid = disc ? sx(disc[1]?.x ?? 120) : null;
+  const ds = discs(ctx);
   let best = null;
   for (let cx = half + 20; cx <= W - half - 20; cx += 6) {
-    if (avoid != null && Math.abs(cx - avoid) < half + 34) continue;
+    if (ds.some((q) => Math.abs(cx - q.x) < half + q.r)) continue;
     if ((ctx.backSpots || []).some(([a, b]) => cx + half > a - 8 && cx - half < b + 8)) continue;
     const top = Math.min(...ctx.city.filter((b) => b.x < cx + half && b.x + b.w > cx - half).map((b) => b.y), GY);
-    if ((ctx.signBoxes || []).some((q) => q.x1 > cx - half - 2 && q.x0 < cx + half + 2 && q.y1 > top - up - 2 && q.y0 < top)) continue;
+    if ([...(ctx.signBoxes || []), ...(ctx.signPoles || [])].some((q) => q.x1 > cx - half - 2 && q.x0 < cx + half + 2 && q.y1 > top - up - 2 && q.y0 < top)) continue;
     if (!best || top > best.top) best = { cx, top };
   }
   return best;
+}
+
+// A rainbow over the city on the day you contribute again after 3 or more
+// quiet days (a pale moonbow in night themes). Only on that one day.
+export function quietGap(data) {
+  const cal = data.calendar || [], i = cal.findIndex((d) => d.date === data.today);
+  if (i < 0 || !(cal[i].count > 0)) return 0;
+  let gap = 0;
+  for (let j = i - 1; j >= 0 && !(cal[j].count > 0); j--) gap++;
+  return gap;
+}
+function drawRainbow(t, ctx) {
+  const gap = quietGap(ctx.data);
+  if (gap < 3) return '';
+  const night = t.mode !== 'light', cx = r1(W * 0.6), cy = GY + 50, r0 = W < 900 ? 150 : 200, bw = W < 900 ? 2.6 : 3.2;
+  const bands = t.crisp ? t.win.slice(0, 4) : ['#ff5a5a', '#ffa64d', '#ffe066', '#6fdc6f', '#5aa9ff', '#9b7bff'].map((c) => (night ? mixHex(c, '#ffffff', 0.6) : c));
+  let s = '';
+  bands.forEach((c, k) => { const r = r0 - k * bw; s += E('path', { d: `M${r1(cx - r)} ${cy}A${r} ${r} 0 0 1 ${r1(cx + r)} ${cy}`, stroke: c, 'stroke-width': bw + 0.2, fill: 'none' }); });
+  return E('g', { class: 'rainbow', 'data-gap': gap, opacity: t.crisp ? 0.5 : night ? 0.16 : 0.34 }, s);
+}
+
+// A clock tower behind the city, its hands stopped at the time of your last
+// push (in your timezone). Pushes to the profile repo don't count.
+export function lastPushTime(data) {
+  const all = [...(data.repos || []), ...(data.private_towers || [])].filter((r) => !r.fork && !r.profile && r.pushed_at);
+  if (!all.length) return null;
+  const at = new Date(Math.max(...all.map((r) => Date.parse(r.pushed_at))));
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: data.timezone || 'UTC', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at).split(':').map(Number);
+  return { h, m };
+}
+function drawClock(t, ctx) {
+  const tm = lastPushTime(ctx.data);
+  if (!tm || !ctx.city?.length) return '';
+  const k = W < 900 ? 0.85 : 1, half = 7 * k, spot = lowSpot(t, ctx, half, 44 * k);
+  if (!spot) return '';
+  (ctx.backSpots ||= []).push([spot.cx - half, spot.cx + half]);
+  const { cx, top } = spot, night = t.mode !== 'light';
+  const body = night ? mixHex(t.far, '#ffffff', 0.16) : mixHex(t.far, '#000000', 0.14), edge = mixHex(body, '#ffffff', 0.25), ink = '#2a2f38';
+  const y0 = top - 30 * k, fy = top - 21 * k, fr = 5 * k, face = night ? (t.lamp ? mixHex(t.lamp, '#ffffff', 0.55) : '#fff3c4') : '#f6f2e6';
+  const hand = (deg, len, w) => { const a = (deg - 90) * Math.PI / 180; return E('path', { d: `M${r1(cx)} ${r1(fy)}l${r1(Math.cos(a) * len)} ${r1(Math.sin(a) * len)}`, stroke: ink, 'stroke-width': w, 'stroke-linecap': 'round' }); };
+  let s = E('rect', { x: r1(cx - 6 * k), y: r1(y0), width: r1(12 * k), height: r1(top - y0 + 8), fill: body }) +
+    E('rect', { x: r1(cx - 7 * k), y: r1(y0 - 1.5 * k), width: r1(14 * k), height: r1(2 * k), rx: 0.4, fill: edge }) +
+    E('path', { d: `M${r1(cx - 6 * k)} ${r1(y0 - 1.5 * k)}L${r1(cx)} ${r1(y0 - 12 * k)}L${r1(cx + 6 * k)} ${r1(y0 - 1.5 * k)}z`, fill: edge }) +
+    E('path', { d: `M${r1(cx)} ${r1(y0 - 12 * k)}v${r1(-3 * k)}`, stroke: edge, 'stroke-width': 0.7 }) +
+    E('path', { d: `M${r1(cx - 2.2 * k)} ${r1(top - 10 * k)}h${r1(4.4 * k)}v${r1(6 * k)}h${r1(-4.4 * k)}z`, fill: mixHex(body, '#000000', 0.3) });
+  if (night) s += E('circle', { cx, cy: r1(fy), r: r1(fr + 2.4), fill: face, opacity: 0.18 });
+  s += E('circle', { cx, cy: r1(fy), r: r1(fr), fill: face, stroke: edge, 'stroke-width': 0.8 });
+  for (let q = 0; q < 12; q += 3) { const a = q * 30 * Math.PI / 180; s += E('path', { d: `M${r1(cx + Math.sin(a) * fr * 0.78)} ${r1(fy - Math.cos(a) * fr * 0.78)}L${r1(cx + Math.sin(a) * fr * 0.95)} ${r1(fy - Math.cos(a) * fr * 0.95)}`, stroke: ink, 'stroke-width': 0.5 }); }
+  s += hand(((tm.h % 12) + tm.m / 60) * 30, fr * 0.52, 0.9) + hand(tm.m * 6, fr * 0.8, 0.6) + E('circle', { cx, cy: r1(fy), r: 0.5, fill: ink });
+  const hh = String(tm.h).padStart(2, '0'), mm = String(tm.m).padStart(2, '0');
+  return E('g', { class: 'clock', 'data-time': `${hh}:${mm}` }, s);
+}
+
+// A blimp in the sky with your streak and your best streak this year. It
+// waits in a patch of sky clear of the name signs, the labels and the moon,
+// and bobs gently. No contributions this year, no blimp.
+export function bestStreak(data) {
+  const y = (data.today || '').slice(0, 4);
+  let best = 0, run = 0;
+  for (const d of data.calendar || []) { if (!d.date.startsWith(y)) continue; run = d.count > 0 ? run + 1 : 0; best = Math.max(best, run); }
+  return best;
+}
+function drawBlimp(t, ctx) {
+  const best = bestStreak(ctx.data), now = ctx.data.streak || 0;
+  if (!best) return '';
+  const k = W < 900 ? 0.82 : 1, text = now ? `streak ${now} · best ${Math.max(best, now)}` : `best streak ${best}`;
+  const fs = 4.8 * k, rx = Math.max(30 * k, (text.length * fs * 0.6 + 12) / 2 + 5), ry = 7.5 * k, ds = discs(ctx);
+  const bb = ctx.billboard ? [{ x0: ctx.billboard.x, x1: ctx.billboard.x + ctx.billboard.pw, y0: ctx.billboard.y, y1: GY }] : [];
+  const keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...bb];
+  let best0 = null;
+  for (let cy = 44; cy <= 64; cy += 4) for (let cx = rx + 30; cx <= W - rx - 30; cx += 6) {
+    const x0 = cx - rx - 14, x1 = cx + rx + 14, y0 = cy - ry - 4, y1 = cy + ry + 7;
+    if (ds.some((q) => Math.max(x0 - q.x, 0, q.x - x1) ** 2 + Math.max(y0 - q.y, 0, q.y - y1) ** 2 < q.r ** 2)) continue;
+    if (keep.some((q) => q.x1 > x0 && q.x0 < x1 && q.y1 > y0 && q.y0 < y1)) continue;
+    if ((ctx.city || []).some((b) => b.x < x1 && b.x + b.w > x0 && b.y - 26 < y1)) continue;
+    const score = cy * 4 + Math.abs(cx - W * 0.42) / 8;
+    if (!best0 || score < best0.score) best0 = { cx, cy, score };
+  }
+  if (!best0) return '';
+  const { cx, cy } = best0, night = t.mode !== 'light';
+  const hull = t.crisp ? t.win[0] : night ? '#c9ced8' : '#eef0f4', shade = mixHex(hull, '#000000', 0.25), band = t.crisp ? t.win[t.win.length - 1] : '#d6453d';
+  let s = E('path', { d: `M${r1(cx + rx - 4)} ${r1(cy)}l${r1(9 * k)} ${r1(-6 * k)}v${r1(12 * k)}z`, fill: shade }) +
+    E('ellipse', { cx, cy, rx: r1(rx), ry: r1(ry), fill: hull }) +
+    E('path', { d: `M${r1(cx - rx + 3)} ${r1(cy + ry * 0.45)}q${r1(rx - 3)} ${r1(ry * 0.8)} ${r1(2 * rx - 6)} 0`, stroke: shade, 'stroke-width': 0.8, fill: 'none' }) +
+    E('rect', { x: r1(cx - rx + 5), y: r1(cy - 3.6 * k), width: r1(2 * rx - 10), height: r1(7.2 * k), rx: 1, fill: band }) +
+    E('text', { x: cx, y: r1(cy + 1.7 * k), 'font-family': 'monospace', 'font-size': r1(fs), fill: '#ffffff', 'text-anchor': 'middle' }, text) +
+    E('rect', { x: r1(cx - 5 * k), y: r1(cy + ry - 0.4), width: r1(10 * k), height: r1(3.2 * k), rx: 1, fill: shade });
+  if (night) s += E('circle', { cx: r1(cx - rx + 2), cy, r: 0.8, fill: '#ff5a5a', class: 'tw', style: 'animation-duration:2s' });
+  return E('g', { class: 'blimp', 'data-streak': now, 'data-best': Math.max(best, now), style: anim('bob', 7, { timing: 'ease-in-out' }) }, s);
 }
 
 // A stadium behind the city with a scoreboard: your contributions so far
@@ -792,7 +882,7 @@ function draw(themeIn, data) {
   // enlarged, so their edges never show).
   const drift = (name, dur, inner) => (inner ? E('g', { class: 'drift', style: `transform-box:fill-box;transform-origin:50% 100%;animation:${name} ${dur}s ease-in-out infinite alternate` }, inner) : '');
   if (on('hills')) p.push(drift('paraA', 60, FEATURES.hills.draw(ctx)));
-  p.push(layer('sky'));
+  p.push(layer('sky'), drawRainbow(t, ctx));
 
   // far skyline (same shape in every theme), with a fainter, taller layer
   // behind it and a haze over the horizon in rich themes
@@ -856,6 +946,7 @@ function draw(themeIn, data) {
       // smaller than a rect each); only twinkling windows stay separate.
       const wins = new Map(), box = (wx, wy) => `M${r1(wx)} ${r1(wy)}h${r1(ws)}v${r1(ws * 1.25)}h${r1(-ws)}z`;
       const addWin = (c, d) => wins.set(c, (wins.get(c) || '') + d);
+      const lit = [];
       grid.forEach(([wx, wy], i) => {
         let c = null, flick = false;
         if (counts) {
@@ -869,10 +960,24 @@ function draw(themeIn, data) {
           if (flick) p.push(E('rect', { x: wx, y: wy, width: ws, height: ws * 1.25, fill: c, class: 'tw', style: 'animation-duration:1.6s', opacity: asleep ? 0.5 : undefined }));
           else addWin(c, box(wx, wy));
           ctx.windows.push({ x: wx, y: wy, s: ws, c });
+          lit.push([wx, wy, i, c]);
           if (rich && t.mode !== 'light' && !flick && !asleep) glow[c] = (glow[c] || '') + `M${r1(wx)} ${r1(wy)}h${r1(ws)}v${r1(ws * 1.25)}h${r1(-ws)}z`;
         } else if (t.dwin) addWin('dark:' + t.dwin, box(wx, wy));
       });
       for (const [c, d] of wins) p.push(c.startsWith('dark:') ? E('path', { d, fill: c.slice(5) }) : E('path', { d, fill: c, opacity: asleep ? 0.5 : undefined }));
+      // Someone is at work in this repo today: one small figure at a desk
+      // per commit today (up to 3), in the newest lit windows.
+      const workers = b.repo && !b.repo.profile ? (counts ? Math.min(3, counts[data.today] || 0) : days === 0 ? 1 : 0) : 0;
+      if (workers && lit.length) {
+        const who = [...lit].sort((a, c) => c[2] - a[2]).slice(0, workers);
+        let d = '';
+        for (const [wx, wy] of who) {
+          const hx = wx + ws * 0.5, hy = wy + ws * 0.6, hr = ws * 0.17;
+          d += `M${r1(hx - hr)} ${r1(hy)}a${r1(hr)} ${r1(hr)} 0 1 0 ${r1(2 * hr)} 0a${r1(hr)} ${r1(hr)} 0 1 0 ${r1(-2 * hr)} 0` +
+            `M${r1(wx + ws * 0.2)} ${r1(wy + ws * 1.25)}a${r1(ws * 0.3)} ${r1(ws * 0.4)} 0 0 1 ${r1(ws * 0.6)} 0z`;
+        }
+        p.push(E('path', { class: 'workers', 'data-n': who.length, d, fill: mixHex(who[0][3], '#000000', 0.62), opacity: 0.85 }));
+      }
       // The sky shows faintly in the glass: a small diagonal glint in the top
       // corner of every window, drawn as one repeating pattern laid over the
       // building's window grid (a few bytes, however many windows).
@@ -965,7 +1070,8 @@ function draw(themeIn, data) {
   // Cranes are sized by where the name signs landed, so they're drawn now,
   // into the spot their layer kept for them.
   const wi = p.indexOf(WHEEL_SLOT);
-  if (wi >= 0) p[wi] = drawWheel(t, ctx) + drawStadium(t, ctx);
+  if (wi >= 0) p[wi] = drawWheel(t, ctx) + drawStadium(t, ctx) + drawClock(t, ctx);
+  p.push(drawBlimp(t, ctx));
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 

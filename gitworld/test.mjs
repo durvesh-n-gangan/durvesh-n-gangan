@@ -519,6 +519,45 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('round 14 checked: scooters, scoreboard, glints');
 }
 
+// Round 15: the streak blimp, the clock tower, people at work in today's
+// windows, and a rainbow after a quiet spell.
+{
+  const { quietGap, lastPushTime, bestStreak } = await import('./src/render.mjs');
+  const day = '2026-12-17', D = (n) => new Date(Date.parse(day) - n * 864e5).toISOString().slice(0, 10);
+  const cal = (counts) => counts.map((c, i) => ({ date: D(counts.length - 1 - i), count: c }));
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  bad(quietGap({ today: day, calendar: cal([1, 0, 0, 0, 2]) }) !== 3, 'quiet gap of 3 days');
+  bad(quietGap({ today: day, calendar: cal([1, 0, 0, 0, 0]) }) !== 0, 'no rainbow before today\'s contribution');
+  bad(quietGap({ today: day, calendar: cal([1, 0, 0, 2]) }) !== 2, 'quiet gap of 2 days');
+  bad(bestStreak({ today: day, calendar: [{ date: '2025-12-30', count: 5 }, { date: '2025-12-31', count: 5 }, { date: '2026-01-01', count: 1 }, ...cal([1, 1, 0, 1, 1, 1, 0, 1])] }) !== 3, 'best streak counts this year only');
+  const rp = (name, pushed, x = {}) => ({ name, fork: false, stars: 0, size_kb: 3000, created_at: '2025-02-01T00:00:00Z', pushed_at: pushed, ...x });
+  const t1 = lastPushTime({ timezone: 'Asia/Kolkata', repos: [rp('a', '2026-12-16T09:00:00Z'), rp('me', '2026-12-16T20:00:00Z', { profile: true })], private_towers: [{ id: 'p', pushed_at: '2026-12-16T03:00:00Z' }] });
+  bad(!t1 || t1.h !== 14 || t1.m !== 30, `last push time in Kolkata should be 14:30, got ${JSON.stringify(t1)}`);
+  bad(lastPushTime({ timezone: 'UTC', repos: [rp('me', '2026-12-16T20:00:00Z', { profile: true })], private_towers: [] }) !== null, 'profile pushes alone stop no clock');
+
+  const repos = [rp('alpha', '2026-12-17T08:10:00Z', { commit_days: [[day, 2], [D(1), 1]] }), rp('beta', '2026-12-10T09:00:00Z', { commit_days: [[D(7), 1]] }),
+    rp('gamma', '2026-12-16T09:00:00Z', { commit_days: [[D(1), 4]] }), rp('durvesh-n-gangan', '2026-12-17T10:00:00Z', { profile: true, commit_days: [[day, 6]] })];
+  const priv = [{ id: 'p9', size_kb: 2000, stars: 0, open_issues: 0, created_at: '2025-01-01T00:00:00Z', pushed_at: '2026-12-15T09:00:00Z', commit_days: [[D(2), 3]] }];
+  const mk = (counts) => { const d = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 50, calendar: cal(counts), repos, private_towers: priv, recent_commits: [] }, { todayISO: day }); d.timezone = 'Asia/Kolkata'; return d; };
+  const d = mk([1, 1, 1, 1, 0, 0, 0, 0, 2]);
+  let blimps = 0;
+  for (const t of THEMES) {
+    const svg = render(t, d);
+    const w = [...svg.matchAll(/class="workers" data-n="(\d)"/g)].map((m) => m[1]);
+    bad(w.join() !== '2', `${t.name}: 2 workers for alpha's 2 commits today (and none for the profile repo), got ${w}`);
+    bad(!/class="rainbow" data-gap="4"/.test(svg), `${t.name}: rainbow after 4 quiet days`);
+    const c = svg.match(/class="clock" data-time="([\d:]+)"/)?.[1];
+    bad(c && c !== '13:40', `${t.name}: clock should read 13:40, got ${c}`);
+    if (c) blimps += 0;
+    const b = svg.match(/class="blimp" data-streak="(\d+)" data-best="(\d+)"/);
+    if (b) { blimps++; bad(b[1] !== '1' || b[2] !== '4', `${t.name}: blimp should read streak 1, best 4, got ${b.slice(1)}`); }
+  }
+  bad(blimps < THEMES.length - 4, `blimp missing in too many themes (${blimps}/${THEMES.length})`);
+  bad(/class="rainbow"/.test(render(THEMES[0], mk([1, 0, 0, 1, 2]))), 'no rainbow after only 1 quiet day');
+  bad(/class="blimp"/.test(render(THEMES[0], mk([0, 0, 0]))), 'no blimp with no contributions this year');
+  console.log('round 15 checked: blimp, clock tower, workers, rainbow');
+}
+
 {
   const { layoutCity, PHONE } = await import('./src/render.mjs');
   const { cityMap } = await import('./src/summary.mjs');

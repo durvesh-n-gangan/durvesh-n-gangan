@@ -60,6 +60,10 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **Perched birds** sit on the roof of the repo I pushed to most recently.
 - **Scooters** are parked outside each repo I committed to yesterday.
 - **The stadium** scoreboard compares my contributions so far this year with last year's total.
+- **The blimp** shows my current streak and my best streak this year.
+- **The clock tower** is stopped at the time of my last push.
+- **People at desks** sit in the lit windows of repos I committed to today, one per commit (up to 3).
+- **A rainbow** arcs over the city on the day I contribute again after 3 or more quiet days.
 - **The flag** waves on the roof of my most-starred repo (my largest public repo until one has a star).
 - **The zebra crossing** is striped in my top languages' colours. Its light shows a red figure until my first contribution of the day, then a green walking one.
 - **The traffic lights** are each repo's latest checks (GitHub Actions) on its newest commit: green passed, red failed, amber blinking while they run. Repos without checks have none.

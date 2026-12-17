@@ -428,6 +428,7 @@ export const FEATURES = {
       });
 
       ctx.signBoxes = signs.map((sp) => sp.box);
+      ctx.signPoles = signs.map((sp) => sp.pole);
       return signs.map((sp, i) => {
         const c = colors[i % colors.length];
         return E('line', { x1: sp.cx, y1: sp.base, x2: sp.cx, y2: sp.top + sp.h, stroke: rod, 'stroke-width': 1.5 }) +
