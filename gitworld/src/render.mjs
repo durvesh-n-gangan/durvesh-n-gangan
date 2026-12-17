@@ -377,13 +377,13 @@ export function weekProgress(data) {
 function drawGoal(t, ctx) {
   const w = weekProgress(ctx.data);
   if (!w) return '';
-  const x = goalX(), bw = 32, bx = x - bw / 2, by = 184, fillC = w.met ? '#3fb950' : t.lamp || '#ffb02e';
-  const text = w.met ? `goal met ${w.done}/${w.goal}` : `week ${w.done}/${w.goal}`, k = Math.min(1, w.done / w.goal);
+  const text = w.met ? `goal met ${w.done}/${w.goal}` : `week ${w.done}/${w.goal}`, k = Math.min(1, w.done / w.goal), fs = 4.4;
+  const x = goalX(), bw = r1(Math.min(2 * GOAL_HALF, Math.max(32, text.length * fs * 0.6 + 6))), bx = r1(x - bw / 2), by = 184, fillC = w.met ? '#3fb950' : t.lamp || '#ffb02e';
   const pole = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1);
   return E('g', { class: 'goal', 'data-done': w.done, 'data-goal': w.goal },
     E('rect', { x: x - 0.8, y: by + 11, width: 1.6, height: 216 - by - 11, fill: pole }) +
     E('rect', { x: bx, y: by, width: bw, height: 12, rx: 1.4, fill: '#161b22', stroke: pole, 'stroke-width': 0.6 }) +
-    E('text', { x, y: by + 5.6, 'font-family': 'monospace', 'font-size': text.length > 13 ? 4.2 : 4.8, fill: '#f0f3f6', 'text-anchor': 'middle' }, text) +
+    E('text', { x, y: by + 5.6, 'font-family': 'monospace', 'font-size': fs, fill: '#f0f3f6', 'text-anchor': 'middle' }, text) +
     E('rect', { x: bx + 3, y: by + 7.6, width: bw - 6, height: 2.2, rx: 1, fill: '#3a3f47' }) +
     (k > 0 ? E('rect', { x: bx + 3, y: by + 7.6, width: r1((bw - 6) * k), height: 2.2, rx: 1, fill: fillC }) : ''));
 }
@@ -655,6 +655,7 @@ function drawWheel(t, ctx) {
 // red in the last 3 hours. With no streak at all its red flag is up.
 export const meterX = () => r1(sx(128));
 export const goalX = () => r1(sx(746));
+const GOAL_HALF = 22; // the goal board is at most 44 wide
 export function meterState(data) {
   const today = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
   if (today > 0) return { state: 'paid', left: null };
@@ -682,7 +683,7 @@ function drawMeter(t, ctx) {
 // the market.
 function drawScooters(t, ctx) {
   const T = Date.parse((ctx.data.today || '2000-01-01') + 'T12:00:00Z'), y = new Date(T - 864e5).toISOString().slice(0, 10);
-  const blocked = [...LAMP_XS.map(sx).map((x) => [x, 6]), [crossX() + 10, 6], [meterX(), 7], ...(GOAL_ON ? [[goalX(), 17]] : []), ...(ctx.city || []).map(signalX).filter((x) => x != null).map((x) => [x, 6])];
+  const blocked = [...LAMP_XS.map(sx).map((x) => [x, 6]), [crossX() + 10, 6], [meterX(), 7], ...(GOAL_ON ? [[goalX(), GOAL_HALF]] : []), ...(ctx.city || []).map(signalX).filter((x) => x != null).map((x) => [x, 6])];
   const market = ctx.svgMarket || [];
   const cols = ['#e5484d', '#3b82f6', '#f59e0b', '#2f9e5b', '#c39bff'];
   let s = '', n = 0;
@@ -735,10 +736,12 @@ function drawBirds(t, ctx) {
 const SIGNAL_CI = new Set(['fail', 'running', 'pass']);
 function signalX(b) {
   if (!SIGNAL_CI.has(b.repo?.ci) || b.repo.profile || b.w < 14) return null;
-  const lamps = [...LAMP_XS.map(sx), crossX() + 10, meterX(), ...(GOAL_ON ? [goalX()] : [])];
+  // things on the pavement and how far a light keeps from each
+  const keep = [...LAMP_XS.map(sx).map((l) => [l, 10]), [crossX() + 10, 10], [meterX(), 10], ...(GOAL_ON ? [[goalX(), GOAL_HALF + 4]] : [])];
+  const hit = (x) => keep.some(([l, d]) => Math.abs(l - x) < d);
   let x = r1(b.x + b.w - 6);
-  if (lamps.some((l) => Math.abs(l - x) < 10)) x = r1(b.x + 6);
-  return lamps.some((l) => Math.abs(l - x) < 10) ? null : x;
+  if (hit(x)) x = r1(b.x + 6);
+  return hit(x) ? null : x;
 }
 
 // A street market sets up if you coded last weekend: one stall for every
@@ -755,7 +758,7 @@ function drawMarket(t, ctx) {
   const { n } = lastWeekend(ctx.data);
   const want = n > 0 ? clamp(Math.ceil(n / 3), 1, 4) : 0;
   if (!want) return '';
-  const blocked = [...LAMP_XS.map(sx), crossX() + 10, meterX(), ...(GOAL_ON ? [goalX() - 8, goalX() + 8] : []), ...(ctx.city || []).map(signalX).filter((x) => x != null)];
+  const blocked = [...LAMP_XS.map(sx), crossX() + 10, meterX(), ...(GOAL_ON ? [goalX() - 14, goalX(), goalX() + 14] : []), ...(ctx.city || []).map(signalX).filter((x) => x != null)];
   const spots = [];
   for (let x = sx(452); x < W - 14 && spots.length < want; x += 19) {
     if (blocked.some((b) => Math.abs(b - x) < 12)) continue;

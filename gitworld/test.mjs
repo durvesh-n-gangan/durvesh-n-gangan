@@ -603,6 +603,22 @@ for (const [name, raw] of Object.entries(fixtures)) {
   bad(recaps < THEMES.length - 2 || finishes < THEMES.length - 2, `recap in ${recaps} themes, finish banner in ${finishes} of ${THEMES.length}`);
   const plain = render(THEMES[0], mk('2026-12-17', [1, 2, 9], 0));
   bad(/class="recap"|class="finish"|class="goal"/.test(plain), 'no banners or goal board on an ordinary day without a goal');
+  // traffic lights keep clear of the whole goal board, and its text fits
+  {
+    const many = Array.from({ length: 12 }, (_, i) => rp('ci' + i, '2025-06-01', [['2026-12-' + String(10 + i).padStart(2, '0'), 2]], { ci: 'pass', size_kb: 400 + i * 700 }));
+    const d = derive({ username: 'durvesh-n-gangan', followers: 1, contributions: 80, calendar: cal('2026-12-17', [9, 8, 9, 37, 11]), repos: many, private_towers: [], recent_commits: [] }, { todayISO: '2026-12-17' });
+    d.weekly_goal = 30;
+    for (const t of THEMES) {
+      const svg = render(t, d), g = svg.match(/<g class="goal"[^>]*><rect[^>]*><rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"[^>]*><text[^>]*font-size="([\d.]+)"[^>]*>([^<]*)</);
+      if (!g) continue;
+      const [gx, gw, fs] = g.slice(1, 4).map(Number);
+      bad(g[4].length * fs * 0.6 > gw - 2, `${t.name}: goal text "${g[4]}" is wider than its board`);
+      for (const m of svg.matchAll(/<g class="signal"[^>]*><rect x="([\d.]+)"/g)) {
+        const x = +m[1] + 1;
+        bad(x + 4 > gx && x - 4 < gx + gw, `${t.name}: a traffic light at ${x} stands in front of the goal board (${gx} to ${gx + gw})`);
+      }
+    }
+  }
   console.log('round 16 checked: recap, finish line, weekly goal, house numbers');
 }
 
