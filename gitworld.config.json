@@ -12,5 +12,6 @@
   "output_dir": "assets/gitworld",
   "private_repos": true,
   "buildings": 14,
-  "hide": []
+  "hide": [],
+  "weekly_goal": 30
 }
