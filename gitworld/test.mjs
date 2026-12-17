@@ -358,7 +358,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     const svg = render(t, data);
     const board = svg.match(/<g class="heatmap">([\s\S]*?)<\/g>/);
     if (!board) { fails++; console.error(`FAIL ${t.name}: no heatmap billboard`); continue; }
-    const cells = (board[1].match(/width="2.6"/g) || []).length;
+    const cells = (board[1].match(/width="2.6"/g) || []).length + (board[1].match(/h2\.6v2\.6/g) || []).length;
     if (cells < 50 || cells > 112) { fails++; console.error(`FAIL ${t.name}: billboard has ${cells} day squares`); }
     const ivy = [...svg.matchAll(/class="ivy" data-days="(\d+)"/g)].map((m) => +m[1]);
     if (ivy.join() !== '200') { fails++; console.error(`FAIL ${t.name}: ivy on ${ivy.join() || 'nothing'}, expected only the repo idle 200 days`); }
@@ -440,7 +440,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     const rects = (svg.match(/<rect/g) || []).length;
     if (rects > 400) { fails++; console.error(`FAIL ${t.name}: ${rects} rects; windows should be merged into paths`); }
     if (t.stars && t.mode !== 'light') {
-      const radii = new Set([...(svg.match(/<g class="stars">[^]*?<\/g><\/g>/) || [''])[0].matchAll(/<circle[^>]* r="([\d.]+)"/g)].map((m) => m[1]));
+      const radii = new Set([...(svg.match(/<g class="stars"[^>]*>[^]*?<\/g>(?=<(?!circle|g class="tw"))/) || [''])[0].matchAll(/<circle[^>]* r="([\d.]+)"/g)].map((m) => m[1]));
       if (radii.size < 3) { fails++; console.error(`FAIL ${t.name}: stars should come in several sizes, got ${[...radii]}`); }
     }
     const cross = svg.match(/class="crossing"[^>]*/)?.[0] || '';
@@ -573,6 +573,56 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('round 15 checked: blimp, clock tower, workers, rainbow');
 }
 
+// Pieces placed in free space never cover one another: every theme, desktop
+// and phone, on an ordinary day, a busy 31 December with everything switched
+// on, and a city where every building has a name. Each piece records its box
+// as it lands (lastLayout); a disc far behind the city may sit behind the
+// things on the street.
+{
+  const R = await import('./src/render.mjs');
+  const D = (end, k) => new Date(Date.parse(end) - k * 864e5).toISOString().slice(0, 10);
+  const scen = {};
+  // demo data on an ordinary day, and a busy version with everything switched on
+  scen.demo = derive(demoRaw('2026-12-17'), { todayISO: '2026-12-17' });
+  {
+    const raw = demoRaw('2026-12-31');
+    raw.calendar.at(-1).count = 14; raw.calendar.at(-5).count = 6; raw.calendar.at(-4).count = 7; // weekend + a big day
+    raw.repos = raw.repos.map((r, i) => ({ ...r, ci: ['pass', 'fail', 'running'][i % 3], created_at: i % 2 ? '2026-05-01T00:00:00Z' : '2025-03-01T00:00:00Z', commit_days: [[D('2026-12-31', 1), 2], [D('2026-12-31', 0), i + 1]] }));
+    raw.private_towers = [{ id: 'p1', size_kb: 5000, stars: 0, open_issues: 2, created_at: '2026-02-01T00:00:00Z', pushed_at: '2026-12-31T05:00:00Z', commit_days: [[D('2026-12-31', 1), 3]] }];
+    raw.last_year = { year: 2025, total: 140 };
+    const d = derive(raw, { todayISO: '2026-12-31' }); d.weekly_goal = 30; d.timezone = 'Asia/Kolkata';
+    scen.busyNYE = d;
+  }
+  // every building a public repo with a long name
+  {
+    const names = ['alpha-service-platform', 'beta', 'gamma-ui-kit', 'delta', 'epsilon-lab', 'zeta-data-pipeline', 'eta-notes', 'theta', 'iota-api', 'kappa-mobile-app', 'lambda-x', 'mu', 'nu-tools', 'xi'];
+    const raw = demoRaw('2026-12-17');
+    raw.repos = names.map((name, i) => ({ name, stars: i, size_kb: 1500 + i * 900, pushed_at: D('2026-12-17', i) + 'T09:00:00Z', created_at: '2026-0' + (1 + (i % 9)) + '-01T00:00:00Z', language: 'Python', language_color: '#3572A5', open_issues: i % 3, ci: i % 2 ? 'pass' : null, commit_days: [[D('2026-12-17', 1), 1]] }));
+    raw.last_year = { year: 2025, total: 99 };
+    const d = derive(raw, { todayISO: '2026-12-17' }); d.weekly_goal = 20;
+    scen.allPublic = d;
+  }
+  const ownSign = (a, b) => a.kind === 'sign' && b.kind === 'rod' && b.x0 >= a.x0 && b.x1 <= a.x1 && Math.abs(b.y0 - a.y1) < 2;
+  const found = new Map();
+  for (const [sn, data] of Object.entries(scen)) for (const width of [900, 420]) for (const t of THEMES) {
+    R.render(t, data, width === 900 ? {} : { width });
+    const L = R.lastLayout;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j];
+      if (ownSign(a, b) || ownSign(b, a)) continue;
+      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['lamp', 'house no', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
+      if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
+      const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      if (ox > 0.4 && oy > 0.4) {
+        const key = [a.kind, b.kind].sort().join(' × ');
+        const list = found.get(key) || []; list.push(`${sn}/${width}/${t.name} (${a.kind} ${a.x0}-${a.x1},${a.y0}-${a.y1} vs ${b.kind} ${b.x0}-${b.x1},${b.y0}-${b.y1})`); found.set(key, list);
+      }
+    }
+  }
+  for (const [k, v] of found) { fails++; console.error(`FAIL ${v.length} overlaps of ${k}, e.g. ${v[0]}`); }
+  console.log('overlaps checked: ' + Object.keys(scen).length * 2 * THEMES.length + ' renders');
+}
+
 // Round 16: the year-end recap, the finish-line banner, the weekly goal and
 // house numbers.
 {
@@ -618,6 +668,12 @@ for (const [name, raw] of Object.entries(fixtures)) {
         bad(x + 4 > gx && x - 4 < gx + gw, `${t.name}: a traffic light at ${x} stands in front of the goal board (${gx} to ${gx + gw})`);
       }
     }
+  }
+  {
+    const { describe } = await import('./src/render.mjs');
+    const alt = describe(nye, 'x');
+    for (const want of ['A banner sums up 2026: 18 contributions', 'busiest repo busy', 'finish-line banner celebrates 12 contributions', 'This week: 17 of a 30-contribution goal', 'clock tower is stopped at']) bad(!alt.includes(want), `alt text should mention "${want}": ${alt}`);
+    bad(alt.includes('secretid'), 'alt text names a private repo');
   }
   console.log('round 16 checked: recap, finish line, weekly goal, house numbers');
 }

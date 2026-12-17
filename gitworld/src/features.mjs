@@ -120,9 +120,9 @@ function skySpot(ctx, key, o) {
     !signs.some((z) => cx + m > z.x0 && cx - m < z.x1 && cy + m > z.y0 && cy - m < z.y1) &&
     !ctx.city.some((b) => cx + r > b.x && cx - r < b.x + b.w && cy > b.y - 2) && // top half shows
     !(cy - m < 32 && (cx - m < tr.left + 4 || cx + m > tr.right - 4));
-  // On the narrow phone city a disc with no room left is simply not drawn,
-  // so it never pushes a name sign out of the way.
-  return (ctx.spots[key] = search(ok, [y, y - 6, y + 6, y + 12]) || search(behind, [y, y + 12, y + 24, y + 40, y + 60]) || { x, y, r, none: view.W !== 900 });
+  // A disc with no room left is simply not drawn, so it never pushes a name
+  // sign out of the way or sits under one.
+  return (ctx.spots[key] = search(ok, [y, y - 6, y + 6, y + 12]) || search(behind, [y, y + 12, y + 24, y + 40, y + 60]) || { x, y, r, none: true });
 }
 const discBox = ({ x, y, r, none }) => (none ? [] : [{ x0: x - r - 3, x1: x + r + 3, y0: y - r - 3, y1: y + r + 3 }]);
 
@@ -153,15 +153,19 @@ export function heatParts(ctx, s) {
       const byDate = new Map(cal.map((d) => [d.date, d]));
       // Columns are weeks (Sunday at the top), this week on the right.
       const start = new Date(lastDay.getTime() - (lastDay.getUTCDay() + 7 * (s.weeks - 1)) * 864e5);
+      const cells = lv.map(() => '');
       let o = '';
       const legs = E('path', { d: `M${r1(s.x + 6)} ${r1(s.y + s.ph)}V${r1(s.legY)}M${r1(s.x + s.pw - 6)} ${r1(s.y + s.ph)}V${r1(s.legY)}`, stroke: edge, 'stroke-width': 1.4 });
       o += E('rect', { x: s.x, y: s.y, width: s.pw, height: s.ph, rx: 1.5, fill: panel, stroke: edge, 'stroke-width': 0.8 });
       for (let w = 0; w < s.weeks; w++) for (let r = 0; r < 7; r++) {
         const day = new Date(start.getTime() + (w * 7 + r) * 864e5), iso = day.toISOString().slice(0, 10);
         if (day > lastDay) continue;
-        const d = byDate.get(iso), L = d ? level(d) : 0, today = iso === ctx.data.today && L > 0;
-        o += E('rect', { x: r1(s.x + 1.7 + w * 3.4), y: r1(s.y + 1.7 + r * 3.4), width: 2.6, height: 2.6, rx: 0.5, fill: lv[L], ...(today ? { class: 'tw', style: 'animation-duration:2.4s' } : {}) });
+        const d = byDate.get(iso), L = d ? level(d) : 0, today = iso === ctx.data.today && L > 0, cx = r1(s.x + 1.7 + w * 3.4), cy = r1(s.y + 1.7 + r * 3.4);
+        if (today) o += E('rect', { x: cx, y: cy, width: 2.6, height: 2.6, rx: 0.5, fill: lv[L], class: 'tw', style: 'animation-duration:2.4s' });
+        else cells[L] += `M${cx} ${cy}h2.6v2.6h-2.6z`;
       }
+      // one path per level, like the windows
+      o += cells.map((dd, L) => (dd ? E('path', { class: 'cells', d: dd, fill: lv[L] }) : '')).join('');
       return { legs, board: o };
 }
 
@@ -1015,7 +1019,10 @@ export const FEATURES = {
         if (d == null || d < 180 || b.repo.profile) return '';
         const R = rng(hash('ivy:' + (b.repo.name || '') + ':' + b.x)), body = 210 - b.y, side2 = () => (R() < 0.5 ? -0.4 : 0.4);
         const top = r1(210 - body * (0.32 + 0.43 * clamp((d - 180) / 365, 0, 1)));
-        let o = '';
+        // stems in one path, leaves in one path per colour (each leaf a tilted
+        // ellipse drawn as two arcs)
+        let stemD = '';
+        const leafD = new Map();
         const stems = clamp(Math.round(b.w / 12), 3, 5), spread = b.w * 0.42;
         for (let k = 0; k < stems; k++) {
           const x0 = r1(b.x + 2 + (k * spread) / stems + R() * 2), h = (210 - top) * (1 - Math.abs(k - 1) * 0.16) * (0.85 + R() * 0.15);
@@ -1025,12 +1032,14 @@ export const FEATURES = {
             path += `Q${r1(x + (R() - 0.5) * 6)} ${r1(y - 3)} ${nx} ${r1(y - 6)}`;
             for (const side of [-1, 1, side2()]) if (R() < 0.9) {
               const lx = r1(nx + side * (1.4 + R() * 1.8)), ly = r1(y - 2 - R() * 4);
-              o += E('ellipse', { cx: lx, cy: ly, rx: 2.3, ry: 1.4, fill: leaves[Math.floor(R() * leaves.length)], transform: `rotate(${r1(side * (25 + R() * 35))} ${lx} ${ly})` });
+              const c = leaves[Math.floor(R() * leaves.length)], deg = r1(side * (25 + R() * 35)), a = (deg * Math.PI) / 180, dx = r1(2.3 * Math.cos(a)), dy = r1(2.3 * Math.sin(a));
+              leafD.set(c, (leafD.get(c) || '') + `M${r1(lx - dx)} ${r1(ly - dy)}A2.3 1.4 ${deg} 1 0 ${r1(lx + dx)} ${r1(ly + dy)}A2.3 1.4 ${deg} 1 0 ${r1(lx - dx)} ${r1(ly - dy)}z`);
             }
             x = nx;
           }
-          o = E('path', { d: path, stroke: stem, 'stroke-width': 0.8, fill: 'none' }) + o;
+          stemD += path;
         }
+        const o = E('path', { d: stemD, stroke: stem, 'stroke-width': 0.8, fill: 'none' }) + [...leafD].map(([c, dd]) => E('path', { d: dd, fill: c })).join('');
         return E('g', { class: 'ivy', 'data-days': d }, o);
       }).join('');
     },

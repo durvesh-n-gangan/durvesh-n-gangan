@@ -5,6 +5,11 @@ import { backdrop } from './backdrops.mjs';
 
 export const H = 260, GY = 210;
 let W = 900; // the picture's width while render() runs (see view in svg.mjs)
+// Where each placed piece landed (its kind and box), kept from the last
+// render for the overlap check in the tests: pieces placed in free space
+// must never cover one another.
+export let lastLayout = [];
+const mark = (ctx, kind, x0, y0, x1, y1) => (ctx.placed ||= []).push({ kind, x0: r1(x0), y0: r1(y0), x1: r1(x1), y1: r1(y1) });
 let GOAL_ON = false; // whether this render has a weekly goal board (pavement spots keep clear of it)
 // The phone version: narrower, with fewer buildings, so the city and its
 // signs stay big enough to read on a phone screen.
@@ -172,7 +177,33 @@ export function describe(data, label) {
     `${plural(n, 'building')} for the ${n === total ? '' : `${n} most recently pushed of `}${plural(total, 'repository', 'repositories')}. ` +
     `${plural(data.contributions || 0, 'contribution')} in the last year, a ${data.streak || 0}-day streak, and contributions on ${week} of the last 7 days (${plural(week, 'streetlamp')} lit). ` +
     `${plural(data.issues || 0, 'open issue')}, ${plural(data.prs || 0, 'open pull request')}.` +
-    ((data.calendar || []).find((d) => d.date === data.today)?.count ? '' : ' The lights are dimmed until the first contribution of the day.');
+    ((data.calendar || []).find((d) => d.date === data.today)?.count ? '' : ' The lights are dimmed until the first contribution of the day.') +
+    extras(data);
+}
+
+// The rest of what the city shows, in words: only the parts on screen today.
+// Private repos are counted, never named.
+function extras(data) {
+  const out = [], y = (data.today || '').slice(0, 4), todayN = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
+  const plural = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
+  const rec = data.today ? yearRecap(data) : null;
+  if (rec) out.push(`A banner sums up ${rec.year}: ${plural(rec.total, 'contribution')}, a best streak of ${rec.best} days${rec.created ? `, ${plural(rec.created, 'new repo')}` : ''}${rec.top ? `, busiest repo ${rec.top}` : ''}.`);
+  if (todayN >= 10) out.push(`A finish-line banner celebrates ${todayN} contributions today.`);
+  const st = data.today ? streakText(data) : null;
+  if (st) out.push(`A blimp shows the best streak this year: ${st.best} days.`);
+  const made = [...(data.repos || []), ...(data.private_towers || [])].filter((r) => !r.profile && !r.fork && (r.created_at || '').startsWith(y)).length;
+  if (made) out.push(`A Ferris wheel has ${plural(Math.min(16, made), 'cabin')}, one per repo created this year.`);
+  const last = data.last_year;
+  if (last && last.year === +y - 1) {
+    const now = (data.calendar || []).filter((d) => d.date.startsWith(y)).reduce((a, d) => a + (d.count || 0), 0);
+    out.push(`A stadium scoreboard reads ${y}: ${now}, ${last.year}: ${last.total}.`);
+  }
+  const lp = lastPushTime(data);
+  if (lp) out.push(`A clock tower is stopped at ${String(lp.h).padStart(2, '0')}:${String(lp.m).padStart(2, '0')}, the time of the last push.`);
+  const w = weekProgress(data);
+  if (w) out.push(`This week: ${w.done} of a ${w.goal}-contribution goal${w.met ? ' (met)' : ''}.`);
+  if (quietGap(data) >= 3) out.push('A rainbow marks the first contribution after a quiet spell.');
+  return out.length ? ' ' + out.join(' ') : '';
 }
 
 function fmt(tpl, d) {
@@ -218,6 +249,7 @@ function drawLamps(t, ctx) {
     s += E('rect', { x: x - 3, y: gy - 4.5, width: 6, height: 8.5, rx: 1, fill: lv ? light : dark });
     s += E('path', { d: `M${x - 4.6} ${gy - 4.5}h9.2l-2.6-3.6h-4z`, fill: cap });
     s += E('path', { d: `M${x - 0.6} ${gy - 10}h1.2v2h-1.2z`, fill: cap });
+    mark(ctx, 'lamp', x - 4.6, 170, x + 4.6, 222);
     return E('g', { class: 'lamp', 'data-day': 6 - i, 'data-level': lv }, s);
   }).join('');
 }
@@ -279,6 +311,7 @@ function drawFlag(t, ctx) {
     // no room on the roof: a flag on a short pole out from the wall instead,
     // flying to the left
     const wx = r1(b.x + 1.5), wy = r1(b.y + 9), tx = r1(wx - 6), ty = r1(wy - 6);
+    mark(ctx, 'flag', tx - 8.4, ty, wx + 0.8, wy + 0.8);
     return E('g', { class: 'flag', 'data-stars': b.repo.stars, 'data-on': 'wall' },
       E('line', { x1: wx, y1: wy, x2: tx, y2: ty, stroke: pole, 'stroke-width': 0.8 }) + E('circle', { cx: wx, cy: wy, r: 0.8, fill: pole }) +
       E('g', { style: 'transform-box:fill-box;transform-origin:right center;animation:wave 2.4s ease-in-out infinite' },
@@ -286,6 +319,7 @@ function drawFlag(t, ctx) {
         E('path', { d: `M${tx - 0.2} ${r1(ty + 2.6)}h-6.6`, stroke: mixHex(cloth, '#000000', 0.3), 'stroke-width': 0.5 })));
   }
   const top = r1(base - h);
+  mark(ctx, 'flag', x - 0.6, top - 1, x + 8.6, base);
   return E('g', { class: 'flag', 'data-stars': b.repo.stars, 'data-on': 'roof' },
     E('line', { x1: x, y1: base, x2: x, y2: top, stroke: pole, 'stroke-width': 0.8 }) + E('circle', { cx: x, cy: top - 0.4, r: 0.6, fill: pole }) +
     E('g', { style: 'transform-box:fill-box;transform-origin:left center;animation:wave 2.4s ease-in-out infinite' },
@@ -311,6 +345,7 @@ function drawCrossing(t, ctx) {
   // the light: a pole at the kerb with a box showing a red standing figure
   // or a green walking one
   const px = r1(x + 10), box = mixHex(pole, '#000000', 0.35), top = 194;
+  mark(ctx, 'walk light', px - 3.6, top, px + 3.6, 221);
   s += E('rect', { x: px - 0.9, y: top + 14, width: 1.8, height: 221 - top - 14, fill: pole }) +
     E('path', { d: `M${px - 2.6} 221v-1.6q0-1.3 1.3-1.3h2.6q1.3 0 1.3 1.3v1.6z`, fill: pole }) +
     E('rect', { x: px - 3.6, y: top, width: 7.2, height: 14, rx: 1.4, fill: box });
@@ -335,12 +370,15 @@ const WHEEL_SLOT = '<g class="wheel-slot"/>';
 const discs = (ctx) => Object.entries(ctx.spots || {}).filter(([, q]) => q && !q.none && q.r).map(([k, q]) => ({ x: q.x, y: q.y, r: q.r * (k === 'planet' ? 2.8 : 1.9) + 4 }));
 function lowSpot(t, ctx, half, up) {
   const ds = discs(ctx);
+  // only where buildings stand in front of it, never out on the street
+  const left = Math.min(...ctx.city.map((b) => b.x)), right = Math.max(...ctx.city.map((b) => b.x + b.w));
   let best = null;
-  for (let cx = half + 20; cx <= W - half - 20; cx += 6) {
+  for (let cx = Math.max(half + 20, left + half + 2); cx <= Math.min(W - half - 20, right - half - 2); cx += 6) {
     if (ds.some((q) => Math.abs(cx - q.x) < half + q.r)) continue;
     if ((ctx.backSpots || []).some(([a, b]) => cx + half > a - 8 && cx - half < b + 8)) continue;
     const top = Math.min(...ctx.city.filter((b) => b.x < cx + half && b.x + b.w > cx - half).map((b) => b.y), GY);
     if ([...(ctx.signBoxes || []), ...(ctx.signPoles || [])].some((q) => q.x1 > cx - half - 2 && q.x0 < cx + half + 2 && q.y1 > top - up - 2 && q.y0 < top)) continue;
+    if (top >= GY) continue;
     if (!best || top > best.top) best = { cx, top };
   }
   return best;
@@ -380,6 +418,7 @@ function drawGoal(t, ctx) {
   const text = w.met ? `goal met ${w.done}/${w.goal}` : `week ${w.done}/${w.goal}`, k = Math.min(1, w.done / w.goal), fs = 4.4;
   const x = goalX(), bw = r1(Math.min(2 * GOAL_HALF, Math.max(32, text.length * fs * 0.6 + 6))), bx = r1(x - bw / 2), by = 184, fillC = w.met ? '#3fb950' : t.lamp || '#ffb02e';
   const pole = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1);
+  mark(ctx, 'goal', bx, by, bx + bw, by + 12); mark(ctx, 'goal post', x - 1, by + 12, x + 1, 216);
   return E('g', { class: 'goal', 'data-done': w.done, 'data-goal': w.goal },
     E('rect', { x: x - 0.8, y: by + 11, width: 1.6, height: 216 - by - 11, fill: pole }) +
     E('rect', { x: bx, y: by, width: bw, height: 12, rx: 1.4, fill: '#161b22', stroke: pole, 'stroke-width': 0.6 }) +
@@ -433,6 +472,7 @@ function drawBanners(t, ctx) {
       let line = '';
       for (const it of items) { const nx = line ? `${line} · ${it}` : it; if (nx.length * fs * 0.6 <= w - 8) line = nx; }
       const gold = '#e6b84a', y = 146, h = 22;
+      mark(ctx, 'recap', sp.x0 - 5, y, sp.x1 + 5, y + h);
       s += ropes(sp, y + h) + E('g', { class: 'recap', 'data-year': rec.year, 'data-total': rec.total },
         E('path', { d: `M${r1(sp.x0 - 5)} ${y + 2}h7v${h - 4}h-7l2.5 ${-(h - 4) / 2}zM${r1(sp.x1 + 5)} ${y + 2}h-7v${h - 4}h7l-2.5 ${-(h - 4) / 2}z`, fill: '#8a2b2b' }) +
         E('rect', { x: r1(sp.x0), y, width: r1(w), height: h, rx: 1.5, fill: '#14181f', stroke: gold, 'stroke-width': 0.8 }) +
@@ -445,6 +485,7 @@ function drawBanners(t, ctx) {
     if (sp) {
       if (!ctx.chq) { ctx.chq = true; ctx.defs.push(E('pattern', { id: 'chq', width: 4, height: 4, patternUnits: 'userSpaceOnUse' }, E('rect', { width: 4, height: 4, fill: '#ffffff' }) + E('path', { d: 'M0 0h2v2h-2zM2 2h2v2h-2z', fill: '#111111' }))); }
       const y = 154, h = 13, w = sp.x1 - sp.x0;
+      mark(ctx, 'finish', sp.x0, y, sp.x1, y + h);
       s += ropes(sp, y + h) + E('g', { class: 'finish', 'data-today': todayN },
         E('rect', { x: r1(sp.x0), y, width: r1(w), height: h, fill: '#ffffff', stroke: '#111111', 'stroke-width': 0.5 }) +
         E('rect', { x: r1(sp.x0), y, width: r1(w), height: 3, fill: 'url(#chq)' }) + E('rect', { x: r1(sp.x0), y: y + h - 3, width: r1(w), height: 3, fill: 'url(#chq)' }) +
@@ -468,7 +509,7 @@ function drawClock(t, ctx) {
   if (!tm || !ctx.city?.length) return '';
   const k = W < 900 ? 0.85 : 1, half = 7 * k, spot = lowSpot(t, ctx, half, 44 * k);
   if (!spot) return '';
-  claimBack(ctx, spot, half, 44 * k + 16);
+  claimBack(ctx, spot, half, 46 * k, 'clock');
   const { cx, top } = spot, night = t.mode !== 'light';
   const body = night ? mixHex(t.far, '#ffffff', 0.16) : mixHex(t.far, '#000000', 0.14), edge = mixHex(body, '#ffffff', 0.25), ink = '#2a2f38';
   const y0 = top - 30 * k, fy = top - 21 * k, fr = 5 * k, face = night ? (t.lamp ? mixHex(t.lamp, '#ffffff', 0.55) : '#fff3c4') : '#f6f2e6';
@@ -519,6 +560,7 @@ function drawBlimp(t, ctx) {
   }
   if (!best0) return '';
   const { cx, cy } = best0, night = t.mode !== 'light';
+  mark(ctx, 'blimp', cx - rx - 1, cy - ry - 1, cx + rx + 9 * k, cy + ry + 3.2 * k);
   const hull = t.crisp ? t.win[0] : night ? '#c9ced8' : '#eef0f4', shade = mixHex(hull, '#000000', 0.25), band = t.crisp ? t.win[t.win.length - 1] : '#d6453d';
   let s = E('path', { d: `M${r1(cx + rx - 4)} ${r1(cy)}l${r1(9 * k)} ${r1(-6 * k)}v${r1(12 * k)}z`, fill: shade }) +
     E('ellipse', { cx, cy, rx: r1(rx), ry: r1(ry), fill: hull }) +
@@ -541,7 +583,7 @@ function drawStadium(t, ctx) {
   // No clear gap in the skyline: the scoreboard alone stands on a named roof,
   // above its name sign (see drawSignBoards).
   if (!spot) { ctx.scoreLater = { year, now, last: last.total }; return ''; }
-  claimBack(ctx, spot, half, 40);
+  claimBack(ctx, spot, half, 40, 'stadium');
   const { cx } = spot, top = spot.top, night = t.mode !== 'light';
   const shell = night ? mixHex(t.far, '#ffffff', 0.18) : mixHex(t.far, '#000000', 0.12), rim = mixHex(shell, '#ffffff', 0.3);
   // the bowl's upper rim with its stands, and two floodlight masts
@@ -568,9 +610,10 @@ function scorePanel(t, bx, by, year, now, last, rim) {
 }
 
 // Something placed behind the city: its x range for lowSpot, and its box.
-function claimBack(ctx, spot, half, up) {
+function claimBack(ctx, spot, half, up, kind) {
   (ctx.backSpots ||= []).push([spot.cx - half, spot.cx + half]);
   (ctx.boards ||= []).push({ x0: spot.cx - half, x1: spot.cx + half, y0: spot.top - up, y1: spot.top });
+  mark(ctx, kind, spot.cx - half, spot.top - up, spot.cx + half, spot.top - 6); // the part above the roofs
 }
 
 // When the contribution billboard finds no unnamed roof, or the scoreboard
@@ -604,6 +647,7 @@ function drawSignBoards(t, ctx) {
       legs += E('g', { class: 'heatmap-legs' }, q.legs);
       panels += E('g', { class: 'heatmap', 'data-on': 'sign' }, q.board);
       ctx.billboard = { x: r1(at.cx - pw / 2), y: at.y0, pw };
+      mark(ctx, 'billboard', at.cx - pw / 2, at.y0, at.cx + pw / 2, at.y1);
       break;
     }
   }
@@ -613,6 +657,7 @@ function drawSignBoards(t, ctx) {
     if (at) {
       const night = t.mode !== 'light', rim = night ? mixHex(t.far, '#ffffff', 0.48) : mixHex(t.far, '#000000', 0.05);
       legs += E('path', { class: 'score-legs', d: `M${r1(at.cx - 9)} ${r1(at.y1)}V${r1(at.roof)}M${r1(at.cx + 9)} ${r1(at.y1)}V${r1(at.roof)}`, stroke: night ? mixHex(t.far, '#ffffff', 0.3) : mixHex(t.far, '#000000', 0.2), 'stroke-width': 1.1 });
+      mark(ctx, 'scoreboard', at.cx - 20, at.y0, at.cx + 20, at.y0 + 15);
       panels += E('g', { class: 'stadium', 'data-on': 'sign', 'data-now': sc.now, 'data-last': sc.last }, scorePanel(t, r1(at.cx - 20), r1(at.y0), sc.year, sc.now, sc.last, rim));
     }
   }
@@ -627,7 +672,7 @@ function drawWheel(t, ctx) {
   const R0 = W < 900 ? 24 : 32;
   const best = lowSpot(t, ctx, R0, R0 + 4);
   if (!best) return '';
-  claimBack(ctx, best, R0, 2 * R0 + 6);
+  claimBack(ctx, best, R0, 2 * R0 + 6, 'wheel');
   const cx = best.cx, cy = r1(best.top - 4), night = t.mode !== 'light';
   const steel = night ? mixHex(t.far, '#ffffff', 0.32) : mixHex(t.far, '#000000', 0.25), lampC = t.lamp || '#ffe08a';
   let legs = E('path', { d: `M${r1(cx - R0 * 0.55)} ${GY}L${cx} ${cy}L${r1(cx + R0 * 0.55)} ${GY}`, stroke: steel, 'stroke-width': 1.6, fill: 'none' });
@@ -675,6 +720,7 @@ function drawMeter(t, ctx) {
   s += E('path', { d: `M${x} 205.4l${r1(Math.cos(a) * 2.1)} ${r1(-Math.sin(a) * 2.1)}`, stroke: '#1b1f24', 'stroke-width': 0.5, 'stroke-linecap': 'round' }) + E('circle', { cx: x, cy: 205.4, r: 0.4, fill: '#1b1f24' });
   s += E('rect', { x: x - 2.4, y: 208.6, width: 4.8, height: 1.6, rx: 0.4, fill: col, ...(state === 'urgent' ? { class: 'tw', style: 'animation-duration:1s' } : {}) });
   if (state === 'expired') s += E('path', { d: `M${x + 3.4} 203.4v-4.2h3.2l-0.8 1.1l0.8 1.1h-3.2`, fill: '#ff4d4d', stroke: pole, 'stroke-width': 0.4 });
+  mark(ctx, 'meter', x - 3.6, 199, x + (state === 'expired' ? 6.6 : 3.6), 221);
   return E('g', { class: 'meter', 'data-state': state, 'data-left': left ?? undefined }, s);
 }
 
@@ -699,6 +745,7 @@ function drawScooters(t, ctx) {
     n++;
     const c = t.crisp ? t.win[n % t.win.length] : cols[hash('scooter:' + (r.name || b.key)) % cols.length], tyre = '#1b1f24', g0 = 220.6;
     // a little moped facing left: wheels, a curved body, seat, handlebar, headlight
+    mark(ctx, 'scooter', x - 5, g0 - 6.6, x + 6.6, g0);
     s += E('g', { class: 'scooter' },
       E('circle', { cx: x - 3, cy: g0 - 1.3, r: 1.3, fill: tyre }) + E('circle', { cx: x + 3.2, cy: g0 - 1.3, r: 1.3, fill: tyre }) +
       E('path', { d: `M${r1(x - 3.6)} ${r1(g0 - 2.6)}h4.4q1.6 0 2.4 -2.2h1.2q0.4 2.8 -1.2 3.6h-6.6z`, fill: c }) +
@@ -721,6 +768,7 @@ function drawBirds(t, ctx) {
   const spots = [-11, -6.5, 6.5, 11].map((d) => r1(mid + d)).filter((x) => x > b.x + 15 && x < b.x + b.w - (crane ? 14 : 4))
     .filter((x) => !(ctx.signBoxes || []).some((q) => q.x1 > x - 3 && q.x0 < x + 3 && q.y1 > base - 5 && q.y0 < base)).slice(0, 3);
   if (!spots.length) return '';
+  for (const x of spots) mark(ctx, 'bird', x - 2.2, base - 4, x + 2.2, base);
   const s = spots.map((x, i) => {
     const f = i % 2 ? -1 : 1; // facing
     const bird = E('ellipse', { cx: x, cy: base - 1.6, rx: 1.7, ry: 1.1, fill: ink }) + E('circle', { cx: r1(x + 1.3 * f), cy: base - 2.8, r: 0.85, fill: ink }) +
@@ -761,7 +809,7 @@ function drawMarket(t, ctx) {
   const blocked = [...LAMP_XS.map(sx), crossX() + 10, meterX(), ...(GOAL_ON ? [goalX() - 14, goalX(), goalX() + 14] : []), ...(ctx.city || []).map(signalX).filter((x) => x != null)];
   const spots = [];
   for (let x = sx(452); x < W - 14 && spots.length < want; x += 19) {
-    if (blocked.some((b) => Math.abs(b - x) < 12)) continue;
+    if (blocked.some((b) => Math.abs(b - x) < 14)) continue;
     spots.push(r1(x));
   }
   ctx.svgMarket = spots;
@@ -769,6 +817,7 @@ function drawMarket(t, ctx) {
   const goods = t.crisp ? t.win : ['#ff6b6b', '#ffd166', '#7bd389', '#ff9f43', '#c39bff'];
   const s = spots.map((x, i) => {
     const c = cols[i % cols.length];
+    mark(ctx, 'stall', x - 8.8, 203, x + 8.8, 220.6);
     let g = E('rect', { x: x - 7.2, y: 212.4, width: 1, height: 8.2, fill: wood }) + E('rect', { x: x + 6.2, y: 212.4, width: 1, height: 8.2, fill: wood });
     g += E('rect', { x: x - 7.6, y: 216.4, width: 15.2, height: 4, rx: 0.5, fill: wood }) + E('rect', { x: x - 7.6, y: 216.4, width: 15.2, height: 0.8, fill: mixHex(wood, '#ffffff', 0.3) });
     for (let k = 0; k < 5; k++) g += E('circle', { cx: r1(x - 5.6 + k * 2.8), cy: 215.5, r: 1.05, fill: goods[(i * 2 + k) % goods.length] });
@@ -813,6 +862,7 @@ function drawSignals(t, ctx) {
       if (lit) s += E('circle', { cx: x, cy, r: 7, fill: COL[k], opacity: 0.35, ...blink });
       s += E('circle', { cx: x, cy, r: 2.1, fill: lit ? COL[k] : off, ...(lit ? blink : {}) });
     }
+    mark(ctx, 'signal', x - 3.6, top, x + 3.6, 221);
     return E('g', { class: 'signal', 'data-ci': ci }, s);
   }).join('');
 }
@@ -976,6 +1026,7 @@ export function render(themeIn, data, opts = {}) {
   try { return draw(themeIn, opts.width ? { ...data, width: W } : data); } finally { W = view.W = 900; }
 }
 function draw(themeIn, data) {
+  lastLayout = [];
   const t = resolveTheme(themeIn);
   const R = rng(hash(data.username + ':' + t.name));
   GOAL_ON = !!weekProgress(data);
@@ -1004,6 +1055,7 @@ function draw(themeIn, data) {
   const L = pill(10, 8, lt, t.pill.bg, t.pill.fg);
   const Rp = pill(W - rw - 10, 8, rt, t.pill.bg, t.pill.fg);
   ctx.topRow = { left: 10 + L.w, right: W - Rp.w - 10 };
+  mark(ctx, 'label', 10, 8, 10 + L.w, 26); mark(ctx, 'label', W - Rp.w - 10, 8, W - 10, 26);
   ctx.keepOut = feats.flatMap((f) => FEATURES[f.name].reserve?.(ctx, f.opts) || []);
 
   // Richer drawing (gradient sky, deeper skyline, glow, shading, rooftop
@@ -1034,11 +1086,13 @@ function draw(themeIn, data) {
       const fx = R(), fy = R(), big = R() < 0.15; twinkle(R, 2, 3);
       const k = SR(), r = big ? (k < 0.4 ? 1.6 : 1.2) : k < 0.35 ? 0.45 : 0.8, spd = r1(1.2 + SR() * (r > 1 ? 5 : 3.5)), del = r1(SR() * 6);
       const cx = r1(fx * W), cy = r1(fy * (t.backdrop ? 88 : 150));
-      let st = E('circle', { cx, cy, r, fill: t.stars, opacity: t.backdrop ? 0.8 : undefined });
-      if (r >= 1.6) st += E('path', { d: `M${cx - 3.2} ${cy}h6.4M${cx} ${r1(cy - 3.2)}v6.4`, stroke: t.stars, 'stroke-width': 0.4, opacity: 0.7 });
-      stars.push(E('g', { class: 'tw', style: `animation-duration:${spd}s;animation-delay:-${del}s` }, st));
+      // colour and fade come from the group; a star with a sparkle twinkles
+      // as a pair, the rest carry their own timing
+      const tw = { class: 'tw', style: `animation-duration:${spd}s;animation-delay:-${del}s` };
+      if (r >= 1.6) stars.push(E('g', tw, E('circle', { cx, cy, r }) + E('path', { d: `M${cx - 3.2} ${cy}h6.4M${cx} ${r1(cy - 3.2)}v6.4`, stroke: t.stars, 'stroke-width': 0.4, opacity: 0.7 })));
+      else stars.push(E('circle', { ...tw, cx, cy, r }));
     }
-    if (t.mode !== 'light') p.push(E('g', { class: 'stars' }, stars.join('')));
+    if (t.mode !== 'light') p.push(E('g', { class: 'stars', fill: t.stars, opacity: t.backdrop ? 0.8 : undefined }, stars.join('')));
   }
   // Hills from your year of contributions sit behind the sun, moon and city.
   // The hills and the far skyline drift slowly from side to side (a little
@@ -1158,6 +1212,7 @@ function draw(themeIn, data) {
       if (born && b.w >= 18) {
         const age = String(Math.max(0, Math.floor((todayMs - born) / DAY))), pw = r1(age.length * 3 + 3), px = r1(b.x + 3);
         const plate = t.crisp ? t.win[t.win.length - 1] : mixHex(b.fill, '#000000', t.mode === 'light' ? 0.5 : 0.55), ink = t.crisp ? t.win[0] : mixHex(b.fill, '#ffffff', 0.8);
+        mark(ctx, 'house no', px, b.y + 2, px + pw, b.y + 7.4);
         p.push(E('g', { class: 'houseno', 'data-age': age }, E('rect', { x: px, y: r1(b.y + 2), width: pw, height: 5.4, rx: 0.8, fill: plate }) +
           E('text', { x: r1(px + pw / 2), y: r1(b.y + 6.3), 'font-family': 'monospace', 'font-size': 5, fill: ink, 'text-anchor': 'middle' }, age)));
       }
@@ -1259,6 +1314,11 @@ function draw(themeIn, data) {
   // tidy long decimals (from sums like 0.1 + 0.2) inside tags and the styles
   const tidy = (str) => str.replace(/(-?\d+\.\d\d)\d+/g, (m) => String(Math.round(+m * 100) / 100));
   const body = p.join('').replace(/<[^>]+>/g, tidy), css = tidy(CSS + ctx.css.join(''));
+  for (const sp of ctx.signs || []) { mark(ctx, 'sign', sp.box.x0, sp.box.y0, sp.box.x1, sp.box.y1); mark(ctx, 'rod', sp.pole.x0, sp.pole.y0, sp.pole.x1, sp.pole.y1); }
+  for (const [k, q] of Object.entries(ctx.spots || {})) if (q && !q.none && q.r) mark(ctx, k, q.x - q.r, q.y - q.r, q.x + q.r, q.y + q.r);
+  const hb = billboardSpot(ctx);
+  if (hb) mark(ctx, 'billboard', hb.x, hb.y, hb.x + hb.pw, hb.y + hb.ph);
+  lastLayout = ctx.placed || [];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(title)}"${t.crisp ? ' shape-rendering="crispEdges"' : ''}>` +
     `<title>${esc(title)}</title><style>${css}</style>` +
     (ctx.defs.length ? `<defs>${ctx.defs.join('')}</defs>` : '') +
