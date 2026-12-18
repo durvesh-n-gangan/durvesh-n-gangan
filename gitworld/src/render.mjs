@@ -261,7 +261,7 @@ function extras(data) {
   const gd = oldButActive(city0, data.today);
   if (gd.length) out.push(`A rooftop garden grows on ${gd.length === 1 ? (gd[0].repo.private ? 'a private repo' : gd[0].repo.name) : `${gd.length} repos`} over a year old and still worked on.`);
   const od = oldestRepo(city0);
-  if (od) out.push(`A stained-glass window shines on ${od.repo.private ? 'a private repo' : od.repo.name}, the oldest repo.`);
+  if (od && !ROSE_MISSED) out.push(`A stained-glass window shines on ${od.repo.private ? 'a private repo' : od.repo.name}, the oldest repo.`);
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   return out.length ? ' ' + out.join(' ') : '';
@@ -1480,6 +1480,7 @@ function drawGardens(t, ctx) {
 }
 
 // A round stained-glass window high on your oldest repo (by creation date).
+let ROSE_MISSED = false; // no room for it in this render (the alt text then leaves it out)
 export function oldestRepo(city) {
   return city.filter((b) => b.repo && !b.repo.profile && !b.small && b.w >= 24 && b.repo.created_at).sort((a, c) => Date.parse(a.repo.created_at) - Date.parse(c.repo.created_at))[0] || null;
 }
@@ -1490,11 +1491,11 @@ function drawRose(t, ctx, low) {
   // It may sit lower than the other things on the walls, down to the
   // traffic lights' height, as long as it keeps clear of the lamps and of
   // the banners hung between them.
-  const banners = low < 150 ? [{ x0: 0, x1: W, y0: 140, y1: 170 }] : [];
+  const banners = low < 150 ? [{ x0: sx(LAMP_XS[0]), x1: sx(LAMP_XS[LAMP_XS.length - 1]), y0: 140, y1: 170 }] : [];
   const keep = [...(ctx.placed || []), ...(ctx.keepOut || []), ...LAMP_XS.map(sx).map((x) => ({ x0: x - 5, x1: x + 5, y0: 168, y1: 222 })), ...banners];
   let cy = null;
   for (let y = r1(b.y + 9 + r); y + r <= 184 && cy == null; y = r1(y + 2)) if (!keep.some((q) => q.x1 > cx - r - 1 && q.x0 < cx + r + 1 && q.y1 > y - r - 1 && q.y0 < y + r + 1)) cy = y;
-  if (cy == null) return '';
+  if (cy == null) { ROSE_MISSED = true; return ''; }
   const cols = t.crisp ? t.win : ['#e03131', '#1c7ed6', '#f59f00', '#2f9e44', '#9c36b5', '#1c7ed6', '#f59f00', '#e03131'], lead = mixHex(b.fill, '#000000', 0.55);
   let s = t.mode !== 'light' && !t.crisp ? E('circle', { cx, cy, r: r1(r + 2.5), fill: '#ffd8a8', opacity: 0.16 }) : '';
   s += E('circle', { cx, cy, r: r1(r + 0.8), fill: lead });
@@ -2067,7 +2068,7 @@ export function render(themeIn, data, opts = {}) {
   try { return draw(themeIn, opts.width ? { ...data, width: W } : data); } finally { W = view.W = 900; }
 }
 function draw(themeIn, data) {
-  lastLayout = [];
+  lastLayout = []; ROSE_MISSED = false;
   const t = resolveTheme(themeIn);
   const R = rng(hash(data.username + ':' + t.name));
   GOAL_ON = !!weekProgress(data);
