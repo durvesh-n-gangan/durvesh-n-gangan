@@ -384,6 +384,7 @@ function drawCrossing(t, ctx) {
 // this year (up to 16). It stands where the skyline is lowest, away from the
 // sun or moon, and turns slowly while the cabins hang upright.
 const WHEEL_SLOT = '<g class="wheel-slot"/>';
+const BLIMP_SLOT = '<g class="blimp-slot"/>';
 // The spot behind the city where the skyline is lowest, for something
 // `half` wide that rises `up` above the roofs: clear of name signs, the sun
 // or moon, and anything already placed there.
@@ -570,8 +571,21 @@ function drawBlimp(t, ctx) {
   const fs = 4.8 * k, rx = Math.max(30 * k, (text.length * fs * 0.6 + 12) / 2 + 5), ry = 7.5 * k, ds = discs(ctx);
   const bb = ctx.billboard ? [{ x0: ctx.billboard.x, x1: ctx.billboard.x + ctx.billboard.pw, y0: ctx.billboard.y, y1: GY }] : [];
   const keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || []), ...bb];
+  // It flies across the whole sky, right to left, again and again, far off
+  // behind the city: it slips behind the towers and name signs and comes
+  // out the other side, and passes in front of the moon or sun. Its lane
+  // keeps below the top labels and clear of anything else in the top row
+  // (like the colour legend). With no such lane it bobs in the open patch of
+  // sky that suits it best, in front, instead.
+  const top = (ctx.placed || []).filter((q) => q.kind === 'label').concat((ctx.keepOut || []).filter((q) => q.y0 < 30));
+  let lane = null;
+  for (let cy = 44; cy <= 70; cy += 2) {
+    const y0 = cy - ry - 2, y1 = cy + ry + 3.2 * k + 2;
+    if (!top.some((q) => q.y1 > y0 && q.y0 < y1)) { lane = cy; break; }
+  }
   let best0 = null;
-  for (let cy = 44; cy <= 64; cy += 4) for (let cx = rx + 30; cx <= W - rx - 30; cx += 6) {
+  if (lane != null) best0 = { cx: r1(W / 2), cy: lane, fly: true };
+  else for (let cy = 44; cy <= 64; cy += 4) for (let cx = rx + 30; cx <= W - rx - 30; cx += 6) {
     const x0 = cx - rx - 14, x1 = cx + rx + 14, y0 = cy - ry - 4, y1 = cy + ry + 7;
     if (ds.some((q) => Math.max(x0 - q.x, 0, q.x - x1) ** 2 + Math.max(y0 - q.y, 0, q.y - y1) ** 2 < q.r ** 2)) continue;
     if (keep.some((q) => q.x1 > x0 && q.x0 < x1 && q.y1 > y0 && q.y0 < y1)) continue;
@@ -580,8 +594,9 @@ function drawBlimp(t, ctx) {
     if (!best0 || score < best0.score) best0 = { cx, cy, score };
   }
   if (!best0) return '';
-  const { cx, cy } = best0, night = t.mode !== 'light';
-  mark(ctx, 'blimp', cx - rx - 1, cy - ry - 1, cx + rx + 9 * k, cy + ry + 3.2 * k);
+  const { cx, cy, fly } = best0, night = t.mode !== 'light';
+  if (fly) ctx.blimpLane = [cy - ry - 2, cy + ry + 3.2 * k + 2];
+  else mark(ctx, 'blimp', cx - rx - 1, cy - ry - 1, cx + rx + 9 * k, cy + ry + 3.2 * k);
   const hull = t.crisp ? t.win[0] : night ? '#c9ced8' : '#eef0f4', shade = mixHex(hull, '#000000', 0.25), band = t.crisp ? t.win[t.win.length - 1] : '#d6453d';
   let s = E('path', { d: `M${r1(cx + rx - 4)} ${r1(cy)}l${r1(9 * k)} ${r1(-6 * k)}v${r1(12 * k)}z`, fill: shade }) +
     E('ellipse', { cx, cy, rx: r1(rx), ry: r1(ry), fill: hull }) +
@@ -590,7 +605,12 @@ function drawBlimp(t, ctx) {
     E('text', { x: cx, y: r1(cy + 1.7 * k), 'font-family': 'monospace', 'font-size': r1(fs), fill: '#ffffff', 'text-anchor': 'middle' }, text) +
     E('rect', { x: r1(cx - 5 * k), y: r1(cy + ry - 0.4), width: r1(10 * k), height: r1(3.2 * k), rx: 1, fill: shade });
   if (night) s += E('circle', { cx: r1(cx - rx + 2), cy, r: 0.8, fill: '#ff5a5a', class: 'tw', style: 'animation-duration:2s' });
-  return E('g', { class: 'blimp', 'data-streak': now, 'data-best': best, style: anim('bob', 7, { timing: 'ease-in-out' }) }, s);
+  const bob = E('g', { class: 'blimp', 'data-streak': now, 'data-best': best, 'data-fly': fly ? 1 : undefined, style: anim('bob', 7, { timing: 'ease-in-out' }) }, s);
+  if (!fly) return bob;
+  // about 17 units a second: a minute to cross the desktop city
+  const d = r1(W / 2 + rx + 14), dur = r1((2 * d) / 17);
+  ctx.css.push(`@keyframes fly{from{transform:translateX(${d}px)}to{transform:translateX(-${d}px)}}`);
+  return E('g', { style: anim('fly', dur, { delay: r1(dur * 0.5) }) }, bob);
 }
 
 // A stadium behind the city with a scoreboard: your contributions so far
@@ -995,6 +1015,7 @@ function drawComet(t, ctx) {
     const x1 = x0 + w, y1 = y0 + h;
     if (ds.some((q) => Math.max(x0 - q.x, 0, q.x - x1) ** 2 + Math.max(y0 - q.y, 0, q.y - y1) ** 2 < (q.r + 4) ** 2)) continue;
     if (keep.some((q) => q.x1 > x0 - 3 && q.x0 < x1 + 3 && q.y1 > y0 - 3 && q.y0 < y1 + 3)) continue;
+    if (ctx.blimpLane && y1 > ctx.blimpLane[0] && y0 < ctx.blimpLane[1]) continue;
     if ((ctx.city || []).some((b) => b.x < x1 && b.x + b.w > x0 && b.y - 30 < y1)) continue;
     const score = y0 + Math.abs(x0 + w / 2 - W * 0.7) / 6;
     if (!best || score < best.score) best = { x0, y0, score };
@@ -1518,7 +1539,7 @@ function draw(themeIn, data) {
     p.push(E('rect', { x: 0, y: 110, width: W, height: GY - 110, fill: 'url(#haze)' }));
   }
   p.push(layer('back'));
-  p.push(WHEEL_SLOT); // filled in once the name signs are placed
+  p.push(BLIMP_SLOT, WHEEL_SLOT); // filled in once the name signs are placed
 
   // buildings + windows
   // Every window is one day of that repo's life. Read a building like a
@@ -1741,7 +1762,10 @@ function draw(themeIn, data) {
   if (bi >= 0) p[bi] = drawBanners(t, ctx);
   const lsi = p.indexOf(LETTER_SLOT);
   if (lsi >= 0) p[lsi] = letters ? drawInitials(t, ctx, letters, [missed, cleanB]) : '';
-  p.push(sb.panels, drawBlimp(t, ctx), drawComet(t, ctx));
+  const blimp = drawBlimp(t, ctx), bsi = p.indexOf(BLIMP_SLOT);
+  // a flying blimp goes in behind the city; one bobbing in place stays in front
+  if (ctx.blimpLane) p[bsi] = blimp; else p[bsi] = '';
+  p.push(sb.panels, ctx.blimpLane ? '' : blimp, drawComet(t, ctx));
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 

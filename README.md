@@ -60,7 +60,7 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **Perched birds** sit on the roof of the repo I pushed to most recently.
 - **Scooters** are parked outside each repo I committed to yesterday.
 - **The stadium** scoreboard compares my contributions so far this year with last year's total.
-- **The blimp** shows my current streak and my best streak this year.
+- **The blimp** shows my current streak and my best streak this year. It flies across the sky from right to left, over and over, far behind the city: it slips behind the towers and name signs and never covers one.
 - **The clock tower** is stopped at the time of my last push.
 - **People at desks** sit in the lit windows of repos I committed to today, one per commit (up to 3).
 - **A rainbow** arcs over the city on the day I contribute again after 3 or more quiet days.
