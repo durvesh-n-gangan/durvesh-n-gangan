@@ -69,6 +69,10 @@ const CSS = `
 @keyframes tram{from{transform:translateX(920px)}to{transform:translateX(-200px)}}
 @keyframes steam{0%{transform:translate(0,0) scale(.6);opacity:.75}100%{transform:translate(1.5px,-7px) scale(1.5);opacity:0}}
 @keyframes stomp{from{transform:translateX(-10px)}to{transform:translateX(10px)}}
+@keyframes spray{0%,100%{transform:scaleY(.88)}50%{transform:scaleY(1.06)}}
+@keyframes note{0%{transform:translate(0,0);opacity:0}15%{opacity:1}100%{transform:translate(4px,-12px);opacity:0}}
+@keyframes kite{0%,100%{transform:rotate(0)}50%{transform:rotate(-5deg)}}
+@keyframes strum{50%{transform:rotate(-14deg)}}
 `;
 
 const DEFAULTS = {
@@ -227,6 +231,13 @@ function extras(data) {
   if (born.length) out.push(`Fireworks go up over ${born.map((b) => (b.repo.private ? 'a private repo' : b.repo.name)).join(' and ')}, made today.`);
   const pl = repoPlaque(data);
   out.push(`A town sign at the edge of the city reads "POP. ${nextMilestone(data).total}", the contributions this year${pl ? `, with a ${pl.m}+ repos plaque${pl.unveil ? ' being unveiled' : ''}` : ''}.`);
+  const sm = snowman(data);
+  if (sm) out.push(`A snowman stands on the pavement for the ${data.streak}-day streak${sm.k >= 7 ? ', in a top hat' : ''}.`);
+  const fw = fountainWeek(data);
+  out.push(fw ? `A fountain sprays for the ${plural(fw, 'contribution')} of the last 7 days.` : 'The fountain is still after a quiet week.');
+  if ((data.streak || 0) > 0) out.push(`A busker plays guitar, with ${plural(Math.min(data.streak, 10), 'coin')} in the case.`);
+  const nr = newestRepo(city0);
+  if (nr) out.push(`A kite flies from ${nr.repo.private ? 'a private repo' : nr.repo.name}, the newest repo.`);
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   return out.length ? ' ' + out.join(' ') : '';
@@ -971,6 +982,129 @@ function drawChai(t, ctx) {
   // drawn at 1.35 times its plan size, standing on the pavement
   mark(ctx, 'chai', x - 13.5, 192, x + 13.5, 221);
   return E('g', { class: 'chai', 'data-cups': cups, transform: `translate(${r1(x * -0.35)} ${r1(220.6 * -0.35)}) scale(1.35)` }, s);
+}
+
+// A free spot on the pavement near `want`, clear of the lamps, signals,
+// stalls and the rest; L and R are how far the piece reaches left and right.
+const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman']);
+function streetSpot(t, ctx, want, L, R) {
+  const busy = (ctx.placed || []).filter((q) => STREET_KINDS.has(q.kind) && q.y1 > 186).map((q) => [q.x0 - 3, q.x1 + 3]);
+  for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
+  for (let d = 0; d < W; d += 3) for (const c of [want + d, want - d]) {
+    if (c - L < 4 || c + R > W - 4) continue;
+    if (!busy.some(([a, b]) => c + R > a && c - L < b)) return r1(c);
+  }
+  return null;
+}
+
+const atScale = (x, k) => `translate(${r1(x * (1 - k))} ${r1(221 * (1 - k))}) scale(${k})`;
+const up = (y, k) => r1(221 - (221 - y) * k);
+
+// A snowman in winter (December to February) while your streak lasts,
+// bigger the longer it runs; from a week it gets a hat.
+export function snowman(data) {
+  const m = +(data.today || '').slice(5, 7), k = data.streak || 0;
+  return [12, 1, 2].includes(m) && k > 0 ? { k, scale: r1(0.8 + Math.min(k, 20) * 0.06) } : null;
+}
+function drawSnowman(t, ctx) {
+  const sm = snowman(ctx.data);
+  if (!sm) return '';
+  const k = sm.scale, w = 4.6 * k, x = streetSpot(t, ctx, W * 0.2, w + 1, w + 3 * k);
+  if (x == null) return '';
+  const snow = t.mode === 'light' ? '#ffffff' : '#e8eef8', edge = t.mode === 'light' ? '#b8c4d4' : '#9aa8c0', r0 = 4 * k, r1_ = 3 * k, r2 = 2.2 * k;
+  const y0 = 221 - r0, y1 = y0 - r0 - r1_ * 0.75, y2 = y1 - r1_ - r2 * 0.75;
+  let g = E('path', { d: `M${r1(x - r1_ * 0.8)} ${r1(y1)}l${r1(-3.6 * k)} ${r1(-2.6 * k)}M${r1(x + r1_ * 0.8)} ${r1(y1)}l${r1(3.6 * k)} ${r1(-3 * k)}`, stroke: '#6b4a2b', 'stroke-width': r1(0.5 * k), 'stroke-linecap': 'round' }) +
+    [[y0, r0], [y1, r1_], [y2, r2]].map(([cy, r]) => E('circle', { cx: x, cy: r1(cy), r: r1(r), fill: snow, stroke: edge, 'stroke-width': 0.4 })).join('') +
+    E('path', { d: `M${r1(x - r2 * 0.95)} ${r1(y2 + r2 * 0.7)}h${r1(r2 * 1.9)}v${r1(0.9 * k)}h${r1(-r2 * 1.9)}zM${r1(x + r2 * 0.4)} ${r1(y2 + r2 * 0.9)}l${r1(0.4 * k)} ${r1(2.4 * k)}h${r1(0.9 * k)}l${r1(-0.3 * k)} ${r1(-2.4 * k)}z`, fill: '#d64545' }) +
+    E('path', { d: `M${x} ${r1(y2 + 0.1 * k)}l${r1(1.9 * k)} ${r1(0.4 * k)}l${r1(-1.9 * k)} ${r1(0.4 * k)}z`, fill: '#ff8c1a' }) +
+    E('path', { d: [[-0.8, -0.7], [0.8, -0.7], [0, y1 - y2 - 0.5 * k], [0, y1 - y2 + 1 * k], [0, y0 - y2 - 1.2 * k]].map(([a, b]) => `M${r1(x + a * k)} ${r1(y2 + b * (Math.abs(b) < 1 ? k : 1))}m-0.35 0a0.35 0.35 0 1 0 0.7 0a0.35 0.35 0 1 0-0.7 0`).join(''), fill: '#20242b' });
+  let top = y2 - r2;
+  if (sm.k >= 7) {
+    g += E('path', { d: `M${r1(x - r2 * 1.1)} ${r1(y2 - r2 * 0.8)}h${r1(r2 * 2.2)}v${r1(0.6 * k)}h${r1(-r2 * 2.2)}zM${r1(x - r2 * 0.7)} ${r1(y2 - r2 * 0.8)}v${r1(-2.4 * k)}h${r1(r2 * 1.4)}v${r1(2.4 * k)}z`, fill: '#1e2229' });
+    top = y2 - r2 * 0.8 - 2.4 * k;
+  }
+  mark(ctx, 'snowman', x - w - 1, top - 0.5, x + w + 3 * k, 221);
+  return E('g', { class: 'snowman', 'data-streak': sm.k, 'data-scale': k }, g);
+}
+
+// A fountain on the pavement: the more you contributed over the last 7 days,
+// the higher it sprays. A quiet week leaves still water.
+export function fountainWeek(data) {
+  const from = new Date(Date.parse(data.today + 'T12:00:00Z') - 6 * 864e5).toISOString().slice(0, 10);
+  return (data.calendar || []).filter((d) => d.date >= from && d.date <= data.today).reduce((a, d) => a + (d.count || 0), 0);
+}
+function drawFountain(t, ctx) {
+  const n = fountainWeek(ctx.data), h = n ? r1(3 + Math.min(n, 40) * 0.3) : 0, F = 1.35, x = streetSpot(t, ctx, W * 0.8, 10 * F, 10 * F);
+  if (x == null) return '';
+  const stone = t.crisp ? mixHex(t.win[0], '#000000', 0.3) : t.mode === 'light' ? '#b9b2a6' : '#7d7a85', dark = mixHex(stone, '#000000', 0.3), water = t.mode === 'light' ? '#6cc4f0' : '#5aa9e6';
+  let g = E('path', { d: `M${x - 9} 215.4h18l-1.2 5.6h-15.6z`, fill: stone }) + E('rect', { x: x - 9.6, y: 214.6, width: 19.2, height: 1.2, rx: 0.5, fill: dark }) +
+    E('rect', { x: x - 8.4, y: 215.8, width: 16.8, height: 0.9, fill: water, opacity: 0.85 }) +
+    E('rect', { x: x - 0.9, y: 209.4, width: 1.8, height: 5.4, fill: stone }) + E('path', { d: `M${x - 3.8} 209.4h7.6l-1.2 1.6h-5.2z`, fill: dark });
+  if (h) {
+    const top = r1(209 - h), sp = `M${x} 209.2Q${x} ${top} ${r1(x - 5)} ${r1(209 + 1)}M${x} 209.2Q${x} ${top} ${r1(x + 5)} ${r1(209 + 1)}M${x} 209.2V${r1(top + 1)}` +
+      `M${r1(x - 3.4)} 210.6Q${r1(x - 6)} ${r1(209 - h * 0.25)} ${r1(x - 7.6)} 215.4M${r1(x + 3.4)} 210.6Q${r1(x + 6)} ${r1(209 - h * 0.25)} ${r1(x + 7.6)} 215.4`;
+    g += E('path', { d: sp, fill: 'none', stroke: water, 'stroke-width': 0.8, 'stroke-linecap': 'round', opacity: 0.9, style: `transform-box:fill-box;transform-origin:50% 100%;animation:spray 1.6s ease-in-out infinite` });
+    mark(ctx, 'fountain', x - 10 * F, up(top - 1, F), x + 10 * F, 221);
+  } else mark(ctx, 'fountain', x - 10 * F, up(208, F), x + 10 * F, 221);
+  return E('g', { class: 'fountain', 'data-week': n, 'data-height': h, transform: atScale(x, F) }, g);
+}
+
+// A busker plays guitar on the pavement while your streak lasts, with a coin
+// in the open case for each day of it (up to 10).
+function drawBusker(t, ctx) {
+  const k = ctx.data.streak || 0;
+  if (!(k > 0)) return '';
+  const F = 1.35, x = streetSpot(t, ctx, W * 0.58, 4 * F, 11 * F);
+  if (x == null) return '';
+  const skin = '#c68a5a', shirt = t.crisp ? t.win[t.win.length - 1] : '#7b5cd6', pants = '#2c3442', wood = '#c27a35';
+  let g = E('path', { d: `M${x - 0.8} 221v-5.6M${x + 0.8} 221v-5.6`, stroke: pants, 'stroke-width': 1.1 }) +
+    E('rect', { x: x - 1.6, y: 209.8, width: 3.2, height: 6, rx: 1, fill: shirt }) + E('circle', { cx: x, cy: 208.2, r: 1.4, fill: skin }) +
+    E('path', { d: `M${x - 1.5} 207.6q1.5-2 3 0`, fill: '#2b211a' }) +
+    E('g', { style: `transform-box:fill-box;transform-origin:20% 60%;animation:strum .5s ease-in-out infinite` }, E('path', { d: `M${x + 1.4} 212.2l3 -1.6`, stroke: skin, 'stroke-width': 0.8, 'stroke-linecap': 'round' })) +
+    E('ellipse', { cx: x + 0.6, cy: 213.6, rx: 2, ry: 1.5, fill: wood, transform: `rotate(-24 ${x + 0.6} 213.6)` }) +
+    E('path', { d: `M${x + 1.8} 212.9l4.2-2.6`, stroke: '#5b3a1e', 'stroke-width': 0.6 });
+  const cx0 = x + 5;
+  g += E('path', { d: `M${cx0} 221h6l-0.6-1.6h-4.8z`, fill: '#3b2a1c' });
+  const coins = Math.min(k, 10);
+  g += E('path', { d: Array.from({ length: coins }, (_, i) => `M${r1(cx0 + 1 + (i % 5) * 0.95)} ${r1(220.4 - Math.floor(i / 5) * 0.6)}h0.7v0.4h-0.7z`).join(''), fill: '#f2c94c' });
+  g += ['♪', '♫', '♪'].map((n, i) => E('text', { x: x + 3 + i, y: 207, 'font-size': 3.4, fill: t.mode === 'light' ? '#5a3ea8' : '#ffd166', style: `animation:note 2.4s linear infinite;animation-delay:-${r1(i * 0.8)}s` }, n)).join('');
+  mark(ctx, 'busker', x - 2 * F, up(197, F), x + 11 * F, 221);
+  return E('g', { class: 'busker', 'data-streak': k, transform: atScale(x, F) }, g);
+}
+
+// A kite flies from the roof of your newest repo, its string tied to the
+// roof's edge.
+export function newestRepo(city) {
+  return city.filter((b) => b.repo && !b.repo.profile && b.w >= 24 && b.repo.created_at).sort((a, b) => Date.parse(b.repo.created_at) - Date.parse(a.repo.created_at))[0] || null;
+}
+function drawKite(t, ctx) {
+  const b = newestRepo(ctx.city || []);
+  if (!b) return '';
+  const keep = [...(ctx.placed || []), ...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || [])].filter((q) => q.kind !== 'blimp');
+  // it may fly in front of the far-off sun or moon
+  const hit = (x0, y0, x1, y1) => keep.some((q) => q.x1 > x0 && q.x0 < x1 && q.y1 > y0 && q.y0 < y1);
+  let best = null;
+  for (const side of [1, -1]) {
+    const ax = r1(side > 0 ? b.x + b.w - 2 : b.x + 2), ay = b.y;
+    for (let dy = 26; dy <= 80 && !best; dy += 4) for (let dx = 10; dx <= 64 && !best; dx += 4) {
+      const kx = r1(ax + side * dx), ky = r1(ay - dy);
+      if (kx < 10 || kx > W - 10 || ky < 34) continue;
+      if (hit(kx - 5, ky - 6, kx + 5, ky + 14)) continue;
+      let ok = true;
+      for (let f = 0.15; f < 0.95 && ok; f += 0.1) { const px = ax + (kx - ax) * f, py = ay + (ky + 5 - ay) * f; if (hit(px - 1, py - 1, px + 1, py + 1)) ok = false; }
+      if (ok) best = { ax, ay, kx, ky, side };
+    }
+    if (best) break;
+  }
+  if (!best) return '';
+  const { ax, ay, kx, ky } = best, c1 = '#ff5a5f', c2 = '#ffd166';
+  const g = E('path', { d: `M${ax} ${ay}Q${r1((ax + kx) / 2)} ${r1((ay + ky) / 2 + 8)} ${kx} ${r1(ky + 5)}`, fill: 'none', stroke: t.mode === 'light' ? '#59606b' : '#c9d1d9', 'stroke-width': 0.35, opacity: 0.8 }) +
+    E('path', { d: `M${kx} ${ky - 5}l4 5l-4 6l-4-6z`, fill: c1 }) + E('path', { d: `M${kx} ${ky - 5}l4 5h-8z`, fill: c2 }) +
+    E('path', { d: `M${kx} ${ky - 5}v11M${kx - 4} ${ky}h8`, stroke: '#7a2a2a', 'stroke-width': 0.3 }) +
+    E('path', { d: `M${kx} ${ky + 6}q-2 3 0 5t0 5`, fill: 'none', stroke: c2, 'stroke-width': 0.4 }) +
+    E('path', { d: `M${kx - 1} ${ky + 9}h2l-1 0.8zM${kx - 1} ${ky + 13}h2l-1 0.8z`, fill: c1 });
+  mark(ctx, 'kite', kx - 5, ky - 6, kx + 5, ky + 17);
+  return E('g', { class: 'kite', 'data-repo': b.repo.private ? 'private' : b.repo.name, style: `transform-origin:${ax}px ${ay}px;animation:kite 5s ease-in-out infinite` }, g);
 }
 
 // Joggers run along the pavement while your streak lasts: one for a streak
@@ -1833,7 +1967,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'));
   p.push(yearEndFireworks(t, ctx), BANNER_SLOT); // street banners go in once the signs are placed
@@ -1853,7 +1987,7 @@ function draw(themeIn, data) {
   const blimp = drawBlimp(t, ctx), bsi = p.indexOf(BLIMP_SLOT);
   // a flying blimp goes in behind the city; one bobbing in place stays in front
   if (ctx.blimpLane) p[bsi] = blimp; else p[bsi] = '';
-  p.push(sb.panels, ctx.blimpLane ? '' : blimp, drawComet(t, ctx), drawBirthFireworks(t, ctx));
+  p.push(sb.panels, ctx.blimpLane ? '' : blimp, drawComet(t, ctx), drawBirthFireworks(t, ctx), drawKite(t, ctx));
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 

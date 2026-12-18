@@ -74,6 +74,10 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **A gold trophy** stands on the roof of the repo with the most commits this year.
 - **A window cleaner's cradle** hangs on the repo I pushed to last once I've committed to it today, a step higher with each commit (up to 8).
 - **On New Year's Eve** lit windows spell my initials.
+- **A snowman** stands on the pavement in winter while my streak lasts, bigger the longer it runs; from a week it wears a top hat.
+- **A fountain** sprays higher the more I contributed in the last 7 days; a quiet week leaves still water.
+- **A busker** plays guitar while my streak lasts, with a coin in the case for each day of it.
+- **A kite** flies from the roof of my newest repo.
 - **Morning fog** hangs over the city on a morning before my first contribution of the day, and clears once I commit.
 - **Fireworks** go up over a repo on the day I create it.
 - **A town sign** at the edge of the city gives its population: my contributions this year. Under it, a plaque for 10, 25, 50 or 100 repos, unveiled the week I pass the mark.

@@ -610,7 +610,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j];
       if (ownSign(a, b) || ownSign(b, a)) continue;
-      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
+      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
       if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
       const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
       if (ox > 0.4 && oy > 0.4) {
@@ -838,6 +838,29 @@ for (const [name, raw] of Object.entries(fixtures)) {
   }
   bad(all < THEMES.length - 2, `all round 21 pieces in only ${all}/${THEMES.length}`);
   console.log(`round 21 checked: fog, birthday fireworks, town sign (${all} themes)`);
+}
+
+// Round 22: a winter snowman growing with the streak, a fountain spraying
+// with the week, a busker during a streak, a kite on the newest repo.
+{
+  const R22 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  bad(R22.snowman({ today: '2026-12-17', streak: 0 }) !== null || R22.snowman({ today: '2026-06-17', streak: 5 }) !== null, 'no snowman without a streak or outside winter');
+  const a = R22.snowman({ today: '2026-01-05', streak: 2 }), b = R22.snowman({ today: '2026-02-05', streak: 15 });
+  bad(!a || !b || !(b.scale > a.scale), 'snowman grows with the streak');
+  bad(R22.fountainWeek({ today: '2026-12-17', calendar: [{ date: '2026-12-09', count: 50 }, { date: '2026-12-11', count: 3 }, { date: '2026-12-17', count: 4 }, { date: '2026-12-18', count: 9 }] }) !== 7, 'fountain: the last 7 days only');
+  const city = [{ w: 40, repo: { name: 'old', created_at: '2025-01-01T00:00:00Z' } }, { w: 40, repo: { name: 'me', profile: true, created_at: '2026-12-01T00:00:00Z' } }, { w: 40, repo: { name: 'fresh', created_at: '2026-11-01T00:00:00Z' } }, { w: 12, repo: { name: 'tiny', created_at: '2026-12-10T00:00:00Z' } }];
+  bad(R22.newestRepo(city)?.repo.name !== 'fresh', 'kite: the newest repo, not the profile or a tiny one');
+  const raw = demoRaw('2026-12-17');
+  raw.repos.forEach((r, i) => { r.created_at = new Date(Date.parse('2026-12-10T00:00:00Z') - i * 40 * 864e5).toISOString(); });
+  const d = derive(raw, { todayISO: '2026-12-17' });
+  let all = 0;
+  for (const t of THEMES) {
+    const svg = render(t, d);
+    if (['snowman', 'fountain', 'busker', 'kite'].every((k) => svg.includes(`class="${k}"`))) all++;
+  }
+  bad(all < THEMES.length - 3, `all round 22 pieces in only ${all}/${THEMES.length}`);
+  console.log(`round 22 checked: snowman, fountain, busker, kite (${all} themes)`);
 }
 
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };
