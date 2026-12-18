@@ -1248,7 +1248,7 @@ function drawElevator(t, ctx, low) {
   const bw = busiestThisWeek(ctx.city || [], ctx.data.today);
   if (!bw) return '';
   const { b, n } = bw, top = r1(b.y + 9), bot = r1(Math.min(low, GY - 8));
-  if (bot - top < 30) return '';
+  if (bot - top < 20) return '';
   const free = (x0) => !(ctx.placed || []).some((q) => q.x1 > x0 - 0.5 && q.x0 < x0 + 6.5 && q.y1 > top && q.y0 < bot);
   const x0 = [r1(b.x + b.w - 8.5), r1(b.x + 2)].find(free);
   if (x0 == null) return '';
