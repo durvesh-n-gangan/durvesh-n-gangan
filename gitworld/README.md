@@ -113,6 +113,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Bus stop | Its timetable shows how long ago your last push was (today, or days ago), across all your repos except the profile. On the phone just the stop's pole and timetable |
 | Washing lines | One for each public repo with open pull requests (up to 3), strung across to its neighbour; one shirt per open pull request (up to 5) |
 | Bins | Your open issues, public and private: lids shut with none, full from 1, bags on top from 5, bags spilling onto the pavement (and flies) from 10 |
+| Ground-floor shops | On every tower: an awning in the repo's language colour (grey for a private repo) over a shop window and door; the window is lit if you committed to that repo today. The window calendar above starts on the first floor |
+| Parcels (by a shop door) | For each repo committed to in the last 7 days (up to 3, the busiest first): one box per 2 commits that week, up to 6. They need a free stretch of pavement, so the phone version often leaves them out |
+| Rooftop garden | On repos created a year or more ago and committed to in the last 30 days (up to 3): planters with shrubs and flowers on the right half of the roof |
+| Stained-glass window | A round rose window on your oldest repo (by creation date, not your profile repo), high on its front where the wall is free |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |

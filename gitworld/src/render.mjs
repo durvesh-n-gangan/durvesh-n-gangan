@@ -254,6 +254,14 @@ function extras(data) {
   if (sl != null) out.push(`The bus stop timetable shows the last push ${sl === 0 ? 'today' : sl === 1 ? 'yesterday' : `${sl} days ago`}.`);
   const oi = openIssues(data);
   out.push(oi ? `The bins hold ${plural(oi, 'open issue')}${oi >= 10 ? ' and are overflowing' : ''}.` : 'The bins are empty: no open issues.');
+  const shopsLit = city0.filter((b) => b.repo && !b.small && shopLit(b.repo, data.today)).length;
+  out.push(`Each tower has a shop on its ground floor under an awning in its language colour${shopsLit ? `; ${plural(shopsLit, 'shop is', 'shops are')} lit for repos committed to today` : ''}.`);
+  const pc = parcels(city0, data.today);
+  if (pc.length) out.push(`Parcels are stacked by the door of ${plural(pc.length, 'repo')} committed to this week.`);
+  const gd = oldButActive(city0, data.today);
+  if (gd.length) out.push(`A rooftop garden grows on ${gd.length === 1 ? (gd[0].repo.private ? 'a private repo' : gd[0].repo.name) : `${gd.length} repos`} over a year old and still worked on.`);
+  const od = oldestRepo(city0);
+  if (od) out.push(`A stained-glass window shines on ${od.repo.private ? 'a private repo' : od.repo.name}, the oldest repo.`);
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   return out.length ? ' ' + out.join(' ') : '';
@@ -1005,7 +1013,7 @@ function drawChai(t, ctx) {
 
 // A free spot on the pavement near `want`, clear of the lamps, signals,
 // stalls and the rest; L and R are how far the piece reaches left and right.
-const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman', 'ice cream', 'bus stop', 'bins']);
+const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman', 'ice cream', 'bus stop', 'bins', 'parcels']);
 function streetSpot(t, ctx, want, L, R) {
   const busy = (ctx.placed || []).filter((q) => STREET_KINDS.has(q.kind) && q.y1 > 186).map((q) => [q.x0 - 3, q.x1 + 3]);
   for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
@@ -1384,6 +1392,119 @@ function drawBins(t, ctx) {
   }
   mark(ctx, 'bins', x - L * F, up(lvl === 3 ? 206.6 : 208.4, F), x + Rr * F, 221);
   return E('g', { class: 'bins', 'data-issues': n, 'data-level': lvl, transform: atScale(x, F) }, g);
+}
+
+// Shops on the ground floor of each tower: an awning in the repo's language
+// colour (grey for a private repo), and a shop window that is lit if you
+// committed to the repo today.
+const shopColour = (b) => (b.repo?.private ? '#8b949e' : b.repo?.language_color || '#8b949e');
+export function shopLit(repo, today) {
+  return !!repo && (repo.day_counts ? (repo.day_counts[today] || 0) > 0 : repo.days_since_push === 0);
+}
+function drawShop(t, ctx, b) {
+  const x0 = r1(b.x + 2), x1 = r1(b.x + b.w - (ctx.rich ? Math.min(5, b.w * 0.12) : 0) - 1.5), w = r1(x1 - x0);
+  if (w < 14) return '';
+  const lit = shopLit(b.repo, ctx.data.today), c = t.crisp ? t.win[0] : shopColour(b), white = t.crisp ? t.win[t.win.length - 1] : '#f4efe6';
+  const frame = mixHex(b.fill, '#000000', 0.3), dx = r1(x1 - 6.5);
+  const glass = lit ? (t.lamp || '#ffe08a') : mixHex(b.fill, '#0b1020', 0.6);
+  let s = E('rect', { x: x0, y: GY - 12, width: w, height: 12, fill: frame }) +
+    E('rect', { x: r1(x0 + 1.5), y: GY - 8.6, width: r1(dx - x0 - 3), height: 7, fill: glass, opacity: lit ? 0.9 : 1 }) +
+    E('rect', { x: dx, y: GY - 8.6, width: 4.5, height: 8.6, fill: lit ? mixHex(glass, '#000000', 0.25) : mixHex(frame, '#000000', 0.35) });
+  if (lit) s += E('path', { d: `M${r1(x0 + 3)} ${GY - 3.4}h${r1((dx - x0 - 6) * 0.4)}M${r1(x0 + 4 + (dx - x0 - 6) * 0.55)} ${GY - 3.4}h${r1((dx - x0 - 6) * 0.35)}`, stroke: mixHex(glass, '#000000', 0.45), 'stroke-width': 1.4 });
+  let st = '';
+  for (let x = x0, k = 0; x < x1 - 0.1; x = r1(x + 3), k++) if (k % 2 === 0) st += `M${x} ${GY - 12.6}h${r1(Math.min(3, x1 - x))}v2.8H${x}Z`;
+  s += E('rect', { x: x0, y: GY - 12.6, width: w, height: 2.8, fill: white }) + E('path', { d: st, fill: c }) + E('path', { d: `M${x0} ${GY - 9.8}h${w}`, stroke: mixHex(c, '#000000', 0.35), 'stroke-width': 0.5 });
+  return E('g', { class: 'shop', 'data-lit': lit ? 1 : 0 }, s);
+}
+
+// Parcels stacked by the shop door of each repo you committed to this week
+// (up to 3 repos, the busiest first): one box for every 2 commits in the
+// last 7 days, up to 6.
+export function parcels(city, today) {
+  const T = Date.parse((today || '2000-01-01') + 'T12:00:00Z'), days = Array.from({ length: 7 }, (_, k) => new Date(T - k * 864e5).toISOString().slice(0, 10));
+  return city.filter((b) => b.repo && !b.repo.profile && !b.small && b.w >= 24)
+    .map((b) => ({ b, n: b.repo.day_counts ? days.reduce((a, d) => a + (b.repo.day_counts[d] || 0), 0) : b.repo.days_since_push != null && b.repo.days_since_push <= 6 ? 1 : 0 }))
+    .filter((q) => q.n > 0).sort((a, c) => c.n - a.n).slice(0, 3).map((q) => ({ ...q, boxes: Math.min(6, Math.ceil(q.n / 2)) }));
+}
+function drawParcels(t, ctx) {
+  const list = parcels(ctx.city || [], ctx.data.today);
+  const card = t.crisp ? t.win[t.win.length - 1] : '#c8955a', tape = t.crisp ? t.win[0] : '#8a5a2b', F = 1.3;
+  let s = '', k = 0;
+  for (const { b, boxes } of list) {
+    const want = b.x + b.w - 8, x = streetSpot(t, ctx, want, 5.6 * F, 5.6 * F);
+    if (x == null || Math.abs(x - want) > b.w / 2) continue;
+    const rows = boxes >= 6 ? [3, 2, 1] : boxes >= 3 ? [boxes - 1, 1].filter(Boolean) : [boxes];
+    if (boxes === 3) rows.splice(0, 2, 2, 1);
+    if (boxes === 4) rows.splice(0, 2, 3, 1);
+    if (boxes === 5) rows.splice(0, 2, 3, 2);
+    let g = '';
+    rows.forEach((n, r) => {
+      for (let i = 0; i < n; i++) {
+        const bx = r1(x - (n * 3.6) / 2 + i * 3.6), by = r1(221 - (r + 1) * 3.1);
+        g += E('rect', { x: bx, y: by, width: 3.4, height: 3, fill: card, stroke: mixHex(card, '#000000', 0.3), 'stroke-width': 0.25 }) + E('rect', { x: r1(bx + 1.45), y: by, width: 0.5, height: 3, fill: tape });
+      }
+    });
+    mark(ctx, 'parcels', x - 5.6 * F, up(221 - rows.length * 3.1, F), x + 5.6 * F, 221);
+    s += E('g', { transform: atScale(x, F) }, g); k += boxes;
+  }
+  return k ? E('g', { class: 'parcels', 'data-boxes': k }, s) : '';
+}
+
+// A rooftop garden on each old repo you still work on: made a year or more
+// ago and committed to in the last 30 days (up to 3, the most recently
+// pushed first). It grows on the right half of the roof.
+export function oldButActive(city, today) {
+  const T = Date.parse((today || '2000-01-01') + 'T12:00:00Z'), days = Array.from({ length: 30 }, (_, k) => new Date(T - k * 864e5).toISOString().slice(0, 10));
+  return city.filter((b) => b.repo && !b.repo.profile && !b.small && b.w >= 30 && b.repo.created_at && T - Date.parse(b.repo.created_at) >= 365 * 864e5 &&
+    (b.repo.day_counts ? days.some((d) => (b.repo.day_counts[d] || 0) > 0) : b.repo.days_since_push != null && b.repo.days_since_push <= 30))
+    .sort((a, c) => Date.parse(c.repo.pushed_at || 0) - Date.parse(a.repo.pushed_at || 0)).slice(0, 3);
+}
+function drawGardens(t, ctx) {
+  const list = oldButActive(ctx.city || [], ctx.data.today).filter((b) => !roofTaken(ctx, b));
+  if (!list.length) return '';
+  const leaf = t.crisp ? [t.win[0], t.win[t.win.length - 1]] : ['#2f9e44', '#40c057', '#37b24d'], petals = t.crisp ? t.win : ['#ff6b6b', '#ffd43b', '#f783ac', '#ffffff'], wood = t.crisp ? mixHex(t.win[0], '#000000', 0.4) : '#8a5a2b';
+  let s = '';
+  for (const b of list) {
+    const x0 = r1(b.x + b.w / 2 + 3), x1 = r1(b.x + b.w - 8), y = r1(b.y - 2);
+    if (x1 - x0 < 8) continue;
+    let g = E('rect', { x: x0, y: r1(y - 2.2), width: r1(x1 - x0), height: 2.2, rx: 0.4, fill: wood });
+    const n = Math.floor((x1 - x0) / 3.2);
+    for (let i = 0; i < n; i++) {
+      const cx = r1(x0 + 1.6 + i * 3.2), h = [2.6, 3.6, 2.2, 3.1][i % 4];
+      g += E('circle', { cx, cy: r1(y - 2.2 - h * 0.55), r: r1(1.2 + h * 0.18), fill: leaf[i % leaf.length] });
+      if (i % 2 === 1) g += E('circle', { cx: r1(cx + 0.5), cy: r1(y - 2.4 - h), r: 0.6, fill: petals[(i >> 1) % petals.length] });
+    }
+    s += g;
+  }
+  return s ? E('g', { class: 'garden', 'data-n': list.length }, s) : '';
+}
+
+// A round stained-glass window high on your oldest repo (by creation date).
+export function oldestRepo(city) {
+  return city.filter((b) => b.repo && !b.repo.profile && !b.small && b.w >= 24 && b.repo.created_at).sort((a, c) => Date.parse(a.repo.created_at) - Date.parse(c.repo.created_at))[0] || null;
+}
+function drawRose(t, ctx, low) {
+  const b = oldestRepo(ctx.city || []);
+  if (!b) return '';
+  const r = r1(clamp(b.w * 0.15, 5, 8)), cx = r1(b.x + b.w / 2 - (ctx.rich ? Math.min(5, b.w * 0.12) / 2 : 0));
+  // It may sit lower than the other things on the walls, down to the
+  // traffic lights' height, as long as it keeps clear of the lamps and of
+  // the banners hung between them.
+  const banners = low < 150 ? [{ x0: 0, x1: W, y0: 140, y1: 170 }] : [];
+  const keep = [...(ctx.placed || []), ...(ctx.keepOut || []), ...LAMP_XS.map(sx).map((x) => ({ x0: x - 5, x1: x + 5, y0: 168, y1: 222 })), ...banners];
+  let cy = null;
+  for (let y = r1(b.y + 9 + r); y + r <= 184 && cy == null; y = r1(y + 2)) if (!keep.some((q) => q.x1 > cx - r - 1 && q.x0 < cx + r + 1 && q.y1 > y - r - 1 && q.y0 < y + r + 1)) cy = y;
+  if (cy == null) return '';
+  const cols = t.crisp ? t.win : ['#e03131', '#1c7ed6', '#f59f00', '#2f9e44', '#9c36b5', '#1c7ed6', '#f59f00', '#e03131'], lead = mixHex(b.fill, '#000000', 0.55);
+  let s = t.mode !== 'light' && !t.crisp ? E('circle', { cx, cy, r: r1(r + 2.5), fill: '#ffd8a8', opacity: 0.16 }) : '';
+  s += E('circle', { cx, cy, r: r1(r + 0.8), fill: lead });
+  for (let k = 0; k < 8; k++) {
+    const a0 = (k / 8) * 2 * Math.PI, a1 = ((k + 1) / 8) * 2 * Math.PI, p = (a, rr) => `${r1(cx + Math.cos(a) * rr)} ${r1(cy + Math.sin(a) * rr)}`;
+    s += E('path', { d: `M${p(a0, r * 0.4)}L${p(a0, r)}A${r} ${r} 0 0 1 ${p(a1, r)}L${p(a1, r * 0.4)}z`, fill: cols[k % cols.length], stroke: lead, 'stroke-width': 0.45 });
+  }
+  s += E('circle', { cx, cy, r: r1(r * 0.4), fill: t.crisp ? t.win[0] : '#ffd43b', stroke: lead, 'stroke-width': 0.45 }) + E('circle', { cx, cy, r: r1(r * 0.14), fill: lead });
+  mark(ctx, 'rose window', cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1);
+  return E('g', { class: 'rose', 'data-repo': b.repo.private ? 'private' : b.repo.name }, s);
 }
 
 // Joggers run along the pavement while your streak lasts: one for a streak
@@ -2083,7 +2204,8 @@ function draw(themeIn, data) {
       const hue = t.win[hash('hue:' + (b.repo?.name || '')) % t.win.length];
       const levels = t.levels || (t.windowMode === 'contrib' ? t.win.slice(0, 4) : (t.mode === 'light' ? [0.6, 0.75, 0.88, 1] : [0.4, 0.62, 0.82, 1]).map((k) => mixHex(dark, hue, k)));
       const grid = [];
-      for (let wy = b.y + 8; wy < GY - 6; wy += step) for (let wx = b.x + 4; wx < b.x + b.w - ws - 2; wx += t.windowGap) grid.push([wx, wy]);
+      // (the ground floor is a shop, so the windows stop above it)
+      for (let wy = b.y + 8; wy < GY - 14; wy += step) for (let wx = b.x + 4; wx < b.x + b.w - ws - 2; wx += t.windowGap) grid.push([wx, wy]);
       // Calendar order: bottom row first, left to right.
       grid.sort((a, c) => c[1] - a[1] || a[0] - c[0]);
       const days = b.repo?.days_since_push, level = fill(days), late = days != null && days <= 1;
@@ -2137,6 +2259,7 @@ function draw(themeIn, data) {
         const xs = grid.map((g) => g[0]), ys = grid.map((g) => g[1]), gx = Math.min(...xs), gy = Math.min(...ys);
         p.push(E('rect', { class: 'glint', transform: `translate(${r1(gx)} ${r1(gy)})`, width: r1(Math.max(...xs) - gx + ws), height: r1(Math.max(...ys) - gy + ws), fill: 'url(#glint)', opacity: t.mode === 'light' ? 0.22 : 0.28 }));
       }
+      if (b.repo) p.push(drawShop(t, ctx, b));
       // A house number just under the roof: the repo's age in days.
       const born = b.repo?.created_at && Date.parse(b.repo.created_at);
       if (born && b.w >= 18) {
@@ -2239,7 +2362,7 @@ function draw(themeIn, data) {
     ctx.defs.push(E('filter', { id: 'wglow', x: -0.1, y: -0.1, width: 1.2, height: 1.2 }, E('feGaussianBlur', { stdDeviation: 2.2 })));
     p.push(E('g', { filter: 'url(#wglow)', opacity: 0.75 }, glowPaths));
   }
-  p.push(LETTER_SLOT, KITE_SLOT, layer('mid'), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11), drawScaffold(t, ctx, plaqueTop + 11), drawLaundry(t, ctx, plaqueTop + 11), drawFog(t, ctx));
+  p.push(LETTER_SLOT, KITE_SLOT, layer('mid'), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11), drawScaffold(t, ctx, plaqueTop + 11), drawLaundry(t, ctx, plaqueTop + 11), drawRose(t, ctx, plaqueTop + 11), drawGardens(t, ctx), drawFog(t, ctx));
 
   // ground, street, traffic
   p.push(GROUNDS[t.ground.type](ctx, t.ground));
@@ -2248,7 +2371,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawBusStop(t, ctx), drawBins(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawBusStop(t, ctx), drawBins(t, ctx), drawParcels(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'), drawDrizzle(t, ctx));
   p.push(yearEndFireworks(t, ctx), BANNER_SLOT); // street banners go in once the signs are placed

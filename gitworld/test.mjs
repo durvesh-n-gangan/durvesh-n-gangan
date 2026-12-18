@@ -610,7 +610,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j];
       if (ownSign(a, b) || ownSign(b, a)) continue;
-      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
+      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['rose window', 'scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
       if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
       const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
       if (ox > 0.4 && oy > 0.4) {
@@ -923,6 +923,34 @@ for (const [name, raw] of Object.entries(fixtures)) {
   bad(all < THEMES.length - 2, `all round 24 pieces in only ${all}/${THEMES.length}`);
   bad(phone < THEMES.length - 2, `scaffold and washing line on the phone in only ${phone}/${THEMES.length}`);
   console.log(`round 24 checked: scaffold, bus stop, bins, washing line (${all} themes; ${phone} on the phone)`);
+}
+
+// Round 25: ground-floor shops lit by today's commits, parcels for this
+// week's commits, rooftop gardens on old repos still worked on, a
+// stained-glass window on the oldest repo.
+{
+  const R25 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  bad(!R25.shopLit({ day_counts: { '2026-12-17': 1 } }, '2026-12-17') || R25.shopLit({ day_counts: { '2026-12-16': 4 } }, '2026-12-17') || !R25.shopLit({ days_since_push: 0 }, '2026-12-17'), 'shop lit only for a commit today');
+  const b = (name, extra) => ({ w: 50, repo: { name, pushed_at: '2026-12-10T00:00:00Z', ...extra } });
+  const pc = R25.parcels([b('a', { day_counts: { '2026-12-17': 3, '2026-12-12': 9, '2026-12-01': 50 } }), b('b', { day_counts: { '2026-12-16': 1 } }), b('me', { profile: true, day_counts: { '2026-12-17': 9 } }), b('c', { day_counts: { '2026-12-02': 5 } })], '2026-12-17');
+  bad(pc.map((q) => q.b.repo.name + q.boxes).join() !== 'a6,b1', 'parcels: this week only, a box per 2 commits up to 6, got ' + pc.map((q) => q.b.repo.name + q.boxes));
+  const gd = R25.oldButActive([b('old', { created_at: '2025-01-01T00:00:00Z', day_counts: { '2026-12-01': 1 } }), b('young', { created_at: '2026-06-01T00:00:00Z', day_counts: { '2026-12-17': 1 } }), b('idle', { created_at: '2024-01-01T00:00:00Z', day_counts: { '2026-10-01': 1 } })], '2026-12-17');
+  bad(gd.map((q) => q.repo.name).join() !== 'old', 'garden: a year old and committed to in the last 30 days');
+  bad(R25.oldestRepo([b('new', { created_at: '2026-01-01T00:00:00Z' }), b('me', { profile: true, created_at: '2020-01-01T00:00:00Z' }), b('first', { created_at: '2023-01-01T00:00:00Z' })])?.repo.name !== 'first', 'rose window: the oldest repo, not the profile');
+  const day = (k) => new Date(Date.parse('2026-12-17T12:00:00Z') - k * 864e5).toISOString().slice(0, 10);
+  const raw = demoRaw('2026-12-17');
+  raw.repos.forEach((r, i) => { r.created_at = new Date(Date.parse('2026-12-10T00:00:00Z') - i * 120 * 864e5).toISOString(); });
+  raw.repos[0].commit_days = [[day(0), 3], [day(2), 4]];
+  raw.repos[4].commit_days = [[day(0), 1]]; raw.repos[4].pushed_at = day(0) + 'T09:00:00Z';
+  const d = derive(raw, { todayISO: '2026-12-17' });
+  let all = 0;
+  for (const t of THEMES) {
+    const svg = render(t, d);
+    if (['shop', 'parcels', 'garden', 'rose'].every((k) => svg.includes(`class="${k}"`))) all++;
+  }
+  bad(all < THEMES.length - 2, `all round 25 pieces in only ${all}/${THEMES.length}`);
+  console.log(`round 25 checked: shops, parcels, rooftop garden, rose window (${all} themes)`);
 }
 
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };
