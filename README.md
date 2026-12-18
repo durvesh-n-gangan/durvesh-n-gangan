@@ -50,7 +50,7 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 
 **On the street**
 - **The little creatures** are open issues on my public repos (up to 6).
-- **The 7 streetlamps** are my last 7 days, oldest on the left and today on the right. A lamp is lit if I contributed that day, brighter the more I did; today's lit lamp glows gently.
+- **The 6 streetlamps** are my last 6 days, oldest on the left and today on the right. A lamp is lit if I contributed that day, brighter the more I did; today's lit lamp glows gently.
 - **The cars** are my contributions today: one car each, up to 4. The road is empty until my first contribution of the day. In the Diwali and Holi themes some of them are auto-rickshaws.
 - **The dog** trots behind the walker while my streak lasts (2 days or more).
 - **The flower bed** along the buildings has a spot for each day of this month, with a flower on every day I contributed.

@@ -11,7 +11,7 @@ export function cityState(data) {
   return {
     contributions: data.contributions || 0,
     streak: data.streak || 0,
-    lamps: cal.slice(-7).filter((d) => d.count > 0).length,
+    lamps: cal.slice(-6).filter((d) => d.count > 0).length,
     awake: today > 0,
     named: city.filter(pub).map((b) => b.repo.name).sort(),
     unnamed: city.filter((b) => !pub(b)).length,

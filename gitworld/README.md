@@ -91,7 +91,7 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | People at desks | In the newest lit windows of each repo you committed to today: one per commit, up to 3 |
 | Rainbow | On the day you contribute again after 3 or more quiet days; a pale moonbow in night themes |
 | Year-end recap (31 December) | A banner between the streetlamps: "2026 wrapped", your contributions this year, best streak, repos created and your busiest public repo (private repos are counted, never named). Fireworks too, in themes that don't already have them |
-| Finish-line banner | A chequered banner between two lamps on a day of 10 or more contributions |
+| Finish-line banner | A chequered banner between the two middle lamps (the centre of the picture) on a day of 10 or more contributions; the next pair out if name signs are in the way |
 | Weekly goal board (on the pavement) | Set `"weekly_goal": 30` in the config: a board fills with this week's contributions, Monday to today, and reads "goal met" once you reach it. No goal, no board |
 | House numbers | A small plate under each roof with the repo's age in days |
 | Neon NEW sign | On each repo created in the last 7 days |
@@ -136,7 +136,7 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Traffic light in front of a building (every theme with a street) | That repo's latest checks, such as GitHub Actions, on its newest commit: green = passed, red = failed, amber blinking = running. Repos without checks get none; private repos show only the colour |
 | Construction crane on a roof (every theme) | That repo was created in the last 30 days (a release rocket takes the roof instead) |
 | The bot's commit message | What changed since the last redraw, e.g. `chore(city): +3 contributions, lights on, crane up on AIFlow` (public names and counts only) |
-| 7 streetlamps (every theme but underwater) | Your last 7 days, today on the right: lit if you contributed that day, brighter for more (1, 2-3, 4-6, 7+) |
+| 6 streetlamps (every theme but underwater) | Your last 6 days, today on the right: lit if you contributed that day, brighter for more (1, 2-3, 4-6, 7+) |
 | The walker (every theme but underwater) | You: walks into the repo you pushed to most recently (its door lights up while you're inside); your profile repo is skipped because the bot pushes to it |
 | Coins (up to 10), bubbles (up to 24) | Contributions in the last 7 days |
 | Alt text (README image and every SVG) | The city in words, rewritten on every redraw: buildings, contributions, streak, lit lamps, open issues and pull requests (counts only, never private names) |

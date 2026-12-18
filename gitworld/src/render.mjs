@@ -278,19 +278,21 @@ function pill(x, y, text, bg, fg) {
 // Commits that day -> light level 0-4 (1, 2-3, 4-6, 7+), as in the windows.
 const levelOf = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4);
 
-// Streetlamps: one per day of the last 7 days, oldest on the left and today
+// Streetlamps: one per day of the last 6 days, oldest on the left and today
 // on the right. A lamp is lit if you contributed that day, brighter the more
-// you contributed; today's lit lamp glows gently.
-export const LAMP_XS = [67, 190, 314, 437, 560, 684, 807];
+// you contributed; today's lit lamp glows gently. They stand evenly spaced
+// and centred, so the middle gap (where the banners hang and the zebra
+// crossing is) is the middle of the picture.
+export const LAMP_XS = [100, 240, 380, 520, 660, 800];
 function drawLamps(t, ctx) {
-  const days = (ctx.data.calendar || []).slice(-7);
-  while (days.length < 7) days.unshift({ count: 0 });
+  const n = LAMP_XS.length, days = (ctx.data.calendar || []).slice(-n);
+  while (days.length < n) days.unshift({ count: 0 });
   const light = t.lamp, pole = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1);
   const dark = mixHex(pole, '#000000', 0.45), cap = mixHex(pole, '#ffffff', 0.15);
   ctx.defs.push(E('radialGradient', { id: 'lampglow' }, E('stop', { offset: 0, 'stop-color': light, 'stop-opacity': 1 }) + E('stop', { offset: 1, 'stop-color': light, 'stop-opacity': 0 })));
   const halo = t.mode === 'light' ? [0, 0.35, 0.45, 0.55, 0.65] : [0, 0.45, 0.6, 0.75, 0.9];
   return LAMP_XS.map(sx).map((x, i) => {
-    const lv = levelOf(days[i].count || 0), today = i === 6, gy = 180; // gy: centre of the lantern glass
+    const lv = levelOf(days[i].count || 0), today = i === n - 1, gy = 180; // gy: centre of the lantern glass
     let s = '';
     if (lv) {
       s += E('ellipse', { cx: x, cy: 222, rx: 8 + 3 * lv, ry: 2.6, fill: light, opacity: r1(halo[lv] * 0.4) });
@@ -303,7 +305,7 @@ function drawLamps(t, ctx) {
     s += E('path', { d: `M${x - 4.6} ${gy - 4.5}h9.2l-2.6-3.6h-4z`, fill: cap });
     s += E('path', { d: `M${x - 0.6} ${gy - 10}h1.2v2h-1.2z`, fill: cap });
     mark(ctx, 'lamp', x - 4.6, 170, x + 4.6, 222);
-    return E('g', { class: 'lamp', 'data-day': 6 - i, 'data-level': lv }, s);
+    return E('g', { class: 'lamp', 'data-day': n - 1 - i, 'data-level': lv }, s);
   }).join('');
 }
 
@@ -521,7 +523,7 @@ function drawBanners(t, ctx) {
   let s = '';
   const rec = yearRecap(ctx.data), todayN = (ctx.data.calendar || []).find((d) => d.date === ctx.data.today)?.count || 0;
   if (rec) {
-    const sp = span(3, [2, 1, 3, 0], 146, 22) || span(2, [2, 1, 3, 0, 4], 146, 22);
+    const sp = span(3, [1, 0, 2], 146, 22) || span(1, [2, 1, 3, 0, 4], 146, 22);
     if (sp) {
       const w = sp.x1 - sp.x0, fs = 5.6, items = [`${rec.total} contributions`, `best streak ${rec.best}`, ...(rec.created ? [`${rec.created} new repo${rec.created === 1 ? '' : 's'}`] : []), ...(rec.top ? [`top: ${rec.top.slice(0, 18)}`] : [])];
       let line = '';
@@ -536,7 +538,7 @@ function drawBanners(t, ctx) {
     }
   }
   if (todayN >= 10) {
-    const sp = span(1, [3, 2, 4, 1, 5, 0], 154, 13);
+    const sp = span(1, [2, 1, 3, 0, 4], 154, 13);
     if (sp) {
       if (!ctx.chq) { ctx.chq = true; ctx.defs.push(E('pattern', { id: 'chq', width: 4, height: 4, patternUnits: 'userSpaceOnUse' }, E('rect', { width: 4, height: 4, fill: '#ffffff' }) + E('path', { d: 'M0 0h2v2h-2zM2 2h2v2h-2z', fill: '#111111' }))); }
       const y = 154, h = 13, w = sp.x1 - sp.x0;
@@ -1600,7 +1602,7 @@ function drawCountdown(t, ctx) {
   const { next, left } = nextMilestone(ctx.data), text = `${left} to ${next}`, bw = r1(text.length * 2.7 + 5), bh = 8.5, y0 = 179;
   const others = (x) => (ctx.placed || []).filter((q) => !(q.kind === 'lamp' && Math.abs((q.x0 + q.x1) / 2 - x) < 1));
   let at = null;
-  for (const i of [1, 5, 4, 2, 6, 0, 3]) {
+  for (const i of [1, 4, 3, 2, 5, 0]) {
     const lx = sx(LAMP_XS[i]);
     for (const side of [1, -1]) {
       const x0 = r1(side > 0 ? lx + 5 : lx - 5 - bw), x1 = x0 + bw;

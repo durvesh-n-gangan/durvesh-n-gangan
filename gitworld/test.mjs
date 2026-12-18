@@ -203,7 +203,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('day windows checked in every theme: today top-right, 3 intensities, old days not shown');
 }
 
-// Streetlamps: 7 per street, one per day of the last 7 days, lit on days
+// Streetlamps: 6 per street, one per day of the last 6 days, lit on days
 // with contributions; the walker goes into the last-pushed repo (never the
 // profile repo); the alt text gives counts and never a private repo's name.
 {
@@ -223,7 +223,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     const svg = render(t, d);
     if (t.road === false) continue;
     const lv = [...svg.matchAll(/class="lamp" data-day="(\d)" data-level="(\d)"/g)].map((m) => +m[2]);
-    if (lv.length !== LAMP_XS.length || lv.join() !== '0,2,1,0,3,4,2') { fails++; console.error(`FAIL ${t.name}: lamps should be 0,2,1,0,3,4,2, got ${lv}`); }
+    if (lv.length !== LAMP_XS.length || lv.join() !== '2,1,0,3,4,2') { fails++; console.error(`FAIL ${t.name}: lamps should be 2,1,0,3,4,2, got ${lv}`); }
     // one car per contribution today (3 in this fixture), up to 4
     const cars = (svg.match(/class="car"/g) || []).length;
     if (cars !== 3) { fails++; console.error(`FAIL ${t.name}: expected 3 cars for 3 contributions today, got ${cars}`); }
