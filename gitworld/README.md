@@ -101,6 +101,9 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Trophy (on a roof) | On the repo with the most commits this year |
 | Window cleaner | A cradle on the repo you pushed to last, once you've committed to it today: just above the street lamps for 1 commit, a step higher for each one more, the top at 8 |
 | Initials (31 December) | Lit windows spell your initials from your username ("durvesh-n-gangan" is DNG), on one building if one has room, else spread from the right; they keep clear of the year-end banner |
+| Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
+| Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
+| Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |
 | Countdown board (on a street lamp) | Contributions to go to your next milestone this year (25, 50, 100, 150, 200, 250, 300, 400, 500, 750, 1000 and on) |
 | OPEN 24/7 sign | On each repo you've committed to 7 days running (up to today, or up to yesterday before your first commit of the day) |
 | Newspaper box (on the pavement) | Yesterday's news: "★ new star!" if a repo got a star in the last 14 days, else yesterday's contributions, or "quiet day" |

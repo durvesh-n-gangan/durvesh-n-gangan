@@ -813,6 +813,33 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log(`round 20 checked: countdown, open 24/7, newspaper, elevator (${all} themes)`);
 }
 
+// Round 21: morning fog before the first commit, fireworks over a repo made
+// today, the town sign's population and the repo-count plaque.
+{
+  const R21 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const cal = (n) => [{ date: '2026-12-17', count: n }];
+  bad(!R21.foggy({ today: '2026-12-17', hour: 8, calendar: cal(0) }), 'fog: 8am, nothing yet');
+  bad(R21.foggy({ today: '2026-12-17', hour: 8, calendar: cal(2) }) || R21.foggy({ today: '2026-12-17', hour: 13, calendar: cal(0) }) || R21.foggy({ today: '2026-12-17', calendar: cal(0) }), 'no fog after a commit, after noon, or with no hour');
+  const city = [{ repo: { name: 'a', created_at: '2026-12-17T03:00:00Z' } }, { repo: { name: 'b', created_at: '2026-12-16T03:00:00Z' } }, { repo: { name: 'me', profile: true, created_at: '2026-12-17T01:00:00Z' } }];
+  bad(R21.bornToday(city, '2026-12-17').map((b) => b.repo.name).join() !== 'a', 'fireworks: only a repo made today, not the profile');
+  bad(R21.repoPlaque({ total_repos: 9 }) !== null, 'no plaque under 10 repos');
+  const pl = R21.repoPlaque({ total_repos: 25, today: '2026-12-17', repos: [{ created_at: '2026-12-15T00:00:00Z' }] });
+  bad(pl.m !== 25 || !pl.unveil, 'plaque: 25 just passed this week is unveiled, got ' + JSON.stringify(pl));
+  bad(R21.repoPlaque({ total_repos: 26, today: '2026-12-17', repos: [{ created_at: '2026-12-15T00:00:00Z' }] }).unveil, 'plaque: passed earlier is not unveiled again');
+  const raw = demoRaw('2026-12-17');
+  raw.repos[2].created_at = '2026-12-17T09:00:00Z';
+  const d = derive(raw, { todayISO: '2026-12-17' });
+  d.hour = 8; d.calendar = d.calendar.map((c) => (c.date === d.today ? { ...c, count: 0 } : c));
+  let all = 0;
+  for (const t of THEMES) {
+    const svg = render(t, d);
+    if (['morningfog', 'birthday', 'town'].every((k) => svg.includes(`class="${k}"`))) all++;
+  }
+  bad(all < THEMES.length - 2, `all round 21 pieces in only ${all}/${THEMES.length}`);
+  console.log(`round 21 checked: fog, birthday fireworks, town sign (${all} themes)`);
+}
+
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };
 const expect = { '2026-11-08': 'diwali', '2026-03-04': 'holi', '2026-12-31': 'new-year', '2026-10-28': 'halloween', '2026-12-15': 'winter-night', '2026-04-01': 'sakura-dusk', '2026-10-05': 'autumn', '2026-07-01': 'classic-blue' };
 for (const [d, want] of Object.entries(expect)) {

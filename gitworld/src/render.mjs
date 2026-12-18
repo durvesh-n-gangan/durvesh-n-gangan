@@ -222,6 +222,11 @@ function extras(data) {
   out.push(`The newspaper headline reads "${headline(data)}".`);
   const bw = busiestThisWeek(city0, data.today);
   if (bw) out.push(`An elevator runs up ${bw.b.repo.private ? 'a private repo' : bw.b.repo.name}, the busiest this week (${plural(bw.n, 'commit')}).`);
+  if (foggy(data)) out.push('Morning fog hangs over the city until the first contribution of the day.');
+  const born = bornToday(city0, data.today);
+  if (born.length) out.push(`Fireworks go up over ${born.map((b) => (b.repo.private ? 'a private repo' : b.repo.name)).join(' and ')}, made today.`);
+  const pl = repoPlaque(data);
+  out.push(`A town sign at the edge of the city reads "POP. ${nextMilestone(data).total}", the contributions this year${pl ? `, with a ${pl.m}+ repos plaque${pl.unveil ? ' being unveiled' : ''}` : ''}.`);
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   return out.length ? ' ' + out.join(' ') : '';
@@ -1286,6 +1291,89 @@ function drawElevator(t, ctx, low) {
       E('rect', { x: r1(x0 + 1.5), y: r1(bot - 6.2), width: 3, height: 2.4, rx: 0.3, fill: mixHex(car, '#000000', 0.35) })));
 }
 
+// Morning fog hangs over the city until your first contribution of the day,
+// in the morning (before noon, your time).
+export function foggy(data) {
+  const n = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
+  return data.hour != null && data.hour < 12 && n === 0;
+}
+function drawFog(t, ctx) {
+  if (!foggy(ctx.data)) return '';
+  const light = t.mode === 'light', c = light ? '#ffffff' : mixHex(ctx.skyAt(150), '#c8d2e6', 0.7), op = light ? 0.5 : 0.42;
+  if (!ctx.defs.some((d) => d.includes('id="fogblur"'))) ctx.defs.push(E('filter', { id: 'fogblur', x: -0.1, y: -0.5, width: 1.2, height: 2 }, E('feGaussianBlur', { stdDeviation: 4 })));
+  const bands = [[126, 14], [150, 18], [174, 20], [196, 14]];
+  return E('g', { class: 'morningfog', 'data-hour': ctx.data.hour, filter: 'url(#fogblur)' },
+    bands.map(([y, h], i) => E('rect', { x: -300, y, width: W + 600, height: h, rx: h / 2, fill: c, opacity: r1(op * (i % 2 ? 0.8 : 1)), style: anim('fogm', 26 + i * 9, { timing: 'ease-in-out', dir: 'alternate', delay: i * 5 }) })).join(''));
+}
+
+// Fireworks go up over a repo on the day you create it, above its sign.
+export function bornToday(city, today) {
+  return city.filter((b) => b.repo && !b.repo.profile && (b.repo.created_at || '').slice(0, 10) === today);
+}
+function drawBirthFireworks(t, ctx) {
+  const born = bornToday(ctx.city || [], ctx.data.today);
+  if (!born.length) return '';
+  const colors = ['#ffd166', '#ff7ad9', '#7ee787', '#79c0ff', '#ff9f43'], R = rng(hash('born:' + ctx.data.today));
+  let s = '';
+  born.slice(0, 3).forEach((b, j) => {
+    const mid = b.x + b.w / 2, sign = (ctx.signBoxes || []).filter((q) => q.x1 > mid - 4 && q.x0 < mid + 4 && q.y1 <= b.y + 1);
+    const top = Math.min(b.y - 16, ...sign.map((q) => q.y0 - 4));
+    for (let i = 0; i < 3; i++) {
+      const fx = r1(mid + (i - 1) * 14 + (R() - 0.5) * 6), rad = 14 + R() * 6, fy = r1(Math.max(32 + rad, top - rad - R() * 10)), c = colors[(i + j * 2) % colors.length];
+      let g = '';
+      for (let a = 0; a < 14; a++) {
+        const an = (a / 14) * Math.PI * 2;
+        g += `M${r1(fx + Math.cos(an) * 4)} ${r1(fy + Math.sin(an) * 4)}L${r1(fx + Math.cos(an) * rad)} ${r1(fy + Math.sin(an) * rad)}`;
+      }
+      s += E('g', { class: 'fb', style: anim('burst', 2.6, { timing: 'ease-out', delay: r1(i * 0.87 + j * 0.4) }) }, E('path', { d: g, stroke: c, 'stroke-width': 1.7, 'stroke-linecap': 'round' }));
+    }
+  });
+  return E('g', { class: 'birthday', 'data-repos': born.length }, s);
+}
+
+// A town sign at the edge of the city: its population is your contributions
+// this year. Under it, a plaque for the most repos you've passed (10 bronze,
+// 25 silver, 50 gold, 100 platinum), being unveiled the week a new repo
+// takes you past it.
+export function repoPlaque(data) {
+  const total = data.total_repos ?? data.repo_count ?? (data.repos || []).length;
+  const m = [100, 50, 25, 10].find((x) => total >= x);
+  if (!m) return null;
+  const T = Date.parse((data.today || '2000-01-01') + 'T12:00:00Z');
+  const fresh = [...(data.repos || []), ...(data.private_towers || [])].filter((r) => !r.fork && r.created_at && T - Date.parse(r.created_at) <= 7.5 * 864e5).length;
+  return { m, total, metal: { 10: '#c2814a', 25: '#c9d0d8', 50: '#e6b84a', 100: '#dff3ff' }[m], unveil: fresh > 0 && total - fresh < m };
+}
+function drawTown(t, ctx) {
+  const STREET = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper']);
+  const busy = (ctx.placed || []).filter((q) => STREET.has(q.kind) && q.y1 > 186).map((q) => [q.x0 - 3, q.x1 + 3]);
+  for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
+  const pop = nextMilestone(ctx.data).total, bw = r1(Math.max(30, String(pop).length * 3.4 + 20)), want = W - bw - 14;
+  let x0 = null;
+  for (let d = 0; d < W && x0 == null; d += 3) for (const c of [want + d, want - d]) {
+    if (c < 4 || c + bw > W - 4) continue;
+    if (!busy.some(([a, b]) => c + bw > a && c < b)) { x0 = r1(c); break; }
+  }
+  if (x0 == null) return '';
+  const green = t.crisp ? t.win[0] : '#1f6f43', post = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1), cx = r1(x0 + bw / 2);
+  let s = E('path', { d: `M${r1(x0 + 4)} 221V188M${r1(x0 + bw - 4)} 221V188`, stroke: post, 'stroke-width': 1.2 }) +
+    E('rect', { x: x0, y: 184.4, width: bw, height: 13.6, rx: 1.2, fill: green, stroke: '#ffffff', 'stroke-width': 0.6 }) +
+    E('text', { x: cx, y: 189.6, 'font-family': 'monospace', 'font-size': 3.2, fill: '#ffffff', 'text-anchor': 'middle', 'letter-spacing': 0.6 }, 'GITWORLD') +
+    E('text', { x: cx, y: 196.2, 'font-family': 'monospace', 'font-size': 5.4, 'font-weight': 700, fill: '#ffffff', 'text-anchor': 'middle' }, `POP. ${pop}`);
+  const pl = repoPlaque(ctx.data);
+  if (pl) {
+    const pw = 20, px = r1(cx - pw / 2), ink = mixHex(pl.metal, '#000000', 0.62);
+    s += E('rect', { x: px, y: 200, width: pw, height: 7, rx: 1, fill: pl.metal, stroke: mixHex(pl.metal, '#000000', 0.3), 'stroke-width': 0.5 }) +
+      E('text', { x: cx, y: 204.9, 'font-family': 'monospace', 'font-size': 3.4, 'font-weight': 700, fill: ink, 'text-anchor': 'middle' }, `${pl.m}+ REPOS`);
+    if (pl.unveil) {
+      // the red cloth just pulled back to one side, and a few sparkles
+      s += E('path', { d: `M${r1(px + pw - 0.5)} 199.4q4.5 0.5 4 5q-0.3 3.5 1.4 5.2q-3.6 0.2 -4.4 -3.4q-0.5 -3 -1 -6.8z`, fill: '#c0392b' }) +
+        [[px - 2, 200], [px + pw + 1, 198], [px + 3, 209]].map(([a, b], i) => E('circle', { cx: r1(a), cy: b, r: 0.7, fill: '#ffd166', class: 'tw', style: `animation-duration:${1 + i * 0.3}s` })).join('');
+    }
+  }
+  mark(ctx, 'town sign', x0 - 1, 184, x0 + bw + (pl?.unveil ? 7 : 1), 221);
+  return E('g', { class: 'town', 'data-pop': pop, 'data-plaque': pl?.m, 'data-unveil': pl?.unveil ? 1 : undefined }, s);
+}
+
 // The walker is you: they stroll in from the left, go into the building of
 // the repo you pushed to most recently (its door lights up while you're
 // inside), come back out and walk off to the right. Your profile repo is
@@ -1736,7 +1824,7 @@ function draw(themeIn, data) {
     ctx.defs.push(E('filter', { id: 'wglow', x: -0.1, y: -0.1, width: 1.2, height: 1.2 }, E('feGaussianBlur', { stdDeviation: 2.2 })));
     p.push(E('g', { filter: 'url(#wglow)', opacity: 0.75 }, glowPaths));
   }
-  p.push(LETTER_SLOT, layer('mid'), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11));
+  p.push(LETTER_SLOT, layer('mid'), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11), drawFog(t, ctx));
 
   // ground, street, traffic
   p.push(GROUNDS[t.ground.type](ctx, t.ground));
@@ -1745,7 +1833,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'));
   p.push(yearEndFireworks(t, ctx), BANNER_SLOT); // street banners go in once the signs are placed
@@ -1765,7 +1853,7 @@ function draw(themeIn, data) {
   const blimp = drawBlimp(t, ctx), bsi = p.indexOf(BLIMP_SLOT);
   // a flying blimp goes in behind the city; one bobbing in place stays in front
   if (ctx.blimpLane) p[bsi] = blimp; else p[bsi] = '';
-  p.push(sb.panels, ctx.blimpLane ? '' : blimp, drawComet(t, ctx));
+  p.push(sb.panels, ctx.blimpLane ? '' : blimp, drawComet(t, ctx), drawBirthFireworks(t, ctx));
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 
