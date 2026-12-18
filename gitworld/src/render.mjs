@@ -215,6 +215,13 @@ function extras(data) {
   if (tr) out.push(`A gold trophy stands on ${tr.b.repo.private ? 'a private repo' : tr.b.repo.name}, the repo with the most commits this year (${tr.n}).`);
   const lb = lastPushed(city0), lv = cleanerLevel(lb, data.today);
   if (lv) out.push(`A window cleaner is at work on ${lb.repo.private ? 'a private repo' : lb.repo.name}, ${plural(lv, 'step')} up for today's commits.`);
+  const ms = nextMilestone(data);
+  out.push(`A board on a street lamp counts down to the next milestone: ${ms.left} to ${ms.next} contributions this year.`);
+  const open = city0.filter((b) => b.repo && openAllWeek(b.repo, data.today) && b.w >= 30);
+  if (open.length) out.push(`${open.length === 1 ? 'An OPEN 24/7 sign hangs on ' + (open[0].repo.private ? 'a private repo' : open[0].repo.name) : `OPEN 24/7 signs hang on ${open.length} repos`}, committed to 7 days running.`);
+  out.push(`The newspaper headline reads "${headline(data)}".`);
+  const bw = busiestThisWeek(city0, data.today);
+  if (bw) out.push(`An elevator runs up ${bw.b.repo.private ? 'a private repo' : bw.b.repo.name}, the busiest this week (${plural(bw.n, 'commit')}).`);
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   return out.length ? ' ' + out.join(' ') : '';
@@ -1144,6 +1151,120 @@ const FONT3 = Object.fromEntries(Object.entries({
   6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110',
 }));
 
+// A small board hanging from a street lamp counts down to your next
+// milestone of contributions this year: "34 to 250".
+const MILESTONES = [25, 50, 100, 150, 200, 250, 300, 400, 500, 600, 750, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000];
+export function nextMilestone(data) {
+  const y = (data.today || '').slice(0, 4), total = (data.calendar || []).filter((d) => d.date.startsWith(y)).reduce((a, d) => a + (d.count || 0), 0);
+  const next = MILESTONES.find((m) => m > total) ?? Math.ceil((total + 1) / 5000) * 5000;
+  return { total, next, left: next - total };
+}
+function drawCountdown(t, ctx) {
+  const { next, left } = nextMilestone(ctx.data), text = `${left} to ${next}`, bw = r1(text.length * 2.7 + 5), bh = 8.5, y0 = 179;
+  const others = (x) => (ctx.placed || []).filter((q) => !(q.kind === 'lamp' && Math.abs((q.x0 + q.x1) / 2 - x) < 1));
+  let at = null;
+  for (const i of [1, 5, 4, 2, 6, 0, 3]) {
+    const lx = sx(LAMP_XS[i]);
+    for (const side of [1, -1]) {
+      const x0 = r1(side > 0 ? lx + 5 : lx - 5 - bw), x1 = x0 + bw;
+      if (x0 < 4 || x1 > W - 4) continue;
+      if (others(lx).some((q) => q.x1 > x0 - 1 && q.x0 < x1 + 1 && q.y1 > y0 - 3 && q.y0 < y0 + bh + 1)) continue;
+      at = { lx, x0, side };
+      break;
+    }
+    if (at) break;
+  }
+  if (!at) return '';
+  const { lx, x0, side } = at, pole = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1);
+  const arm = side > 0 ? `M${r1(lx + 0.8)} ${y0 - 2.5}h${r1(bw / 2 + 2)}` : `M${r1(lx - 0.8)} ${y0 - 2.5}h${r1(-bw / 2 - 2)}`, hx = r1(x0 + bw / 2);
+  mark(ctx, 'countdown', x0, y0 - 3, x0 + bw, y0 + bh);
+  return E('g', { class: 'countdown', 'data-next': next, 'data-left': left, style: `transform-box:fill-box;transform-origin:50% 0;animation:sway 3.6s ease-in-out infinite` },
+    E('path', { d: `${arm}M${r1(hx - 3)} ${y0 - 2.5}v2.5M${r1(hx + 3)} ${y0 - 2.5}v2.5`, stroke: pole, 'stroke-width': 0.6 }) +
+    E('rect', { x: x0, y: y0, width: bw, height: bh, rx: 1, fill: t.mode === 'light' ? '#1f2937' : '#0e1726', stroke: '#e6b84a', 'stroke-width': 0.6 }) +
+    E('text', { x: hx, y: r1(y0 + 6.1), 'font-family': 'monospace', 'font-size': 4.4, 'font-weight': 700, fill: '#ffd166', 'text-anchor': 'middle' }, text));
+}
+
+// A newspaper box on the pavement with yesterday's news: a new star in the
+// last 14 days if there was one, else how many contributions you made
+// yesterday.
+export function headline(data) {
+  if (data.new_star_days != null && data.new_star_days <= 14) return '★ new star!';
+  const T = Date.parse((data.today || '2000-01-01') + 'T12:00:00Z'), y = new Date(T - 864e5).toISOString().slice(0, 10);
+  const n = (data.calendar || []).find((d) => d.date === y)?.count || 0;
+  return n ? `${n} yesterday` : 'quiet day';
+}
+function drawNewspaper(t, ctx) {
+  const STREET = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown']);
+  const busy = (ctx.placed || []).filter((q) => STREET.has(q.kind) && q.y1 > 190).map((q) => [q.x0 - 3, q.x1 + 3]);
+  for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
+  // the box, with the headline board mounted on top of it
+  const text = headline(ctx.data), bw = r1(Math.max(14, text.length * 2.2 + 3)), hw = bw / 2, want = W * 0.62;
+  let x = null;
+  for (let d = 0; d < W && x == null; d += 4) for (const c of [want + d, want - d]) {
+    if (c - hw < 4 || c + hw > W - 4) continue;
+    if (!busy.some(([a, b]) => c + hw > a && c - hw < b)) { x = r1(c); break; }
+  }
+  if (x == null) return '';
+  const box = t.crisp ? t.win[0] : '#2f6fdb', dark = mixHex(box, '#000000', 0.4), bx = r1(x - hw);
+  let s = E('path', { d: `M${x - 3.6} 221v-3M${x + 3.6} 221v-3`, stroke: dark, 'stroke-width': 0.8 }) +
+    E('rect', { x: x - 4.6, y: 208.6, width: 9.2, height: 9.6, rx: 0.8, fill: box }) +
+    E('rect', { x: x - 3.4, y: 210, width: 6.8, height: 4, rx: 0.4, fill: '#eef1f5' }) +
+    E('path', { d: `M${x - 2.6} 211h5.2M${x - 2.6} 212.1h3.6M${x - 2.6} 213.1h4.4`, stroke: '#7d8590', 'stroke-width': 0.4 }) +
+    E('rect', { x: x - 1, y: 215.6, width: 2, height: 0.6, fill: dark }) +
+    E('path', { d: `M${x - 2} 208.6v-1.6M${x + 2} 208.6v-1.6`, stroke: dark, 'stroke-width': 0.6 }) +
+    E('rect', { x: bx, y: 197.4, width: bw, height: 9.6, rx: 0.6, fill: '#f6f1e3', stroke: '#2b2f36', 'stroke-width': 0.4 }) +
+    E('text', { x, y: 200.5, 'font-family': 'serif', 'font-size': 2.6, 'font-weight': 700, fill: '#2b2f36', 'text-anchor': 'middle' }, 'DAILY COMMIT') +
+    E('path', { d: `M${r1(bx + 1.5)} 201.4h${r1(bw - 3)}`, stroke: '#2b2f36', 'stroke-width': 0.3 }) +
+    E('text', { x, y: 205.3, 'font-family': 'monospace', 'font-size': 3.6, 'font-weight': 700, fill: '#c0392b', 'text-anchor': 'middle' }, text);
+  mark(ctx, 'newspaper', bx, 197.4, bx + bw, 221);
+  return E('g', { class: 'newspaper', 'data-headline': text }, s);
+}
+
+// Repos you've committed to 7 days running (today or up to yesterday) get a
+// neon "OPEN 24/7" sign.
+export function openAllWeek(repo, today) {
+  const c = repo?.day_counts;
+  if (!c || repo.profile) return false;
+  const T = Date.parse((today || '2000-01-01') + 'T12:00:00Z'), day = (k) => new Date(T - k * 864e5).toISOString().slice(0, 10);
+  const from = c[day(0)] ? 0 : 1;
+  for (let k = from; k < from + 7; k++) if (!c[day(k)]) return false;
+  return true;
+}
+
+// An elevator runs up and down the side of your busiest repo this week, in a
+// glass shaft; the busier the week, the faster it goes.
+export function busiestThisWeek(city, today) {
+  const T = Date.parse((today || '2000-01-01') + 'T12:00:00Z'), days = Array.from({ length: 7 }, (_, k) => new Date(T - k * 864e5).toISOString().slice(0, 10));
+  let best = null, bn = 0;
+  for (const b of city) {
+    const c = b.repo?.day_counts;
+    if (!c || b.repo.profile || b.small || b.w < 24) continue;
+    const n = days.reduce((a, d) => a + (c[d] || 0), 0);
+    if (n > bn) { best = b; bn = n; }
+  }
+  return best && { b: best, n: bn };
+}
+function drawElevator(t, ctx, low) {
+  const bw = busiestThisWeek(ctx.city || [], ctx.data.today);
+  if (!bw) return '';
+  const { b, n } = bw, top = r1(b.y + 9), bot = r1(Math.min(low, GY - 8));
+  if (bot - top < 30) return '';
+  const free = (x0) => !(ctx.placed || []).some((q) => q.x1 > x0 - 0.5 && q.x0 < x0 + 6.5 && q.y1 > top && q.y0 < bot);
+  const x0 = [r1(b.x + b.w - 8.5), r1(b.x + 2)].find(free);
+  if (x0 == null) return '';
+  const glass = t.mode === 'light' ? '#cfe3f3' : mixHex(b.fill, '#9fd3ff', 0.22), rail = mixHex(b.fill, t.mode === 'light' ? '#000000' : '#ffffff', 0.4), car = t.crisp ? t.win[t.win.length - 1] : '#ffd166';
+  const dur = r1(clamp(14 - n * 0.4, 4, 14)), travel = r1(bot - top - 7);
+  ctx.css.push(`@keyframes lift${Math.round(travel)}{0%,12%{transform:translateY(0)}50%,62%{transform:translateY(-${travel}px)}100%{transform:translateY(0)}}`);
+  mark(ctx, 'elevator', x0, top, x0 + 6, bot);
+  return E('g', { class: 'elevator', 'data-week': n, 'data-dur': dur },
+    E('rect', { x: x0, y: top, width: 6, height: r1(bot - top), fill: glass, opacity: 0.85 }) +
+    E('path', { d: `M${x0} ${top}v${r1(bot - top)}M${r1(x0 + 6)} ${top}v${r1(bot - top)}M${x0} ${top}h6`, stroke: rail, 'stroke-width': 0.6 }) +
+    E('g', { style: `animation:lift${Math.round(travel)} ${dur}s ease-in-out infinite` },
+      E('path', { d: `M${r1(x0 + 3)} ${top}V${r1(bot - 7)}`, stroke: rail, 'stroke-width': 0.3 }) +
+      E('rect', { x: r1(x0 + 0.8), y: r1(bot - 7), width: 4.4, height: 6.4, rx: 0.4, fill: car }) +
+      E('rect', { x: r1(x0 + 1.5), y: r1(bot - 6.2), width: 3, height: 2.4, rx: 0.3, fill: mixHex(car, '#000000', 0.35) })));
+}
+
 // The walker is you: they stroll in from the left, go into the building of
 // the repo you pushed to most recently (its door lights up while you're
 // inside), come back out and walk off to the right. Your profile repo is
@@ -1512,6 +1633,15 @@ function draw(themeIn, data) {
           E('rect', { x: nx, y: ny, width: nw, height: 8, rx: 1.2, fill: t.mode === 'light' ? '#ffffff' : '#140a1e', stroke: neon, 'stroke-width': 0.7 }) +
           E('text', { x: r1(nx + nw / 2), y: r1(ny + 6.1), 'font-family': 'monospace', 'font-size': 6, 'font-weight': 700, fill: neon, 'text-anchor': 'middle' }, 'NEW')));
       }
+      if (b.repo && openAllWeek(b.repo, data.today) && b.w >= 30) {
+        // (under the house number, below the NEW sign's row if both)
+        const ow = 26, ox = r1(b.x + 3), oy = r1(born0(b) && b.w < 52 ? b.y + 19 : b.y + 9), neon = t.mode === 'light' ? '#e5484d' : t.crisp ? t.beacon || t.win[0] : '#ff5a3d', ink = t.mode === 'light' ? '#2f9e5b' : '#3ddc84';
+        mark(ctx, 'open sign', ox, oy, ox + ow, oy + 8);
+        p.push(E('g', { class: 'open247', ...(t.mode === 'light' ? {} : { style: anim('neon', 5.4, { delay: DR() * 5 }) }) },
+          E('rect', { x: ox, y: oy, width: ow, height: 8, rx: 1.2, fill: t.mode === 'light' ? '#ffffff' : '#140a1e', stroke: neon, 'stroke-width': 0.7 }) +
+          E('text', { x: r1(ox + 2), y: r1(oy + 5.9), 'font-family': 'monospace', 'font-size': 4.6, 'font-weight': 700, fill: neon }, 'OPEN') +
+          E('text', { x: r1(ox + ow - 2), y: r1(oy + 5.9), 'font-family': 'monospace', 'font-size': 4.6, 'font-weight': 700, fill: ink, 'text-anchor': 'end' }, '24/7')));
+      }
       if (b === missed) {
         const d = b.repo.days_since_push, mw = Math.min(30, b.w - 4), fs = r1(Math.min(4.2, (mw - 3) / 6)), mh = r1(fs * 2.6), cx = r1(b.x + b.w / 2), my = r1(clamp(b.y + (GY - b.y) * 0.35, b.y + 16, plaqueTop));
         const paper = t.crisp ? t.win[t.win.length - 1] : '#f4efe6', ink = t.crisp ? t.win[0] : '#3a2a1a', nail = mixHex(b.fill, '#000000', 0.5);
@@ -1585,7 +1715,7 @@ function draw(themeIn, data) {
     ctx.defs.push(E('filter', { id: 'wglow', x: -0.1, y: -0.1, width: 1.2, height: 1.2 }, E('feGaussianBlur', { stdDeviation: 2.2 })));
     p.push(E('g', { filter: 'url(#wglow)', opacity: 0.75 }, glowPaths));
   }
-  p.push(LETTER_SLOT, layer('mid'), drawCleaner(t, ctx, plaqueTop - 3));
+  p.push(LETTER_SLOT, layer('mid'), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11));
 
   // ground, street, traffic
   p.push(GROUNDS[t.ground.type](ctx, t.ground));
@@ -1594,7 +1724,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'));
   p.push(yearEndFireworks(t, ctx), BANNER_SLOT); // street banners go in once the signs are placed

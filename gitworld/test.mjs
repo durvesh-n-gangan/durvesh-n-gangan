@@ -587,7 +587,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
   {
     const raw = demoRaw('2026-12-31');
     raw.calendar.at(-1).count = 14; raw.calendar.at(-5).count = 6; raw.calendar.at(-4).count = 7; // weekend + a big day
-    raw.repos = raw.repos.map((r, i) => ({ ...r, ci: ['pass', 'fail', 'running'][i % 3], created_at: i % 2 ? '2026-05-01T00:00:00Z' : '2025-03-01T00:00:00Z', commit_days: [[D('2026-12-31', 1), 2], [D('2026-12-31', 0), i + 1]] }));
+    raw.repos = raw.repos.map((r, i) => ({ ...r, ci: ['pass', 'fail', 'running'][i % 3], created_at: i % 2 ? '2026-05-01T00:00:00Z' : '2025-03-01T00:00:00Z', commit_days: [[D('2026-12-31', 1), 2], [D('2026-12-31', 0), i + 1], ...(i === 1 ? [2, 3, 4, 5, 6].map((k) => [D('2026-12-31', k), 1]) : [])] }));
     raw.private_towers = [{ id: 'p1', size_kb: 5000, stars: 0, open_issues: 2, created_at: '2026-02-01T00:00:00Z', pushed_at: '2026-12-31T05:00:00Z', commit_days: [[D('2026-12-31', 1), 3], [D('2026-12-31', 0), 4]] }];
     raw.last_year = { year: 2025, total: 140 };
     const d = derive(raw, { todayISO: '2026-12-31' }); d.weekly_goal = 30; d.timezone = 'Asia/Kolkata';
@@ -610,7 +610,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j];
       if (ownSign(a, b) || ownSign(b, a)) continue;
-      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
+      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
       if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
       const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
       if (ox > 0.4 && oy > 0.4) {
@@ -780,6 +780,37 @@ for (const [name, raw] of Object.entries(fixtures)) {
   bad(letters < THEMES.length - 2, `initials in only ${letters}/${THEMES.length}`);
   bad(/class="initial"/.test(render(THEMES[0], derive(demoRaw('2026-12-30'), { todayISO: '2026-12-30' }))), 'initials only on 31 December');
   console.log(`round 19 checked: comet, trophy, cleaner, initials (${letters} themes)`);
+}
+
+// Round 20: a countdown to the next milestone, OPEN 24/7 signs on repos
+// committed to 7 days running, a newspaper with yesterday's news, an elevator
+// on this week's busiest repo.
+{
+  const R20 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const cal = [{ date: '2025-12-30', count: 40 }, { date: '2026-02-01', count: 200 }, { date: '2026-12-16', count: 16 }, { date: '2026-12-17', count: 0 }];
+  const m = R20.nextMilestone({ today: '2026-12-17', calendar: cal });
+  bad(m.total !== 216 || m.next !== 250 || m.left !== 34, 'milestone: 216 this year (last year not counted) is 34 to 250, got ' + JSON.stringify(m));
+  bad(R20.nextMilestone({ today: '2026-12-17', calendar: [{ date: '2026-01-01', count: 250 }] }).next !== 300, 'a milestone reached moves on to the next');
+  bad(R20.headline({ today: '2026-12-17', calendar: cal }) !== '16 yesterday', 'headline: yesterday\'s count');
+  bad(R20.headline({ today: '2026-12-17', calendar: cal, new_star_days: 3 }) !== '★ new star!', 'headline: a new star leads');
+  bad(R20.headline({ today: '2026-12-18', calendar: cal }) !== 'quiet day', 'headline: nothing yesterday');
+  const run = (days, from = 0) => Object.fromEntries(Array.from({ length: days }, (_, k) => [new Date(Date.parse('2026-12-17T12:00:00Z') - (k + from) * 864e5).toISOString().slice(0, 10), 1]));
+  bad(!R20.openAllWeek({ day_counts: run(7) }, '2026-12-17'), 'open 24/7: 7 days to today');
+  bad(!R20.openAllWeek({ day_counts: run(7, 1) }, '2026-12-17'), 'open 24/7: 7 days to yesterday (nothing yet today)');
+  bad(R20.openAllWeek({ day_counts: run(6) }, '2026-12-17') || R20.openAllWeek({ profile: true, day_counts: run(9) }, '2026-12-17'), 'open 24/7: 6 days, or the profile repo, is not enough');
+  const city = [{ x: 0, w: 40, y: 100, repo: { name: 'a', day_counts: run(3) } }, { x: 50, w: 40, y: 100, repo: { name: 'b', day_counts: { ...run(2), '2026-12-01': 50 } } }, { x: 100, w: 40, y: 100, repo: { name: 'me', profile: true, day_counts: run(7) } }];
+  bad(R20.busiestThisWeek(city, '2026-12-17')?.b.repo.name !== 'a', 'elevator: the most commits in the last 7 days, not earlier or the profile');
+  const raw = demoRaw('2026-12-17');
+  raw.repos[0].commit_days = Object.entries(run(9)).map(([d, c]) => [d, c + 1]);
+  const d = derive(raw, { todayISO: '2026-12-17' });
+  let all = 0;
+  for (const t of THEMES) {
+    const svg = render(t, d);
+    if (['countdown', 'open247', 'newspaper', 'elevator'].every((k) => svg.includes(`class="${k}"`))) all++;
+  }
+  bad(all < THEMES.length - 3, `all four round 20 pieces in only ${all}/${THEMES.length}`);
+  console.log(`round 20 checked: countdown, open 24/7, newspaper, elevator (${all} themes)`);
 }
 
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };

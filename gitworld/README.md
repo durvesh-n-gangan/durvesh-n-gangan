@@ -101,6 +101,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Trophy (on a roof) | On the repo with the most commits this year |
 | Window cleaner | A cradle on the repo you pushed to last, once you've committed to it today: just above the street lamps for 1 commit, a step higher for each one more, the top at 8 |
 | Initials (31 December) | Lit windows spell your initials from your username ("durvesh-n-gangan" is DNG), on one building if one has room, else spread from the right; they keep clear of the year-end banner |
+| Countdown board (on a street lamp) | Contributions to go to your next milestone this year (25, 50, 100, 150, 200, 250, 300, 400, 500, 750, 1000 and on) |
+| OPEN 24/7 sign | On each repo you've committed to 7 days running (up to today, or up to yesterday before your first commit of the day) |
+| Newspaper box (on the pavement) | Yesterday's news: "★ new star!" if a repo got a star in the last 14 days, else yesterday's contributions, or "quiet day" |
+| Elevator | A glass lift on the side of your busiest repo over the last 7 days; the more commits, the faster it runs |
 | Joggers (on the pavement) | While your streak lasts: 1 jogger, 2 from 7 days, 3 from 14 days; the longer the streak, the faster they run |
 | Subway | Runs in a tunnel cut away under the street: one carriage per repo you pushed to in the last 7 days (up to 8; the profile repo doesn't count, since the bot pushes to it every hour). The more you contributed in the last 7 days, the faster it runs. No pushes this week, no train |
 | Departure board (on the subway tunnel's wall) | Lists the public repos you pushed to today; private ones only as a count ("+2 private"), never by name. "none yet today" otherwise |

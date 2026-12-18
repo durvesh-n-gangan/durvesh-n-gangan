@@ -74,6 +74,10 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **A gold trophy** stands on the roof of the repo with the most commits this year.
 - **A window cleaner's cradle** hangs on the repo I pushed to last once I've committed to it today, a step higher with each commit (up to 8).
 - **On New Year's Eve** lit windows spell my initials.
+- **A countdown board** hangs from a street lamp: contributions to go to my next milestone this year ("34 to 250").
+- **OPEN 24/7 signs** light up on repos I've committed to 7 days running.
+- **The newspaper box** has yesterday's news: a new star if one came in the last 14 days, otherwise how many contributions I made yesterday.
+- **An elevator** runs up and down my busiest repo this week, faster the busier the week.
 - **Joggers** run along the pavement while my streak lasts: one, two from a week, three from two weeks, faster the longer it gets.
 - **The flag** waves on the roof of my most-starred repo (my largest public repo until one has a star).
 - **The zebra crossing** is striped in my top languages' colours. Its light shows a red figure until my first contribution of the day, then a green walking one.
