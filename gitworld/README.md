@@ -104,7 +104,7 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Snowman | December to February while your streak lasts; bigger for a longer streak (up to 20 days), with a top hat from 7 |
 | Fountain | Sprays higher with your contributions over the last 7 days (up to 40); still water after a quiet week |
 | Busker | Plays guitar while your streak lasts; one coin in the case per day of it, up to 10 |
-| Kite | Flies from the roof of your newest repo (by creation date); it may pass in front of the sun or moon |
+| Kite | Flies from the roof of your newest repo (by creation date), in clear sky; its string may pass behind a name sign, and it may fly in front of the sun or moon |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |

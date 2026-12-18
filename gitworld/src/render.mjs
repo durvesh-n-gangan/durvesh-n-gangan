@@ -401,6 +401,7 @@ function drawCrossing(t, ctx) {
 // sun or moon, and turns slowly while the cabins hang upright.
 const WHEEL_SLOT = '<g class="wheel-slot"/>';
 const BLIMP_SLOT = '<g class="blimp-slot"/>';
+const KITE_SLOT = '<g class="kite-slot"/>';
 // The spot behind the city where the skyline is lowest, for something
 // `half` wide that rises `up` above the roofs: clear of name signs, the sun
 // or moon, and anything already placed there.
@@ -1081,7 +1082,9 @@ function drawKite(t, ctx) {
   const b = newestRepo(ctx.city || []);
   if (!b) return '';
   const keep = [...(ctx.placed || []), ...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || [])].filter((q) => q.kind !== 'blimp');
-  // it may fly in front of the far-off sun or moon
+  // It is drawn in front of the buildings but behind the name signs, so its
+  // string may pass behind a sign; the kite itself keeps clear of them (it
+  // may fly in front of the far-off sun or moon).
   const hit = (x0, y0, x1, y1) => keep.some((q) => q.x1 > x0 && q.x0 < x1 && q.y1 > y0 && q.y0 < y1);
   let best = null;
   for (const side of [1, -1]) {
@@ -1090,9 +1093,7 @@ function drawKite(t, ctx) {
       const kx = r1(ax + side * dx), ky = r1(ay - dy);
       if (kx < 10 || kx > W - 10 || ky < 34) continue;
       if (hit(kx - 5, ky - 6, kx + 5, ky + 14)) continue;
-      let ok = true;
-      for (let f = 0.15; f < 0.95 && ok; f += 0.1) { const px = ax + (kx - ax) * f, py = ay + (ky + 5 - ay) * f; if (hit(px - 1, py - 1, px + 1, py + 1)) ok = false; }
-      if (ok) best = { ax, ay, kx, ky, side };
+      best = { ax, ay, kx, ky, side };
     }
     if (best) break;
   }
@@ -1958,7 +1959,7 @@ function draw(themeIn, data) {
     ctx.defs.push(E('filter', { id: 'wglow', x: -0.1, y: -0.1, width: 1.2, height: 1.2 }, E('feGaussianBlur', { stdDeviation: 2.2 })));
     p.push(E('g', { filter: 'url(#wglow)', opacity: 0.75 }, glowPaths));
   }
-  p.push(LETTER_SLOT, layer('mid'), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11), drawFog(t, ctx));
+  p.push(LETTER_SLOT, KITE_SLOT, layer('mid'), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11), drawFog(t, ctx));
 
   // ground, street, traffic
   p.push(GROUNDS[t.ground.type](ctx, t.ground));
@@ -1987,7 +1988,8 @@ function draw(themeIn, data) {
   const blimp = drawBlimp(t, ctx), bsi = p.indexOf(BLIMP_SLOT);
   // a flying blimp goes in behind the city; one bobbing in place stays in front
   if (ctx.blimpLane) p[bsi] = blimp; else p[bsi] = '';
-  p.push(sb.panels, ctx.blimpLane ? '' : blimp, drawComet(t, ctx), drawBirthFireworks(t, ctx), drawKite(t, ctx));
+  p.push(sb.panels, ctx.blimpLane ? '' : blimp, drawComet(t, ctx), drawBirthFireworks(t, ctx));
+  p[p.indexOf(KITE_SLOT)] = drawKite(t, ctx);
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 
