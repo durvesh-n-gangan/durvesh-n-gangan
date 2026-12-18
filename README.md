@@ -82,6 +82,10 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **Clouds** drift over the city and clear as my week gets busier: 4 after a week with no contributions, none from 28 in the last 7 days. On a rainy day the sky is overcast.
 - **An ice-cream van** parks on the street after I code on a weekend, with a scoop on its roof cone for each contribution that weekend (up to 3).
 - **Strings of lights** hang between neighbouring towers whose repos I last pushed on the same day.
+- **Scaffolding** goes up the side of each repo I committed to in the last 3 days, with a worker on top.
+- **A bus stop** has a timetable showing how long ago my last push was.
+- **Washing lines** hang between towers: one shirt for each open pull request on a repo.
+- **Bins** fill up with my open issues: lids shut with none, bags on top from 5, spilling onto the pavement from 10.
 - **Morning fog** hangs over the city on a morning before my first contribution of the day, and clears once I commit.
 - **Fireworks** go up over a repo on the day I create it.
 - **A town sign** at the edge of the city gives its population: my contributions this year. Under it, a plaque for 10, 25, 50 or 100 repos, unveiled the week I pass the mark.

@@ -246,6 +246,14 @@ function extras(data) {
   if (ic) out.push(`An ice-cream van with ${plural(ic.scoops, 'scoop')} on its cone parks on the street for last weekend's ${plural(ic.n, 'contribution')}.`);
   const sd = sameDayPairs(city0);
   if (sd.length) out.push(`${sd.length === 1 ? 'A string of lights hangs' : `${sd.length} strings of lights hang`} between neighbouring repos last pushed on the same day.`);
+  const uw = underWork(city0, data.today);
+  if (uw.length) out.push(`Scaffolding goes up on ${uw.length === 1 ? (uw[0].repo.private ? 'a private repo' : uw[0].repo.name) : `${uw.length} repos`}, committed to in the last 3 days.`);
+  const ld = laundry(city0);
+  if (ld.length) { const k = ld.reduce((a, q) => a + q.n, 0); out.push(`${ld.length === 1 ? 'A washing line hangs' : `${ld.length} washing lines hang`} out ${plural(k, 'shirt')}, one for each open pull request.`); }
+  const sl = sinceLastPush(data);
+  if (sl != null) out.push(`The bus stop timetable shows the last push ${sl === 0 ? 'today' : sl === 1 ? 'yesterday' : `${sl} days ago`}.`);
+  const oi = openIssues(data);
+  out.push(oi ? `The bins hold ${plural(oi, 'open issue')}${oi >= 10 ? ' and are overflowing' : ''}.` : 'The bins are empty: no open issues.');
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   return out.length ? ' ' + out.join(' ') : '';
@@ -995,7 +1003,7 @@ function drawChai(t, ctx) {
 
 // A free spot on the pavement near `want`, clear of the lamps, signals,
 // stalls and the rest; L and R are how far the piece reaches left and right.
-const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman', 'ice cream']);
+const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman', 'ice cream', 'bus stop', 'bins']);
 function streetSpot(t, ctx, want, L, R) {
   const busy = (ctx.placed || []).filter((q) => STREET_KINDS.has(q.kind) && q.y1 > 186).map((q) => [q.x0 - 3, q.x1 + 3]);
   for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
@@ -1232,6 +1240,148 @@ function drawLights(t, ctx) {
     ctx.lightBoxes.push({ x0: ax - 2, y0: Math.min(ay, by) - 2, x1: bx + 2, y1: Math.max(ay, by) + sag + 3 });
   }
   return E('g', { class: 'lights', 'data-n': pairs.length }, s);
+}
+
+// Scaffolding up the side of each repo you committed to in the last 3 days
+// (today and the 2 days before; up to 3 repos, the most recently pushed
+// first). It climbs as high as the side is free of other things on the wall.
+export function underWork(city, today) {
+  const T = Date.parse((today || '2000-01-01') + 'T12:00:00Z'), days = [0, 1, 2].map((k) => new Date(T - k * 864e5).toISOString().slice(0, 10));
+  return city.filter((b) => b.repo && !b.repo.profile && !b.small && (b.repo.day_counts ? days.some((d) => (b.repo.day_counts[d] || 0) > 0) : b.repo.days_since_push != null && b.repo.days_since_push <= 2))
+    .sort((a, b) => Date.parse(b.repo.pushed_at || 0) - Date.parse(a.repo.pushed_at || 0)).slice(0, 3);
+}
+function drawScaffold(t, ctx, low) {
+  const list = underWork(ctx.city || [], ctx.data.today);
+  if (!list.length) return '';
+  const keep = () => [...(ctx.placed || []), ...(ctx.keepOut || [])], SW = 10;
+  const pole = t.crisp ? t.win[0] : t.mode === 'light' ? '#7d8590' : '#aab3bf', plank = t.crisp ? t.win[t.win.length - 1] : '#c08a4a';
+  let s = '', n = 0;
+  for (const b of list) {
+    let got = null;
+    for (const x0 of [r1(b.x + b.w - SW - 1.5), r1(b.x + 1)]) {
+      for (let top = r1(Math.max(b.y + 4, Math.min(b.y + 12, low - 18), GY - b.h * 0.65)); top <= low - 8 && !got; top = r1(top + 2)) {
+        if (!keep().some((q) => q.x1 > x0 - 0.5 && q.x0 < x0 + SW + 0.5 && q.y1 > top - 7 && q.y0 < low)) got = { x0, top };
+      }
+      if (got) break;
+    }
+    if (!got) continue;
+    const { x0, top } = got, x1 = r1(x0 + SW);
+    // Planks stop above the street lamps and banners; below them the frame
+    // goes on down to the ground, behind the street.
+    const levels = [];
+    for (let y = r1(low); y >= top - 0.1; y = r1(y - 8)) levels.push(y);
+    if (levels[levels.length - 1] - top > 3) levels.push(top);
+    let fr = `M${r1(x0 + 0.5)} ${GY}V${r1(top - 1)}M${r1(x1 - 0.5)} ${GY}V${r1(top - 1)}`, br = '', pl = '';
+    for (let y = GY; y > low + 4; y = r1(y - 8)) br += `M${r1(x0 + 0.5)} ${y}L${r1(x1 - 0.5)} ${r1(Math.max(low, y - 8))}M${r1(x1 - 0.5)} ${y}L${r1(x0 + 0.5)} ${r1(Math.max(low, y - 8))}`;
+    for (let k = 0; k < levels.length; k++) {
+      const y = levels[k];
+      pl += `M${r1(x0 - 0.4)} ${y}h${SW + 0.8}v1.1h-${SW + 0.8}z`;
+      if (k + 1 < levels.length) br += `M${r1(x0 + 0.5)} ${y}L${r1(x1 - 0.5)} ${levels[k + 1]}`;
+    }
+    fr += `M${r1(x0 + 0.5)} ${r1(top + 3)}h${SW - 1}`; // a guard rail on the top level
+    let g = E('path', { d: fr, stroke: pole, 'stroke-width': 0.8, fill: 'none' }) + E('path', { d: br, stroke: pole, 'stroke-width': 0.4, opacity: 0.75 }) + E('path', { d: pl, fill: plank });
+    // a worker on the top plank, with a hard hat
+    g += E('circle', { cx: r1(x0 + 4), cy: r1(top - 4.8), r: 1.1, fill: '#c68642' }) + E('path', { d: `M${r1(x0 + 2.8)} ${r1(top - 5.2)}a1.2 1.2 0 0 1 2.4 0z`, fill: '#ffd43b' }) +
+      E('rect', { x: r1(x0 + 3), y: r1(top - 3.7), width: 2, height: 3.7, rx: 0.5, fill: '#f59e0b' });
+    mark(ctx, 'scaffold', x0 - 0.5, top - 6.2, x1 + 0.5, low + 1.2);
+    s += g; n++;
+  }
+  return n ? E('g', { class: 'scaffold', 'data-n': n }, s) : '';
+}
+
+// Washing lines between towers: one for each public repo with open pull
+// requests (up to 3), with one shirt on the line per open pull request
+// (up to 5), strung from that tower across to its neighbour.
+export function laundry(city) {
+  return city.map((b, i) => ({ b, i, n: Math.min(5, b.repo && !b.repo.private && !b.repo.profile ? b.repo.open_prs || 0 : 0) })).filter((q) => q.n > 0).slice(0, 3);
+}
+function drawLaundry(t, ctx, low) {
+  const city = ctx.city || [], list = laundry(city);
+  if (!list.length) return '';
+  const keep = () => [...(ctx.placed || []), ...(ctx.keepOut || [])];
+  const cols = t.crisp ? t.win : ['#ff6b6b', '#4dabf7', '#ffd43b', '#69db7c', '#f783ac'], line = t.mode === 'light' ? '#59606b' : '#c9d1d9';
+  let s = '', k = 0;
+  for (const { b, i, n } of list) {
+    const span = 4.6 * n + 3;
+    let got = null;
+    for (const j of [i + 1, i - 1]) {
+      const o = city[j];
+      if (!o || o.small) continue;
+      const [A, B] = j > i ? [b, o] : [o, b];
+      const x0 = r1(A.x + A.w - Math.max(6, (span - (B.x - A.x - A.w)) / 2)), x1 = r1(x0 + span);
+      if (x0 < A.x + 4 || x1 > B.x + B.w - 4) continue;
+      for (let y = r1(Math.max(A.y, B.y) + 14); y + 7 <= low && !got; y = r1(y + 5)) {
+        if (!keep().some((q) => q.x1 > x0 && q.x0 < x1 && q.y1 > y - 1 && q.y0 < y + 7)) got = { x0, x1, y };
+      }
+      if (got) break;
+    }
+    if (!got) continue;
+    const { x0, x1, y } = got;
+    let g = E('path', { d: `M${x0} ${y}Q${r1((x0 + x1) / 2)} ${r1(y + 3)} ${x1} ${y}`, fill: 'none', stroke: line, 'stroke-width': 0.35 }) +
+      E('path', { d: `M${x0} ${r1(y - 1)}v2M${x1} ${r1(y - 1)}v2`, stroke: line, 'stroke-width': 0.8 });
+    for (let m = 0; m < n; m++) {
+      const u = (m + 0.5) / n, sx0 = r1(x0 + 1.5 + u * (span - 3)), sy = r1(y + 4 * u * (1 - u) * 1.5 + 0.2), c = cols[(k + m) % cols.length];
+      g += E('path', { d: `M${r1(sx0 - 1.9)} ${sy}h3.8l1 1.4-0.9 0.6-0.5-0.5v3.4h-3l0-3.4-0.5 0.5-0.9-0.6z`, fill: c, class: 'fb', style: `transform-origin:50% 0;animation:sway ${r1(2.2 + m * 0.3)}s ease-in-out infinite;animation-delay:-${r1(m * 0.5)}s` });
+    }
+    mark(ctx, 'laundry', x0, y - 1, x1, y + 7);
+    s += g; k += n;
+  }
+  return k ? E('g', { class: 'laundry', 'data-shirts': k }, s) : '';
+}
+
+// A bus stop whose timetable shows how long since your last push, and a
+// pair of bins that fill up with your open issues: lids shut with none,
+// full from 1, bags on top from 5, spilling onto the pavement from 10.
+export function sinceLastPush(data) {
+  const all = [...(data.repos || []), ...(data.private_towers || [])].filter((r) => !r.fork && !r.profile && r.pushed_at);
+  if (!all.length) return null;
+  const at = Math.max(...all.map((r) => Date.parse(r.pushed_at)));
+  return Math.max(0, Math.floor((Date.parse((data.today || '') + 'T23:59:59Z') - at) / 864e5));
+}
+export function openIssues(data) {
+  return [...(data.repos || []), ...(data.private_towers || [])].filter((r) => !r.fork).reduce((a, r) => a + (r.open_issues || 0), 0);
+}
+function drawBusStop(t, ctx) {
+  const d = sinceLastPush(ctx.data);
+  if (d == null) return '';
+  // (on a narrow pavement just the pole, with its sign and timetable)
+  const F = W < 900 ? 1.2 : 1.45, slim = W < 900, x = slim ? streetSpot(t, ctx, W * 0.1, 3.6 * F, 3.6 * F) : streetSpot(t, ctx, W * 0.1, 8.5 * F, 11 * F);
+  if (x == null) return '';
+  const frame = t.crisp ? t.win[0] : t.mode === 'light' ? '#59606b' : '#8b949e', glass = t.mode === 'light' ? '#cfe3f3' : '#9fd3ff', red = t.crisp ? t.win[t.win.length - 1] : '#e5484d';
+  const when = d === 0 ? 'today' : `${d}d ago`;
+  const px = slim ? x : r1(x + 8);
+  let g = slim ? '' : E('rect', { x: x - 8.5, y: 203.6, width: 14, height: 1.3, rx: 0.4, fill: frame }) +
+    E('rect', { x: x - 7.8, y: 204.9, width: 12.6, height: 12.2, fill: glass, opacity: 0.3 }) +
+    E('path', { d: `M${x - 7.8} 204.9V221M${r1(x + 4.8)} 204.9V221`, stroke: frame, 'stroke-width': 0.8 }) +
+    E('rect', { x: x - 6.6, y: 214.4, width: 9, height: 1, rx: 0.3, fill: frame }) + E('path', { d: `M${x - 5.6} 215.4v2.6M${r1(x + 1.4)} 215.4v2.6`, stroke: frame, 'stroke-width': 0.6 });
+  // the stop's pole, sign and timetable
+  g +=
+    E('path', { d: `M${px} 221V197`, stroke: frame, 'stroke-width': 0.8 }) +
+    E('circle', { cx: px, cy: 196.6, r: 2.6, fill: red }) + E('text', { x: px, y: 197.9, 'font-family': 'monospace', 'font-size': 3.2, 'font-weight': 700, fill: '#ffffff', 'text-anchor': 'middle' }, 'B') +
+    E('rect', { x: r1(px - 3), y: 201, width: 6, height: 7.4, rx: 0.5, fill: '#f4efe6', stroke: frame, 'stroke-width': 0.3 }) +
+    E('text', { x: px, y: 203.6, 'font-family': 'monospace', 'font-size': 1.7, fill: '#3a2a1a', 'text-anchor': 'middle' }, 'last push') +
+    E('text', { x: px, y: 206.6, 'font-family': 'monospace', 'font-size': d === 0 ? 2.2 : 2.4, 'font-weight': 700, fill: '#c0392b', 'text-anchor': 'middle' }, when);
+  mark(ctx, 'bus stop', slim ? x - 3.6 * F : x - 8.5 * F, up(194, F), x + (slim ? 3.6 : 11) * F, 221);
+  return E('g', { class: 'busstop', 'data-days': d, transform: atScale(x, F) }, g);
+}
+function drawBins(t, ctx) {
+  const n = openIssues(ctx.data), F = 1.2, lvl = n >= 10 ? 3 : n >= 5 ? 2 : n >= 1 ? 1 : 0, L = lvl === 3 ? 10 : 6, Rr = lvl === 3 ? 11 : 6;
+  const x = streetSpot(t, ctx, W * 0.68, L * F, Rr * F);
+  if (x == null) return '';
+  const cols = t.crisp ? [t.win[0], t.win[t.win.length - 1]] : ['#2f9e5b', '#3b6fb6'], bag = t.crisp ? t.win[0] : '#2b2f36';
+  let g = '';
+  [x - 3, x + 3].forEach((cx, i) => {
+    const c = cols[i], lid = mixHex(c, '#000000', 0.3);
+    g += E('path', { d: `M${r1(cx - 2.6)} 213.2h5.2l-0.5 6.6h-4.2z`, fill: c }) + E('circle', { cx: r1(cx - 1.6), cy: 220, r: 0.8, fill: '#1b1f24' }) + E('circle', { cx: r1(cx + 1.6), cy: 220, r: 0.8, fill: '#1b1f24' });
+    if (lvl >= 2) g += E('path', { d: `M${r1(cx - 2.2)} 213.2q0-2.6 2.2-2.6t2.2 2.6z`, fill: bag }) + E('path', { d: `M${r1(cx - 2.9)} 213.2l-1.6-4.6h1z`, fill: lid });
+    else g += E('rect', { x: r1(cx - 2.9), y: lvl ? 211.9 : 212.4, width: 5.8, height: 0.9, rx: 0.3, fill: lid, transform: lvl ? `rotate(-12 ${r1(cx - 2.9)} 213)` : undefined });
+  });
+  if (lvl === 3) {
+    g += E('path', { d: `M${r1(x + 6)} 221q0-3 2.2-3t2.2 3zM${r1(x - 9.8)} 221q0-2.6 1.9-2.6t1.9 2.6z`, fill: bag }) + E('path', { d: `M${r1(x - 1)} 210.6q1-2 2-0.4`, stroke: bag, 'stroke-width': 0.9, fill: 'none' });
+    for (let k = 0; k < 3; k++) g += E('circle', { cx: r1(x - 2 + k * 2), cy: 207.4, r: 0.35, fill: t.mode === 'light' ? '#2b2f36' : '#c9d1d9', class: 'fb', style: anim('wob', 0.3 + k * 0.1, { timing: 'ease-in-out', dir: 'alternate', delay: k * 0.2 }) });
+  }
+  mark(ctx, 'bins', x - L * F, up(lvl === 3 ? 206.6 : 208.4, F), x + Rr * F, 221);
+  return E('g', { class: 'bins', 'data-issues': n, 'data-level': lvl, transform: atScale(x, F) }, g);
 }
 
 // Joggers run along the pavement while your streak lasts: one for a streak
@@ -2087,7 +2237,7 @@ function draw(themeIn, data) {
     ctx.defs.push(E('filter', { id: 'wglow', x: -0.1, y: -0.1, width: 1.2, height: 1.2 }, E('feGaussianBlur', { stdDeviation: 2.2 })));
     p.push(E('g', { filter: 'url(#wglow)', opacity: 0.75 }, glowPaths));
   }
-  p.push(LETTER_SLOT, KITE_SLOT, layer('mid'), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11), drawFog(t, ctx));
+  p.push(LETTER_SLOT, KITE_SLOT, layer('mid'), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11), drawScaffold(t, ctx, plaqueTop + 11), drawLaundry(t, ctx, plaqueTop + 11), drawFog(t, ctx));
 
   // ground, street, traffic
   p.push(GROUNDS[t.ground.type](ctx, t.ground));
@@ -2096,7 +2246,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawBusStop(t, ctx), drawBins(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'), drawDrizzle(t, ctx));
   p.push(yearEndFireworks(t, ctx), BANNER_SLOT); // street banners go in once the signs are placed

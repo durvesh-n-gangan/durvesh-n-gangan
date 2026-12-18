@@ -610,7 +610,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j];
       if (ownSign(a, b) || ownSign(b, a)) continue;
-      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
+      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
       if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
       const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
       if (ox > 0.4 && oy > 0.4) {
@@ -898,6 +898,31 @@ for (const [name, raw] of Object.entries(fixtures)) {
   bad(all < THEMES.length - 4, `all round 23 pieces in only ${all}/${THEMES.length}`);
   bad(rain !== THEMES.length - 5, `rain in ${rain}/${THEMES.length} (all but the space, underwater, rain and snow themes)`);
   console.log(`round 23 checked: clouds, ice-cream van, lights (${all} themes), rain (${rain} themes)`);
+}
+
+// Round 24: scaffolding on repos committed to in the last 3 days, a bus
+// stop timetable, washing lines for open pull requests, bins for issues.
+{
+  const R24 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const b = (name, extra) => ({ w: 50, repo: { name, pushed_at: '2026-12-10T00:00:00Z', ...extra } });
+  const work = R24.underWork([b('a', { day_counts: { '2026-12-15': 2 } }), b('b', { day_counts: { '2026-12-14': 2 } }), b('c', { days_since_push: 1 }), b('me', { profile: true, day_counts: { '2026-12-17': 1 } }), { small: true, ...b('s', { day_counts: { '2026-12-17': 1 } }) }], '2026-12-17');
+  bad(work.map((q) => q.repo.name).join() !== 'a,c', 'scaffold: committed in the last 3 days, not the profile or a small house, got ' + work.map((q) => q.repo.name));
+  const ld = R24.laundry([b('a', { open_prs: 2 }), b('p', { private: true, open_prs: 3 }), b('c', { open_prs: 9 }), b('d', {})]);
+  bad(ld.map((q) => q.b.repo.name + q.n).join() !== 'a2,c5', 'laundry: public repos with open PRs, up to 5 shirts');
+  bad(R24.sinceLastPush({ today: '2026-12-17', repos: [{ pushed_at: '2026-12-14T09:00:00Z' }, { profile: true, pushed_at: '2026-12-17T09:00:00Z' }] }) !== 3, 'bus stop: days since the last push, not the profile');
+  bad(R24.openIssues({ repos: [{ open_issues: 2 }, { fork: true, open_issues: 5 }], private_towers: [{ open_issues: 4 }] }) !== 6, 'bins: open issues in your own repos, private too');
+  const raw = demoRaw('2026-12-17');
+  raw.repos[1].open_prs = 3; raw.repos[0].commit_days = [['2026-12-17', 2]];
+  const d = derive(raw, { todayISO: '2026-12-17' });
+  let all = 0, phone = 0;
+  for (const t of THEMES) {
+    if (['scaffold', 'busstop', 'bins', 'laundry'].every((k) => render(t, d).includes(`class="${k}"`))) all++;
+    if (['scaffold', 'laundry'].every((k) => render(t, d, { width: 420 }).includes(`class="${k}"`))) phone++;
+  }
+  bad(all < THEMES.length - 2, `all round 24 pieces in only ${all}/${THEMES.length}`);
+  bad(phone < THEMES.length - 2, `scaffold and washing line on the phone in only ${phone}/${THEMES.length}`);
+  console.log(`round 24 checked: scaffold, bus stop, bins, washing line (${all} themes; ${phone} on the phone)`);
 }
 
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };

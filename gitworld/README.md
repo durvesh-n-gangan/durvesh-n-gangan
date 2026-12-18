@@ -109,6 +109,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Clouds | How busy your last 7 days were: 4 clouds at 0 contributions, 3 from 1, 2 from 7, 1 from 14, a clear sky from 28; 5 darker clouds while it rains. Themes with clouds of their own show these instead, in their style |
 | Ice-cream van (on the pavement) | After contributions last weekend (Saturday and Sunday), until the next weekend; one scoop on its roof cone per contribution, up to 3. It needs a free stretch of pavement, so the phone version often leaves it out |
 | Strings of lights | Between neighbouring towers whose repos were last pushed on the same day (up to 3 strings, not your profile repo); a string ties to the taller roof's corner and hangs over the lower roof |
+| Scaffolding | Up the side of each repo committed to today or in the 2 days before (up to 3, the most recently pushed first), with a worker on the top plank. Its planks stay above the street lamps and banners, and on short towers it is a single level |
+| Bus stop | Its timetable shows how long ago your last push was (today, or days ago), across all your repos except the profile. On the phone just the stop's pole and timetable |
+| Washing lines | One for each public repo with open pull requests (up to 3), strung across to its neighbour; one shirt per open pull request (up to 5) |
+| Bins | Your open issues, public and private: lids shut with none, full from 1, bags on top from 5, bags spilling onto the pavement (and flies) from 10 |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |
