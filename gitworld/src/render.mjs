@@ -238,6 +238,14 @@ function extras(data) {
   if ((data.streak || 0) > 0) out.push(`A busker plays guitar, with ${plural(Math.min(data.streak, 10), 'coin')} in the case.`);
   const nr = newestRepo(city0);
   if (nr) out.push(`A kite flies from ${nr.repo.private ? 'a private repo' : nr.repo.name}, the newest repo.`);
+  const dz = drizzle(data);
+  if (dz) out.push(`A light rain falls after ${dz + 1} quiet days; the next contribution brings a rainbow.`);
+  const cc = cloudCover(data);
+  out.push(cc === 5 ? 'The sky is overcast.' : cc ? `${plural(cc, 'cloud')} drift${cc === 1 ? 's' : ''} by; a busier week clears them.` : 'The sky is clear after a busy week.');
+  const ic = iceCream(data);
+  if (ic) out.push(`An ice-cream van with ${plural(ic.scoops, 'scoop')} on its cone parks on the street for last weekend's ${plural(ic.n, 'contribution')}.`);
+  const sd = sameDayPairs(city0);
+  if (sd.length) out.push(`${sd.length === 1 ? 'A string of lights hangs' : `${sd.length} strings of lights hang`} between neighbouring repos last pushed on the same day.`);
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   return out.length ? ' ' + out.join(' ') : '';
@@ -987,7 +995,7 @@ function drawChai(t, ctx) {
 
 // A free spot on the pavement near `want`, clear of the lamps, signals,
 // stalls and the rest; L and R are how far the piece reaches left and right.
-const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman']);
+const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman', 'ice cream']);
 function streetSpot(t, ctx, want, L, R) {
   const busy = (ctx.placed || []).filter((q) => STREET_KINDS.has(q.kind) && q.y1 > 186).map((q) => [q.x0 - 3, q.x1 + 3]);
   for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
@@ -1081,7 +1089,7 @@ export function newestRepo(city) {
 function drawKite(t, ctx) {
   const b = newestRepo(ctx.city || []);
   if (!b) return '';
-  const keep = [...(ctx.placed || []), ...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || [])].filter((q) => q.kind !== 'blimp');
+  const keep = [...(ctx.placed || []), ...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || []), ...(ctx.lightBoxes || [])].filter((q) => q.kind !== 'blimp');
   // It is drawn in front of the buildings but behind the name signs, so its
   // string may pass behind a sign; the kite itself keeps clear of them (it
   // may fly in front of the far-off sun or moon).
@@ -1106,6 +1114,124 @@ function drawKite(t, ctx) {
     E('path', { d: `M${kx - 1} ${ky + 9}h2l-1 0.8zM${kx - 1} ${ky + 13}h2l-1 0.8z`, fill: c1 });
   mark(ctx, 'kite', kx - 5, ky - 6, kx + 5, ky + 17);
   return E('g', { class: 'kite', 'data-repo': b.repo.private ? 'private' : b.repo.name, style: `transform-origin:${ax}px ${ay}px;animation:kite 5s ease-in-out infinite` }, g);
+}
+
+// Light rain on the 4th quiet day in a row (today and the 3 days before it
+// without a contribution). Your next contribution stops it, and the rainbow
+// for a quiet spell comes out instead. Returns the quiet days before today.
+export function drizzle(data) {
+  const cal = data.calendar || [], i = cal.findIndex((d) => d.date === data.today);
+  if (i < 0 || cal[i].count > 0) return 0;
+  let k = 0;
+  for (let j = i - 1; j >= 0 && !(cal[j].count > 0); j--) k++;
+  return k >= 3 ? k : 0;
+}
+// Themes with weather of their own (rain, snow) or none at all (space,
+// underwater) leave the data rain out.
+const ownWeather = (t) => t.weather === false || t.features.some((f) => ['rain', 'snowfall'].includes(Array.isArray(f) ? f[0] : f));
+function drawDrizzle(t, ctx) {
+  const k = drizzle(ctx.data);
+  if (!k || ownWeather(t)) return '';
+  const color = t.crisp ? t.dwin || t.win[0] : t.mode === 'light' ? '#6f86ad' : '#a9b8ff';
+  const rain = FEATURES.rain.draw({ ...ctx, R: rng(hash('drizzle:' + ctx.data.username)) }, { color, count: 55, opacity: t.mode === 'light' ? 0.34 : 0.3, ripples: 12 });
+  return E('g', { class: 'drizzle', 'data-quiet': k }, rain);
+}
+
+// Clouds that clear as your week gets busier: 4 over a week without a
+// contribution, 3 from one, 2 from 7, 1 from 14 and a clear sky from 28 in
+// the last 7 days. On a rainy day the sky is overcast (5 darker clouds).
+// Themes with clouds of their own draw these instead, in their own style.
+export function cloudCover(data) {
+  if (drizzle(data)) return 5;
+  const n = fountainWeek(data);
+  return n >= 28 ? 0 : n >= 14 ? 1 : n >= 7 ? 2 : n >= 1 ? 3 : 4;
+}
+function drawWeatherClouds(t, ctx, own) {
+  if (t.weather === false) return '';
+  const n = cloudCover(ctx.data);
+  if (!n) return '';
+  const rain = n === 5, o = own || {}, sky = ctx.skyAt(50);
+  const color = o.color && !rain ? o.color : t.crisp ? (rain ? mixHex(t.dwin || t.win[0], sky, 0.35) : t.win[t.win.length - 1]) : t.mode === 'light' ? mixHex(sky, rain ? '#7d8796' : '#ffffff', rain ? 0.6 : 0.75) : mixHex(sky, rain ? '#8a93a6' : '#b9c2d6', rain ? 0.4 : 0.3);
+  const R = rng(hash('clouds:' + ctx.data.username + ':' + t.name)), speed = o.speed || 80, y = Math.max(38, o.y ?? 44);
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const cy = r1(y + R() * 28), cx = r1(R() * 200), k = 0.85 + R() * 0.4;
+    const c = o.pixel || t.crisp
+      ? E('rect', { x: cx, y: cy, width: 40, height: 9, fill: color }) + E('rect', { x: cx + 9, y: cy - 8, width: 20, height: 9, fill: color })
+      : E('g', { transform: `translate(${cx} ${cy}) scale(${r1(k)})`, fill: color, stroke: o.stroke || undefined, 'stroke-width': o.stroke ? 1 : undefined },
+        E('path', { d: 'M-26 6a8 8 0 0 1 4-13a10 10 0 0 1 16-7a13 13 0 0 1 23 2a9 9 0 0 1 9 12q0 6-6 6h-40q-6 0-6-6z' }));
+    s += E('g', { style: anim('drift', speed, { delay: (i * speed) / n + R() * 4 }) }, c);
+  }
+  return E('g', { class: 'clouds', 'data-n': n, opacity: rain ? 0.95 : 0.88 }, s);
+}
+
+// An ice-cream van parks on the pavement after you coded on the weekend,
+// and stays until the next one: a cone on its roof with one scoop for each
+// contribution that weekend (up to 3).
+export function iceCream(data) {
+  const { n } = lastWeekend(data);
+  return n > 0 ? { n, scoops: Math.min(3, n) } : null;
+}
+function drawIceCream(t, ctx) {
+  const ic = iceCream(ctx.data);
+  if (!ic) return '';
+  const F = 1.15, x = streetSpot(t, ctx, W * 0.3, 14 * F, 16 * F);
+  if (x == null) return '';
+  const body = t.crisp ? t.win[t.win.length - 1] : '#f6c1d6', dark = t.crisp ? t.win[0] : '#c25b86', glass = t.crisp ? t.win[0] : '#2b3a4f', tyre = '#1b1f24';
+  const scoopC = t.crisp ? t.win : ['#fff3c4', '#ff9ec4', '#8a5a3c'];
+  let g = E('rect', { x: x - 14, y: 207, width: 25, height: 11.6, rx: 1.6, fill: body }) +
+    E('path', { d: `M${x + 11} 208.6h2.2l2.6 4.6v5.4h-4.8z`, fill: body }) + E('path', { d: `M${x + 11.6} 209.4h1.3l2 3.6h-3.3z`, fill: glass }) +
+    E('rect', { x: x - 11, y: 209.2, width: 13, height: 4.6, rx: 0.4, fill: glass });
+  for (let k = 0; k < 6; k++) g += E('rect', { x: r1(x - 11.6 + k * 2.37), y: 207.8, width: 2.37, height: 1.4, fill: k % 2 ? '#ffffff' : dark });
+  g += E('rect', { x: x - 11.8, y: 213.8, width: 14.6, height: 0.8, fill: dark }) +
+    E('text', { x: x - 4.5, y: 217.4, 'font-family': 'monospace', 'font-size': 2.5, 'font-weight': 700, fill: dark, 'text-anchor': 'middle' }, 'ICE CREAM') +
+    E('rect', { x: x - 14, y: 217.6, width: 29.8, height: 1, fill: mixHex(body, '#000000', 0.25) }) +
+    E('circle', { cx: x - 8, cy: 219, r: 2, fill: tyre }) + E('circle', { cx: x + 10, cy: 219, r: 2, fill: tyre }) +
+    E('circle', { cx: x - 8, cy: 219, r: 0.8, fill: '#a7b0bd' }) + E('circle', { cx: x + 10, cy: 219, r: 0.8, fill: '#a7b0bd' });
+  // the cone on the roof, its scoops stacked on top
+  g += E('rect', { x: x - 3.2, y: 205.8, width: 2.4, height: 1.2, fill: dark }) + E('path', { d: `M${x - 4.6} 201.4h5.2l-2.6 4.6z`, fill: t.crisp ? t.win[1] || dark : '#d9a05b' });
+  for (let k = 0; k < ic.scoops; k++) g += E('circle', { cx: x - 2, cy: r1(200.6 - k * 2.5), r: 2.4, fill: scoopC[k % scoopC.length] });
+  if (t.mode !== 'light') g += E('rect', { x: x - 11, y: 209.2, width: 13, height: 4.6, fill: t.lamp || '#ffe08a', opacity: 0.22 });
+  for (let k = 0; k < 2; k++) g += E('text', { x: r1(x - 8 + k * 5), y: 207, 'font-size': 3.4, fill: t.mode === 'light' ? '#59606b' : '#e6edf3', style: anim('note', 2.6, { delay: k * 1.3 }) }, '♪');
+  const top = 200.6 - (ic.scoops - 1) * 2.5 - 2.4 - 6;
+  mark(ctx, 'ice cream', x - 14 * F, up(top, F), x + 16 * F, 221);
+  return E('g', { class: 'icecream', 'data-scoops': ic.scoops, transform: atScale(x, F) }, g);
+}
+
+// Strings of lights between neighbouring towers whose repos you last pushed
+// on the same day (up to 3 strings), hung from little posts on their roofs.
+export function sameDayPairs(city) {
+  const day = (b) => (b.repo && !b.repo.profile && !b.small ? (b.repo.pushed_at || '').slice(0, 10) : '');
+  const out = [];
+  for (let i = 0; i + 1 < city.length && out.length < 3; i++) if (day(city[i]) && day(city[i]) === day(city[i + 1])) out.push([city[i], city[i + 1]]);
+  return out;
+}
+function drawLights(t, ctx) {
+  const pairs = sameDayPairs(ctx.city || []).filter(([a, b]) => !roofTaken(ctx, a) && !roofTaken(ctx, b));
+  if (!pairs.length) return '';
+  const cols = t.crisp ? t.win : ['#ff5a5a', '#ffd166', '#7ee787', '#79c0ff', '#ff9de2'], wire = t.mode === 'light' ? '#59606b' : '#8b949e', post = t.antenna || '#8b949e';
+  ctx.lightBoxes = [];
+  let s = '';
+  for (const [A, B] of pairs) {
+    // Roofs of about the same height: a post on each, the string dipping
+    // over the gap. Otherwise it ties to the taller roof's near corner and
+    // hangs over the lower roof, clear of the taller one's windows.
+    const even = Math.abs(A.y - B.y) <= 8, aHigh = A.y < B.y;
+    const ax = r1(even ? A.x + A.w * 0.72 : aHigh ? A.x + A.w - 2 : A.x + A.w * 0.55), bx = r1(even ? B.x + B.w * 0.3 : aHigh ? B.x + B.w * 0.45 : B.x + 2);
+    const ay = r1(A.y - 7), by = r1(B.y - 7), span = bx - ax, sag = r1(3.5 + span * 0.05);
+    const cx = r1((ax + bx) / 2), cy = r1(Math.max(ay, by) + (even ? sag * 2 : sag));
+    s += E('path', { d: `M${ax} ${r1(A.y)}V${ay}M${bx} ${r1(B.y)}V${by}`, stroke: post, 'stroke-width': 0.9 }) +
+      E('path', { d: `M${ax} ${ay}Q${cx} ${cy} ${bx} ${by}`, fill: 'none', stroke: wire, 'stroke-width': 0.4 });
+    const n = Math.max(4, Math.floor(span / 5));
+    for (let k = 1; k < n; k++) {
+      const u = k / n, px = r1((1 - u) ** 2 * ax + 2 * u * (1 - u) * cx + u * u * bx), py = r1((1 - u) ** 2 * ay + 2 * u * (1 - u) * cy + u * u * by + 1);
+      const c = cols[k % cols.length], tw = `animation-duration:${r1(1.4 + (k % 3) * 0.5)}s;animation-delay:-${r1((k * 0.37) % 2)}s`;
+      if (t.mode !== 'light' && !t.crisp) s += E('circle', { cx: px, cy: py, r: 2.2, fill: c, opacity: 0.25 });
+      s += t.crisp ? E('rect', { x: px - 1, y: py - 1, width: 2, height: 2, fill: c, class: 'tw', style: tw }) : E('circle', { cx: px, cy: py, r: 1, fill: c, class: 'tw', style: tw });
+    }
+    ctx.lightBoxes.push({ x0: ax - 2, y0: Math.min(ay, by) - 2, x1: bx + 2, y1: Math.max(ay, by) + sag + 3 });
+  }
+  return E('g', { class: 'lights', 'data-n': pairs.length }, s);
 }
 
 // Joggers run along the pavement while your streak lasts: one for a streak
@@ -1682,7 +1808,9 @@ function draw(themeIn, data) {
   const on = (e) => t.events !== false && t.events?.[e] !== false;
   for (const e of EVENTS) if (on(e)) feats.push({ name: e, opts: {} });
   ctx.heatOn = feats.some((f) => f.name === 'heatmap');
-  const layer = (name) => feats.filter((f) => FEATURES[f.name].layer === name).map((f) => FEATURES[f.name].draw(ctx, f.opts)).join('');
+  // (A theme's own clouds still draw, so the random stream stays the same,
+  // but the weather clouds below take their place.)
+  const layer = (name) => feats.filter((f) => FEATURES[f.name].layer === name).map((f) => { const out = FEATURES[f.name].draw(ctx, f.opts); return f.name === 'clouds' && t.weather !== false ? '' : out; }).join('');
   const p = [];
 
   // The two top labels, measured first so ui features can sit between them
@@ -1741,7 +1869,7 @@ function draw(themeIn, data) {
   // enlarged, so their edges never show).
   const drift = (name, dur, inner) => (inner ? E('g', { class: 'drift', style: `transform-box:fill-box;transform-origin:50% 100%;animation:${name} ${dur}s ease-in-out infinite alternate` }, inner) : '');
   if (on('hills')) p.push(drift('paraA', 60, FEATURES.hills.draw(ctx)));
-  p.push(layer('sky'), drawRainbow(t, ctx));
+  p.push(layer('sky'), drawRainbow(t, ctx), drawWeatherClouds(t, ctx, feats.find((f) => f.name === 'clouds')?.opts));
 
   // far skyline (same shape in every theme), with a fainter, taller layer
   // behind it and a haze over the horizon in rich themes
@@ -1968,9 +2096,9 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
-  p.push(layer('front'));
+  p.push(layer('front'), drawDrizzle(t, ctx));
   p.push(yearEndFireworks(t, ctx), BANNER_SLOT); // street banners go in once the signs are placed
   p.push(SIGN_LEGS); // legs of boards standing above a name sign, behind it
   p.push(layer('over')); // name signs, above everything that moves
@@ -1989,7 +2117,7 @@ function draw(themeIn, data) {
   // a flying blimp goes in behind the city; one bobbing in place stays in front
   if (ctx.blimpLane) p[bsi] = blimp; else p[bsi] = '';
   p.push(sb.panels, ctx.blimpLane ? '' : blimp, drawComet(t, ctx), drawBirthFireworks(t, ctx));
-  p[p.indexOf(KITE_SLOT)] = drawKite(t, ctx);
+  p[p.indexOf(KITE_SLOT)] = drawLights(t, ctx) + drawKite(t, ctx);
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 

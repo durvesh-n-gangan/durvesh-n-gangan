@@ -105,6 +105,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Fountain | Sprays higher with your contributions over the last 7 days (up to 40); still water after a quiet week |
 | Busker | Plays guitar while your streak lasts; one coin in the case per day of it, up to 10 |
 | Kite | Flies from the roof of your newest repo (by creation date), in clear sky; its string may pass behind a name sign, and it may fly in front of the sun or moon |
+| Light rain | On a day with no contributions yet, after 3 or more quiet days before it; your next contribution stops it (and brings the rainbow). Not in themes with rain or snow of their own, or without weather (space, underwater) |
+| Clouds | How busy your last 7 days were: 4 clouds at 0 contributions, 3 from 1, 2 from 7, 1 from 14, a clear sky from 28; 5 darker clouds while it rains. Themes with clouds of their own show these instead, in their style |
+| Ice-cream van (on the pavement) | After contributions last weekend (Saturday and Sunday), until the next weekend; one scoop on its roof cone per contribution, up to 3. It needs a free stretch of pavement, so the phone version often leaves it out |
+| Strings of lights | Between neighbouring towers whose repos were last pushed on the same day (up to 3 strings, not your profile repo); a string ties to the taller roof's corner and hangs over the lower roof |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |
@@ -167,4 +171,4 @@ Then run `python3 -m http.server` in the repo folder and open `http://localhost:
 
 ## Add your own theme
 
-Copy any theme in `src/themes.mjs`, give it a new `name`, change the colors, and pick features from `src/features.mjs`. A theme can also set `backdrop: '<name>'` (a painting in `gitworld/art/`), `rich: false` to stay flat, or `events: { tram: false }` (`tram`, `subway`, `kaiju`, `dragon`, `rocket`) to switch a big moment off. Add the name to the dropdown in `.github/workflows/gitworld.yml` if you want it there too.
+Copy any theme in `src/themes.mjs`, give it a new `name`, change the colors, and pick features from `src/features.mjs`. A theme can also set `backdrop: '<name>'` (a painting in `gitworld/art/`), `rich: false` to stay flat, `weather: false` for no rain or clouds (space, underwater), or `events: { tram: false }` (`tram`, `subway`, `kaiju`, `dragon`, `rocket`) to switch a big moment off. Add the name to the dropdown in `.github/workflows/gitworld.yml` if you want it there too.

@@ -108,7 +108,7 @@ export const THEMES = [
     pill: { bg: '#0f380f', fg: '#9bbc0f' }, left: 'hi-score {contributions}', right: '{week} contributions this week',
   },
   {
-    name: 'mars-colony', label: 'Mars colony', mode: 'dark', backdrop: 'mars-colony', events: { rocket: false },
+    name: 'mars-colony', weather: false, label: 'Mars colony', mode: 'dark', backdrop: 'mars-colony', events: { rocket: false },
     sky: ['#1a0a08', '#2e120c', '#4a1c12', '#6b2a17', '#8f3b1d', '#b5532a'], stars: '#ffd2b8', far: '#7a3018',
     buildings: ['#5a2a1c', '#6b3322', '#7a3b27'], win: ['#ffb38a', '#fff1d6'], lit: 0.35, dwin: '#4a2216',
     smallRoof: 'dome', domeColor: '#ffcfa8', topDome: '#ffcfa8', antenna: '#c9d1d9', beacon: '#7ee787',
@@ -118,7 +118,7 @@ export const THEMES = [
     pill: { bg: '#1a0a08', fg: '#ffb38a' }, right: 'last push {last} · rocket flies if < 7d',
   },
   {
-    name: 'underwater', label: 'Underwater city', mode: 'dark', backdrop: 'underwater', road: false, events: { dragon: false, tram: false },
+    name: 'underwater', weather: false, label: 'Underwater city', mode: 'dark', backdrop: 'underwater', road: false, events: { dragon: false, tram: false },
     sky: ['#021b2e', '#03263f', '#043252', '#053e66', '#064a79'], far: '#06405f',
     buildings: ['#0f4c5c', '#12606f', '#0d5566'], win: ['#7fdbff', '#b3f0ff'], lit: 0.38, dwin: '#0a3a48',
     smallRoof: 'dome', domeColor: '#7fdbff', topDome: '#7fdbff', antenna: '#5fb3c7', beacon: '#7fdbff',
@@ -210,7 +210,7 @@ export const THEMES = [
     pill: { bg: '#fff3d6', fg: '#7a4e2c' }, right: 'oasis · {stars} stars collected',
   },
   {
-    name: 'lunar-base', label: 'Lunar base', mode: 'dark', backdrop: 'lunar-base',
+    name: 'lunar-base', weather: false, label: 'Lunar base', mode: 'dark', backdrop: 'lunar-base',
     sky: ['#000002', '#02030a', '#04060f'], stars: '#ffffff', far: '#14161c',
     buildings: ['#5c6370', '#6b7280', '#7a8290'], win: ['#cfe8ff', '#ffffff'], lit: 0.45, dwin: '#3a3f4a',
     smallRoof: 'dome', domeColor: '#a9d8ff', topDome: '#a9d8ff', antenna: '#c9d1d9', beacon: '#ff5c5c',

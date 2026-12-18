@@ -863,6 +863,43 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log(`round 22 checked: snowman, fountain, busker, kite (${all} themes)`);
 }
 
+// Round 23: light rain after quiet days, clouds that clear with a busy
+// week, an ice-cream van after weekend commits, strings of lights between
+// repos pushed on the same day.
+{
+  const R23 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const cal = (...n) => n.map((count, i) => ({ date: `2026-12-${String(17 - n.length + 1 + i).padStart(2, '0')}`, count }));
+  bad(R23.drizzle({ today: '2026-12-17', calendar: cal(5, 0, 0, 0, 0) }) !== 3, 'rain: today and 3 days before it quiet');
+  bad(R23.drizzle({ today: '2026-12-17', calendar: cal(5, 0, 0, 0) }) || R23.drizzle({ today: '2026-12-17', calendar: cal(0, 0, 0, 0, 2) }), 'no rain after 2 quiet days, or once you commit');
+  bad(R23.cloudCover({ today: '2026-12-17', calendar: cal(5, 0, 0, 0, 0) }) !== 5, 'overcast while it rains');
+  const cover = (n) => R23.cloudCover({ today: '2026-12-17', calendar: cal(n, 0, 0, 0, 0, 0, 1) });
+  const seen = [R23.cloudCover({ today: '2026-12-17', calendar: cal(0, 0) }), cover(0), cover(6), cover(13), cover(27)];
+  bad(seen.join() !== '4,3,2,1,0', 'clouds clear as the week gets busier, got ' + seen);
+  bad(R23.iceCream({ today: '2026-12-17', calendar: cal(0, 0, 0, 0) }) !== null, 'no van without weekend commits');
+  bad(R23.iceCream({ today: '2026-12-17', calendar: [{ date: '2026-12-12', count: 1 }, { date: '2026-12-13', count: 4 }] })?.scoops !== 3, 'van: up to 3 scoops');
+  const b = (name, day, extra = {}) => ({ repo: { name, pushed_at: day + 'T10:00:00Z', ...extra } });
+  const pairs = R23.sameDayPairs([b('a', '2026-12-10'), b('b', '2026-12-10'), b('c', '2026-12-11'), b('me', '2026-12-11', { profile: true }), b('d', '2026-12-12'), b('e', '2026-12-12')]);
+  bad(pairs.map(([x, y]) => x.repo.name + y.repo.name).join() !== 'ab,de', 'lights: neighbours pushed the same day, not the profile, got ' + pairs.map(([x, y]) => x.repo.name + y.repo.name));
+  const raw = demoRaw('2026-12-17');
+  const day = (k) => new Date(Date.parse('2026-12-17T12:00:00Z') - k * 864e5).toISOString().slice(0, 10);
+  raw.repos.forEach((r, i) => { r.created_at = new Date(Date.parse('2026-12-10T00:00:00Z') - i * 40 * 864e5).toISOString(); });
+  raw.repos[1].pushed_at = raw.repos[2].pushed_at = day(2) + 'T10:00:00Z';
+  for (const c of raw.calendar) if (c.date >= day(6)) c.count = { [day(4)]: 2, [day(5)]: 1, [day(0)]: 2 }[c.date] || 0;
+  const busy = derive(structuredClone(raw), { todayISO: '2026-12-17' });
+  for (const c of raw.calendar) if (c.date >= day(5)) c.count = 0;
+  const quiet = derive(raw, { todayISO: '2026-12-17' });
+  let all = 0, rain = 0;
+  for (const t of THEMES) {
+    const svg = render(t, busy);
+    if (['clouds', 'icecream', 'lights'].every((k) => svg.includes(`class="${k}"`))) all++;
+    if (render(t, quiet).includes('class="drizzle"')) rain++;
+  }
+  bad(all < THEMES.length - 4, `all round 23 pieces in only ${all}/${THEMES.length}`);
+  bad(rain !== THEMES.length - 5, `rain in ${rain}/${THEMES.length} (all but the space, underwater, rain and snow themes)`);
+  console.log(`round 23 checked: clouds, ice-cream van, lights (${all} themes), rain (${rain} themes)`);
+}
+
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };
 const expect = { '2026-11-08': 'diwali', '2026-03-04': 'holi', '2026-12-31': 'new-year', '2026-10-28': 'halloween', '2026-12-15': 'winter-night', '2026-04-01': 'sakura-dusk', '2026-10-05': 'autumn', '2026-07-01': 'classic-blue' };
 for (const [d, want] of Object.entries(expect)) {
