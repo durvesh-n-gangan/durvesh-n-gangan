@@ -10,7 +10,7 @@
 
 ### Hi, I'm Durvesh Niranjan Gangan
 
-- Reach me: https://www.linkedin.com/in/durvesh-gangan-6796b731b
+- Reach me: https://www.linkedin.com/in/durvesh-n-gangan/
 
 <details>
 <summary>How this city works</summary>
