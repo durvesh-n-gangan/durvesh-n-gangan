@@ -294,10 +294,16 @@ function extras(data, scene = {}) {
   if (scene.tank !== false) out.push(`A rooftop water tank is ${Math.round(tk.k * 100)}% full: ${plural(tk.n, 'contribution')} this week of ${tk.full}.`);
   if (scene.stars) out.push(`The initials ${initials(data.username)} shine as a constellation.`);
   if (scene.cat) out.push(`A cat naps on the roof of ${scene.cat.name}, not pushed to for ${scene.cat.days} days.`);
+  const cy = cyclists(data);
+  if (cy) out.push(`${cy === 1 ? 'A cyclist rides' : `${cy} cyclists ride`} along the kerb, for today's contributions after the first 4.`);
+  if (scene.cricket ?? cricketDay(data)) out.push('Kids play cricket on the pavement: a weekend day with contributions.');
+  if (scene.monument !== false && founded(data)) out.push(`A stone monument reads ${founded(data)}, the year of the first repo.`);
+  const lh = scene.lighthouse === false ? null : lighthouse(data);
+  if (lh) out.push(lh.lit ? 'A lighthouse sweeps its beam for the first contribution of the new year.' : 'A dark lighthouse waits for the first contribution of the new year.');
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   // a city without a street (underwater) has nothing standing on it
-  const shown = scene.road === false ? out.filter((x) => !/street lamp|chai stall|newspaper|town sign|snowman|fountain|busker|ice-cream|bus stop|The bins|jogger|streetlamps for|watchman|^This week:|^A .*banner/.test(x)) : out;
+  const shown = scene.road === false ? out.filter((x) => !/street lamp|chai stall|newspaper|town sign|snowman|fountain|busker|ice-cream|bus stop|The bins|jogger|streetlamps for|watchman|cyclist|cricket|monument|^This week:|^A .*banner/.test(x)) : out;
   return shown.length ? ' ' + shown.join(' ') : '';
 }
 
@@ -1051,7 +1057,7 @@ function drawChai(t, ctx) {
 
 // A free spot on the pavement near `want`, clear of the lamps, signals,
 // stalls and the rest; L and R are how far the piece reaches left and right.
-const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman', 'ice cream', 'bus stop', 'bins', 'parcels']);
+const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman', 'ice cream', 'bus stop', 'bins', 'parcels', 'cricket', 'monument']);
 function streetSpot(t, ctx, want, L, R) {
   const busy = (ctx.placed || []).filter((q) => STREET_KINDS.has(q.kind) && q.y1 > 186).map((q) => [q.x0 - 3, q.x1 + 3]);
   for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
@@ -1616,7 +1622,7 @@ function drawSpire(t, ctx) {
   let at = null;
   // in the open if it can; else in front of the Ferris wheel or the stadium,
   // which stand behind the buildings; at least 10 tall under a low sign
-  const front = keep.filter((q) => !q.back && q.kind !== 'wheel' && q.kind !== 'stadium');
+  const front = keep.filter((q) => !q.back && !['wheel', 'stadium', 'lighthouse'].includes(q.kind));
   for (const [list, lo] of [[keep, 16], [front, 10]]) for (let h = 30; h >= lo && !at; h -= 1) for (const f of [0.8, 0.7, 0.62, 0.9, 0.3, 0.38, 0.2, 0.1]) {
     const x = r1(b.x + b.w * f);
     if (x - 4 < b.x || x + 4 > b.x + b.w || list.some((q) => q.x1 > x - 4.5 && q.x0 < x + 4.5 && q.y1 > base - h - 1 && q.y0 < base - 0.5)) continue;
@@ -1770,7 +1776,7 @@ function roofX(ctx, b, half, [hi, lo], fracs) {
   const base = b.y - 1, kit = [];
   if (b.deco > 2) kit.push({ x0: b.x + 2, x1: b.x + 14, y0: b.y - b.deco, y1: b.y });
   if (b.repo?.open_issues > 0) kit.push({ x0: b.x + b.w - 8, x1: b.x + b.w, y0: b.y - 12, y1: b.y });
-  const list = [...(ctx.placed || []), ...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || []), ...(ctx.lightBoxes || []), ...kit].filter((q) => !q.back && q.kind !== 'wheel' && q.kind !== 'stadium');
+  const list = [...(ctx.placed || []), ...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || []), ...(ctx.lightBoxes || []), ...kit].filter((q) => !q.back && !['wheel', 'stadium', 'lighthouse'].includes(q.kind));
   for (let h = hi; h >= lo; h -= 1) for (const f of fracs) {
     const x = r1(b.x + b.w * f);
     if (x - half < b.x || x + half > b.x + b.w) continue;
@@ -1878,6 +1884,111 @@ function drawCat(t, ctx) {
       E('path', { d: `M${r1(x - 4.7)} ${r1(y - 2.3)}q0.4 0.5 0.8 0M${r1(x - 3)} ${r1(y - 2.3)}q0.4 0.5 0.8 0`, stroke: ink, 'stroke-width': 0.35, fill: 'none' }));
   }
   return '';
+}
+
+// Cyclists ride along the kerb on busy days. The cars stand for your first 4
+// contributions of the day; each one after that, up to the 9th, is a cyclist
+// (the 10th brings the finish banner).
+export function cyclists(data) {
+  const n = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
+  return clamp(n - 4, 0, 5);
+}
+function drawCyclists(t, ctx) {
+  const n = cyclists(ctx.data);
+  if (!n) return '';
+  const cols = t.crisp ? t.win : ['#e5484d', '#ffd43b', '#3ddc84', '#4dabf7', '#b38aff'], skins = ['#8d5524', '#c68642', '#e0ac69'], tyre = t.mode === 'light' ? '#2b2f36' : '#0d1117', rim = '#aeb7c4', dur = 19;
+  ctx.css.push('@keyframes pedal{to{transform:rotate(360deg)}}');
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const c = cols[i % cols.length], skin = skins[i % 3], y = 225.5, r = 3.1;
+    const wheel = (x) => E('circle', { cx: x, cy: y - r, r, fill: 'none', stroke: tyre, 'stroke-width': 1 }) + E('g', { style: `transform-box:view-box;transform-origin:${x}px ${r1(y - r)}px;animation:pedal .7s linear infinite` }, E('path', { d: `M${r1(x - r + 0.5)} ${r1(y - r)}h${r1(2 * r - 1)}M${x} ${r1(y - 2 * r + 0.5)}v${r1(2 * r - 1)}`, stroke: rim, 'stroke-width': 0.4 }));
+    const leg = (dir, col) => E('g', { style: `transform-box:view-box;transform-origin:-1.2px 215.4px;animation:leg .35s ease-in-out infinite alternate${dir ? '-reverse' : ''}` }, E('path', { d: 'M-1.2 215.4l2.4 2.8l-1.2 3.6', stroke: col, 'stroke-width': 1.4, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    const fig = leg(1, mixHex(skin, '#000000', 0.3)) + wheel(-5) + wheel(5) +
+      E('path', { d: 'M-5 222.4L-1.6 217.4H3.6L0.4 222.4zM0.4 222.4L-2 216M5 222.4L3.2 215.4l1.8 -0.4M-3.2 215.8h2.4', stroke: c, 'stroke-width': 0.9, fill: 'none', 'stroke-linejoin': 'round' }) + leg(0, skin) +
+      E('path', { d: 'M-1.4 215.6L0.8 210.4', stroke: c, 'stroke-width': 3, 'stroke-linecap': 'round' }) + E('path', { d: 'M1 210.8l1.6 2.8l2 1.4', stroke: skin, 'stroke-width': 1.1, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }) +
+      E('circle', { cx: 2, cy: 207.2, r: 2, fill: skin }) + E('path', { d: 'M-0.4 206.8a2.5 2.5 0 0 1 4.9 -0.5z', fill: c });
+    s += E('g', { style: anim('carL', dur, { delay: r1((i * dur) / 5 + 1.4 + (i % 2) * 0.8) }) }, fig);
+  }
+  return E('g', { class: 'cyclists', 'data-n': n }, s);
+}
+
+// Kids play cricket on the pavement on a Saturday or Sunday you contribute.
+export function cricketDay(data) {
+  const wd = new Date((data.today || '2000-01-03') + 'T12:00:00Z').getUTCDay();
+  return (wd === 0 || wd === 6) && ((data.calendar || []).find((d) => d.date === data.today)?.count || 0) > 0;
+}
+function drawCricket(t, ctx) {
+  SCENE.cricket = false;
+  if (!cricketDay(ctx.data)) return '';
+  // the pitch is shorter where the pavement is crowded
+  let x = null, half = 0;
+  for (half of [23, 19, 16]) if ((x = streetSpot(t, ctx, W * 0.86, half, half)) != null) break;
+  if (x == null) return '';
+  SCENE.cricket = true;
+  const wood = t.crisp ? t.win[0] : '#e3b878', shirts = t.crisp ? [t.win[0], t.win[t.win.length - 1]] : ['#ffffff', '#4dabf7'], skin = ['#8d5524', '#c68642'], shorts = '#2b3a55', hair = '#1b1410', L = r1(x - half + 5), Rr = r1(x + half - 5), run = r1(Rr - L - 9);
+  ctx.css.push(`@keyframes ball{0%{transform:translate(0,0)}22%{transform:translate(${r1(-run * 0.55)}px,8px)}34%{transform:translate(${-run}px,4px)}37%{transform:translate(${-run}px,3px);opacity:1}62%{transform:translate(${r1(-run * 0.2)}px,-26px);opacity:1}70%,100%{transform:translate(${r1(run * 0.2)}px,-32px);opacity:0}}@keyframes bat{0%,30%{transform:rotate(38deg)}38%,60%{transform:rotate(-62deg)}100%{transform:rotate(38deg)}}@keyframes bowl{0%{transform:rotate(-20deg)}30%{transform:rotate(70deg)}100%{transform:rotate(-200deg)}}`);
+  const kid = (cx, shirt, sk, f) => E('path', { d: `M${r1(cx - 1)} 215.6v5.2h${1.2 * f}M${r1(cx + 1)} 215.6v5.2h${1.2 * f}`, stroke: sk, 'stroke-width': 1.2, fill: 'none', 'stroke-linecap': 'round' }) + E('rect', { x: r1(cx - 1.9), y: 214, width: 3.8, height: 2.6, rx: 0.5, fill: shorts }) +
+    E('rect', { x: r1(cx - 2), y: 209.6, width: 4, height: 5.2, rx: 1.1, fill: shirt }) + E('circle', { cx, cy: 207.2, r: 2.1, fill: sk }) + E('path', { d: `M${r1(cx - 2.2)} 207a2.2 2.2 0 0 1 4.4 0q-2.2 -1.2 -4.4 0z`, fill: hair });
+  const swing = (cx, cy, name, inner) => E('g', { style: `transform-box:view-box;transform-origin:${cx}px ${cy}px;animation:${name} 3.2s ease-in-out infinite` }, inner);
+  const s = E('path', { d: `M${r1(L - 4.4)} 221v-7M${r1(L - 3)} 221v-7M${r1(L - 1.6)} 221v-7M${r1(L - 4.8)} 213.8h3.6`, stroke: wood, 'stroke-width': 0.7 }) +
+    kid(r1(L + 3), shirts[0], skin[0], 1) + swing(r1(L + 4), 211, 'bat', E('path', { d: `M${r1(L + 4)} 211v2.6`, stroke: skin[0], 'stroke-width': 1.1, 'stroke-linecap': 'round' }) + E('rect', { x: r1(L + 3.1), y: 213.4, width: 1.8, height: 5.8, rx: 0.6, fill: wood })) +
+    kid(Rr, shirts[1], skin[1], -1) + swing(Rr, 210.6, 'bowl', E('path', { d: `M${Rr} 210.6v-4.6`, stroke: skin[1], 'stroke-width': 1.1, 'stroke-linecap': 'round' })) +
+    E('circle', { cx: r1(Rr - 1), cy: 207, r: 0.9, fill: t.crisp ? t.win[0] : '#e5484d', style: 'animation:ball 3.2s linear infinite' });
+  mark(ctx, 'cricket', x - half, 204, x + half, 221.5);
+  return E('g', { class: 'cricket' }, s);
+}
+
+// A stone monument with the year you founded your city: your first repo.
+export function founded(data) {
+  const made = [...(data.repos || []), ...(data.private_towers || [])].filter((r) => !r.fork && r.created_at).map((r) => r.created_at.slice(0, 10)).sort();
+  return made.length ? +made[0].slice(0, 4) : null;
+}
+function drawMonument(t, ctx) {
+  const y = founded(ctx.data);
+  SCENE.monument = false;
+  if (!y) return '';
+  const x = streetSpot(t, ctx, W * 0.45, 8, 8);
+  if (x == null) return '';
+  SCENE.monument = true;
+  const stone = t.crisp ? t.dwin || t.win[0] : t.mode === 'light' ? '#b9b2a4' : '#a39d92', lite = t.crisp ? t.win[t.win.length - 1] : mixHex(stone, '#ffffff', 0.35), dark = mixHex(stone, '#000000', 0.35), plate = t.crisp ? t.win[0] : '#3a2e1c', ink = t.crisp ? t.win[t.win.length - 1] : '#ffd166';
+  mark(ctx, 'monument', x - 8, 192, x + 8, 221.5);
+  return E('g', { class: 'monument', 'data-year': y },
+    E('path', { d: `M${r1(x - 7.5)} 221.4v-2.4h15v2.4zM${r1(x - 6.4)} 219v-7.6h12.8v7.6z`, fill: stone }) + E('path', { d: `M${r1(x - 7)} 211.4h14v-1.4h-14z`, fill: lite }) +
+    E('path', { d: `M${r1(x - 2.8)} 210L${r1(x - 1.8)} 195.6L${x} 192.6L${r1(x + 1.8)} 195.6L${r1(x + 2.8)} 210z`, fill: stone }) + E('path', { d: `M${x} 210V192.6L${r1(x + 1.8)} 195.6L${r1(x + 2.8)} 210z`, fill: dark, opacity: 0.6 }) +
+    E('rect', { x: r1(x - 5.6), y: 212.4, width: 11.2, height: 5.4, rx: 0.5, fill: plate }) + E('text', { x, y: 216.8, 'font-family': 'monospace', 'font-size': 4.6, 'font-weight': 700, fill: ink, 'text-anchor': 'middle' }, `${y}`));
+}
+
+// A lighthouse stands behind the city in January. Its beam comes on with
+// your first contribution of the new year.
+export function lighthouse(data) {
+  const day = data.today || '';
+  if (day.slice(5, 7) !== '01') return null;
+  return { lit: (data.calendar || []).some((d) => d.count > 0 && d.date <= day && d.date.slice(0, 7) === day.slice(0, 7)) };
+}
+function drawLighthouse(t, ctx) {
+  const lh = lighthouse(ctx.data);
+  SCENE.lighthouse = false;
+  if (!lh || !ctx.city?.length) return '';
+  const k = W < 900 ? 0.85 : 1, half = 8 * k, spot = lowSpot(t, ctx, half, 46 * k) || lowSpot(t, ctx, half * 0.8, 34 * k);
+  if (!spot) return '';
+  SCENE.lighthouse = true;
+  claimBack(ctx, spot, half, 46 * k, 'lighthouse');
+  const { cx, top } = spot, night = t.mode !== 'light', white = t.crisp ? t.win[t.win.length - 1] : night ? '#d5dbe6' : '#ffffff', red = t.crisp ? t.dwin || t.win[0] : night ? '#b8383d' : '#e5484d', lamp = t.crisp ? t.win[0] : '#ffe9a0', dark = '#2b3340';
+  const X = (v) => r1(cx + v * k), Y = (v) => r1(top - v * k);
+  // the tower narrows upwards, in red and white bands
+  const wide = (v) => 5.4 - (v / 32) * 2.2;
+  let s = '';
+  for (let i = 0; i < 5; i++) { const a = i ? i * 6.4 : -10, b = (i + 1) * 6.4; s += E('path', { d: `M${X(-wide(a))} ${Y(a)}L${X(-wide(b))} ${Y(b)}H${X(wide(b))}L${X(wide(a))} ${Y(a)}z`, fill: i % 2 ? red : white }); }
+  s += E('rect', { x: X(-4.6), y: Y(33.4), width: r1(9.2 * k), height: r1(1.6 * k), fill: dark }) + E('rect', { x: X(-2.6), y: Y(39), width: r1(5.2 * k), height: r1(5.6 * k), fill: lh.lit ? lamp : '#59626f' }) +
+    E('path', { d: `M${X(-3.6)} ${Y(39)}L${X(0)} ${Y(43.4)}L${X(3.6)} ${Y(39)}zM${X(0)} ${Y(43)}V${Y(45.4)}`, fill: red, stroke: red, 'stroke-width': 0.5 });
+  let beam = '';
+  if (lh.lit) {
+    const len = 130 * k;
+    ctx.css.push('@keyframes beam{0%,100%{transform:scaleX(1)}50%{transform:scaleX(-1)}}');
+    ctx.defs.push(E('linearGradient', { id: 'lhbeam', x1: 0, y1: 0, x2: 1, y2: 0 }, E('stop', { offset: 0, 'stop-color': lamp, 'stop-opacity': night ? 0.6 : 0.75 }) + E('stop', { offset: 1, 'stop-color': lamp, 'stop-opacity': 0 })));
+    beam = E('path', { d: `M${X(0)} ${Y(36.8)}L${r1(cx + len)} ${Y(48)}V${Y(25.6)}L${X(0)} ${Y(35.6)}z`, fill: 'url(#lhbeam)', style: `transform-box:view-box;transform-origin:${r1(cx)}px ${Y(36)}px;animation:beam 9s ease-in-out infinite` }) + E('circle', { cx: r1(cx), cy: Y(36.2), r: r1(6 * k), fill: lamp, opacity: 0.35 });
+  }
+  return E('g', { class: 'lighthouse', 'data-lit': lh.lit ? 1 : 0 }, beam + s);
 }
 
 // Joggers run along the pavement while your streak lasts: one for a streak
@@ -2750,7 +2861,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawBusStop(t, ctx), drawBins(t, ctx), drawParcels(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawBusStop(t, ctx), drawBins(t, ctx), drawParcels(t, ctx), drawCricket(t, ctx), drawMonument(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawCyclists(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'), drawDrizzle(t, ctx));
   p.push(yearEndFireworks(t, ctx), BANNER_SLOT); // street banners go in once the signs are placed
@@ -2760,7 +2871,7 @@ function draw(themeIn, data) {
   // Cranes are sized by where the name signs landed, so they're drawn now,
   // into the spot their layer kept for them.
   const wi = p.indexOf(WHEEL_SLOT);
-  if (wi >= 0) p[wi] = drawCable(t, ctx) + drawWheel(t, ctx) + drawStadium(t, ctx) + drawClock(t, ctx) + drawVane(t, ctx);
+  if (wi >= 0) p[wi] = drawCable(t, ctx) + drawWheel(t, ctx) + drawStadium(t, ctx) + drawClock(t, ctx) + drawVane(t, ctx) + drawLighthouse(t, ctx);
   const sb = drawSignBoards(t, ctx), li = p.indexOf(SIGN_LEGS);
   if (li >= 0) p[li] = sb.legs;
   const bi = p.indexOf(BANNER_SLOT);

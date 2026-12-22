@@ -106,6 +106,10 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **A rooftop water tank** fills with this week's contributions.
 - **A constellation** of my initials shines in the night themes.
 - **A cat** naps on the roof of a repo I've left alone.
+- **Cyclists** join the cars once I pass 4 contributions in a day.
+- **Kids play cricket** on the pavement on weekend days I contribute.
+- **A stone monument** carries the year of my first repo.
+- **A lighthouse** stands behind the city in January, lit by my first contribution of the new year.
 - **Morning fog** hangs over the city on a morning before my first contribution of the day, and clears once I commit.
 - **Fireworks** go up over a repo on the day I create it.
 - **A town sign** at the edge of the city gives its population: my contributions this year. Under it, a plaque for 10, 25, 50 or 100 repos, unveiled the week I pass the mark.

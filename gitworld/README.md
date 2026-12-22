@@ -133,6 +133,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Water tank (on a roof) | This week's contributions, Monday to today: full at your `weekly_goal`, or at 30 without one |
 | Constellation | Your initials from your username, in night themes with stars, where the sky has room |
 | Cat (on a roof) | Naps on the repo you've left alone the longest (30 days or more), or the next one if that roof is full |
+| Cyclists | Today's contributions after the first 4 (which are the cars): one each, up to 5 |
+| Cricket (on the pavement) | On a Saturday or Sunday with contributions, where the pavement has room |
+| Monument (on the pavement) | The year you created your first repo (forks don't count), where the pavement has room |
+| Lighthouse (behind the city) | In January: dark until your first contribution of the new year, then its beam sweeps the sky for the rest of the month |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |

@@ -610,9 +610,9 @@ for (const [name, raw] of Object.entries(fixtures)) {
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j];
       if (ownSign(a, b) || ownSign(b, a)) continue;
-      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['chimney', 'water tank', 'cat', 'spire', 'rose window', 'scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
+      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['cricket', 'monument', 'chimney', 'water tank', 'cat', 'spire', 'rose window', 'scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
       if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
-      if ([a, b].some((q) => ['spire', 'chimney', 'water tank', 'cat'].includes(q.kind)) && [a, b].some((q) => q.kind === 'wheel' || q.kind === 'stadium')) continue; // both stand behind the buildings
+      if ([a, b].some((q) => ['spire', 'chimney', 'water tank', 'cat'].includes(q.kind)) && [a, b].some((q) => q.kind === 'wheel' || q.kind === 'stadium' || q.kind === 'lighthouse')) continue; // both stand behind the buildings
       const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
       if (ox > 0.4 && oy > 0.4) {
         const key = [a.kind, b.kind].sort().join(' × ');
@@ -1103,6 +1103,36 @@ for (const [name, raw] of Object.entries(fixtures)) {
   }
   bad(!(seen.chimney?.size >= 20 && seen.tank?.size >= 20 && seen.constellation?.size >= 8 && seen.cat?.size >= 20), `round 29 pieces missing: ${Object.entries(seen).map(([k, v]) => k + ' ' + v.size)}`);
   console.log(`round 29 checked: ${Object.entries(seen).map(([k, v]) => `${k} (${v.size} themes)`).join(', ')}`);
+}
+
+// Round 30: cyclists on busy days, weekend cricket, a founding monument, a
+// lighthouse in January.
+{
+  const R30 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const on = (today, count, more = []) => ({ today, calendar: [...more, { date: today, count }] });
+  bad([0, 4, 5, 9, 30].map((n) => R30.cyclists(on('2027-01-16', n))).join() !== '0,0,1,5,5', 'cyclists: contributions 5 to 9');
+  bad(!R30.cricketDay(on('2027-01-16', 1)) || !R30.cricketDay(on('2027-01-17', 2)) || R30.cricketDay(on('2027-01-16', 0)) || R30.cricketDay(on('2027-01-15', 5)), 'cricket: weekends with contributions');
+  bad(R30.founded({ repos: [{ created_at: '2025-07-16T00:00:00Z' }, { created_at: '2020-01-01T00:00:00Z', fork: true }], private_towers: [{ created_at: '2024-02-01T00:00:00Z' }] }) !== 2024 || R30.founded({ repos: [] }) !== null, 'monument: the year of your first own repo');
+  const last = [{ date: '2026-12-31', count: 9 }];
+  bad(R30.lighthouse(on('2027-01-02', 0, last))?.lit !== false || R30.lighthouse(on('2027-01-02', 1, last))?.lit !== true || R30.lighthouse(on('2027-02-02', 1)) !== null, "lighthouse: January, lit by the new year's first contribution");
+  const seen = {};
+  for (const [T, n] of [['2027-01-16', 8], ['2027-01-13', 0], ['2027-05-04', 6]]) {
+    const raw = demoRaw(T); raw.calendar.at(-1).count = n;
+    raw.repos.forEach((r, i) => { r.created_at = `202${5 - (i % 3)}-03-01T00:00:00Z`; });
+    const d = derive(raw, { todayISO: T });
+    for (const t of THEMES) for (const width of [undefined, 420]) {
+      const svg = render(t, d, width ? { width } : {}), say = svg.match(/<title[^>]*>([^<]*)/)?.[1] || '', at = `${t.name} ${width || 900} on ${T}`;
+      for (const [k, w, ok] of [['cyclists', 'cyclist', n > 4], ['cricket', 'cricket', T === '2027-01-16'], ['monument', 'monument', true], ['lighthouse', 'lighthouse', T.includes('-01-')]]) {
+        const has = svg.includes(`class="${k}"`);
+        bad(has !== say.includes(w), `${k} and its words disagree in ${at}`);
+        bad(has && !ok, `${k} shouldn't show in ${at}`);
+        if (has) (seen[k] ||= new Set()).add(t.name);
+      }
+    }
+  }
+  bad(!(seen.cyclists?.size >= 20 && seen.cricket?.size >= 18 && seen.monument?.size >= 18 && seen.lighthouse?.size >= 18), `round 30 pieces missing: ${Object.entries(seen).map(([k, v]) => k + ' ' + v.size)}`);
+  console.log(`round 30 checked: ${Object.entries(seen).map(([k, v]) => `${k} (${v.size} themes)`).join(', ')}`);
 }
 
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };
