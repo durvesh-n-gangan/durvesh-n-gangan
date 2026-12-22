@@ -1044,6 +1044,37 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log(`round 27 checked: Christmas lights, New Year board, cable car, weather vane (${vanes}/${THEMES.length * 3})`);
 }
 
+// Round 28: a warmer horizon with today's contributions, northern lights at
+// a 30-day streak, ribbons for a perfect week, a night watchman.
+{
+  const R28 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const T = '2027-02-10', cal = (counts) => counts.map((count, i) => ({ date: new Date(Date.parse(T) - (counts.length - 1 - i) * 864e5).toISOString().slice(0, 10), count }));
+  const glow = (n) => R28.horizonGlow({ today: T, calendar: cal([n]) });
+  bad(glow(0) !== 0 || !(glow(1) > 0 && glow(1) < glow(5) && glow(5) < glow(10)) || glow(10) !== 1 || glow(50) !== 1, 'horizon glow grows to 10');
+  bad(R28.streakAurora({ streak: 29 }) || !R28.streakAurora({ streak: 30 }), 'northern lights from 30 days');
+  const pw = (...c) => R28.perfectWeek({ calendar: cal(c) });
+  bad(!pw(1, 1, 1, 1, 1, 1, 1) || !pw(1, 1, 1, 1, 1, 1, 1, 0) || pw(1, 1, 1, 0, 1, 1, 1, 1) || pw(1, 1, 1, 1, 1, 1, 0) || pw(), 'perfect week');
+  const wm = (n, hour) => R28.watchman({ today: T, hour, calendar: cal([n]) });
+  bad(!wm(0, 18) || wm(0, 17) || wm(1, 20) || wm(0), 'watchman from 6 pm until the first contribution');
+  const seen = {};
+  for (const [n, hour, len] of [[6, 15, 35], [0, 21, 35], [0, 21, 3], [2, 9, 3]]) {
+    const raw = demoRaw(T); raw.calendar.forEach((d, i, a) => { const k = a.length - 1 - i; d.count = k === 0 ? n : k < len ? 2 : k === len ? 0 : d.count; });
+    const d = { ...derive(raw, { todayISO: T }), hour };
+    for (const t of THEMES) for (const width of [undefined, 420]) {
+      const svg = render(t, d, width ? { width } : {}), say = svg.match(/<title[^>]*>([^<]*)/)?.[1] || '', at = `${t.name} ${width || 900}, ${n} today at ${hour}:00, streak ${d.streak}`;
+      for (const [k, w, ok] of [['warm', 'horizon glows', n > 0], ['northern', 'Northern lights', d.streak >= 30], ['ribbons', 'Gold ribbons', d.streak >= 7], ['watchman', 'night watchman', n === 0 && hour >= 18]]) {
+        const has = svg.includes(`class="${k}"`);
+        bad(has !== say.includes(w), `${k} and its words disagree in ${at}`);
+        bad(has && !ok, `${k} shouldn't show in ${at}`);
+        if (has) (seen[k] ||= new Set()).add(t.name);
+      }
+    }
+  }
+  bad(!(seen.warm?.size >= 17 && seen.northern?.size >= 10 && seen.ribbons?.size >= 20 && seen.watchman?.size >= 12), `round 28 pieces missing: ${Object.entries(seen).map(([k, v]) => k + ' ' + v.size)}`);
+  console.log(`round 28 checked: ${Object.entries(seen).map(([k, v]) => `${k} (${v.size} themes)`).join(', ')}`);
+}
+
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };
 const expect = { '2026-11-08': 'diwali', '2026-03-04': 'holi', '2026-12-31': 'new-year', '2026-10-28': 'halloween', '2026-12-15': 'winter-night', '2026-04-01': 'sakura-dusk', '2026-10-05': 'autumn', '2026-07-01': 'classic-blue' };
 for (const [d, want] of Object.entries(expect)) {

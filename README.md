@@ -98,6 +98,10 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **The countdown board** counts the hours to midnight on New Year's Eve.
 - **A cable car** runs between my two most active repos of the last 30 days.
 - **A weather vane** on the clock tower points at my busiest repo this month.
+- **The horizon** glows warmer the more I contribute today.
+- **Northern lights** come out in the night themes once my streak reaches 30 days.
+- **Gold ribbons** on the streetlamps mean a perfect week: contributions 7 days running.
+- **A night watchman** walks the pavement with a torch from 6 pm until my first contribution of the day.
 - **Morning fog** hangs over the city on a morning before my first contribution of the day, and clears once I commit.
 - **Fireworks** go up over a repo on the day I create it.
 - **A town sign** at the edge of the city gives its population: my contributions this year. Under it, a plaque for 10, 25, 50 or 100 repos, unveiled the week I pass the mark.

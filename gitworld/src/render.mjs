@@ -282,10 +282,15 @@ function extras(data, scene = {}) {
   if (cp) out.push(`A cable car links ${cp.every((q) => q.b.repo.private) ? 'two private repos' : cp.map((q) => nm(q.b)).join(' and ')}, the two most active of the last 30 days.`);
   const vb = scene.vane === false ? null : monthsBest(city0, data.today);
   if (vb) out.push(`A weather vane on the clock tower points at ${nm(vb.b)}, the busiest repo this month (${plural(vb.n, 'commit')}).`);
+  const hg = scene.glow === false ? 0 : horizonGlow(data);
+  if (hg) out.push(`The horizon glows ${hg >= 1 ? 'its warmest' : 'warmer'} for today's ${plural(todayN, 'contribution')}.`);
+  if (scene.aurora ?? streakAurora(data)) out.push(`Northern lights shine for the ${data.streak}-day streak.`);
+  if (perfectWeek(data)) out.push('Gold ribbons are tied to the streetlamps for a perfect week: contributions 7 days running.');
+  if (scene.watch ?? watchman(data)) out.push('A night watchman walks the pavement with a torch until the first contribution of the day.');
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   // a city without a street (underwater) has nothing standing on it
-  const shown = scene.road === false ? out.filter((x) => !/street lamp|chai stall|newspaper|town sign|snowman|fountain|busker|ice-cream|bus stop|The bins|jogger|^This week:|^A .*banner/.test(x)) : out;
+  const shown = scene.road === false ? out.filter((x) => !/street lamp|chai stall|newspaper|town sign|snowman|fountain|busker|ice-cream|bus stop|The bins|jogger|streetlamps for|watchman|^This week:|^A .*banner/.test(x)) : out;
   return shown.length ? ' ' + shown.join(' ') : '';
 }
 
@@ -1696,6 +1701,60 @@ function drawVane(t, ctx) {
       E('path', { d: `M${r1(x - 8)} ${py}h13`, stroke: gold, 'stroke-width': 1.1 }) + E('path', { d: `M${r1(x + 9)} ${py}l-5 -2.6v5.2zM${r1(x - 9)} ${r1(py - 2.4)}h3l1.6 2.4l-1.6 2.4h-3l1.2 -2.4z`, fill: gold }))));
 }
 
+// A warm glow along the horizon, stronger the more you've contributed today
+// (full at 10).
+export const horizonGlow = (data) => { const n = (data.calendar || []).find((d) => d.date === data.today)?.count || 0; return n ? r1(0.25 + 0.75 * Math.min(1, n / 10)) : 0; };
+function drawGlow(t, ctx) {
+  const k = t.weather === false || t.crisp ? 0 : horizonGlow(ctx.data);
+  SCENE.glow = k > 0;
+  if (!k) return '';
+  const light = t.mode === 'light', c = light ? '#ff9a5c' : '#ff7a3d', top = light ? '#ffd2a1' : '#ff4f7b';
+  ctx.defs.push(E('linearGradient', { id: 'warm', x1: 0, y1: 0, x2: 0, y2: 1 }, E('stop', { offset: 0, 'stop-color': top, 'stop-opacity': 0 }) + E('stop', { offset: 0.55, 'stop-color': top, 'stop-opacity': 0.35 }) + E('stop', { offset: 1, 'stop-color': c, 'stop-opacity': 0.95 })));
+  return E('rect', { class: 'warm', 'data-k': k, x: 0, y: 40, width: W, height: GY - 40, fill: 'url(#warm)', opacity: r1(k * (light ? 0.8 : 0.9) * 100) / 100 });
+}
+
+// Northern lights in every night theme once your streak reaches 30 days.
+export const streakAurora = (data) => (data.streak || 0) >= 30;
+function drawStreakAurora(t, ctx) {
+  const own = t.features.some((f) => (Array.isArray(f) ? f[0] : f) === 'aurora');
+  SCENE.aurora = streakAurora(ctx.data) && t.mode !== 'light' && t.weather !== false && !t.crisp && !own;
+  if (!SCENE.aurora) return '';
+  // (its own random stream, so the rest of the city stays as it was)
+  return E('g', { class: 'northern', opacity: 0.4 }, FEATURES.aurora.draw({ ...ctx, R: rng(hash('northern:' + ctx.data.username)) }, {}));
+}
+
+// A gold ribbon on every streetlamp in a perfect week: a contribution on
+// each of 7 days running, up to today (or yesterday, until today's first).
+export function perfectWeek(data) {
+  const cal = data.calendar || [], end = cal.length && cal[cal.length - 1].count > 0 ? cal.length : cal.length - 1;
+  return end >= 7 && cal.slice(end - 7, end).every((d) => d.count > 0);
+}
+function drawRibbons(t, ctx) {
+  if (!perfectWeek(ctx.data)) return '';
+  const gold = t.crisp ? t.win[0] : '#ffc83d', deep = t.crisp ? t.win[0] : '#d9861a', y = 193;
+  return E('g', { class: 'ribbons' }, LAMP_XS.map(sx).map((x) =>
+    E('path', { d: `M${r1(x - 0.6)} ${y + 1}l-2.4 7l1.7 -0.9l1 1.5l1.3 -6.6zM${r1(x + 0.6)} ${y + 1}l2.4 7l-1.7 -0.9l-1 1.5l-1.3 -6.6z`, fill: deep }) +
+    E('path', { d: `M${x} ${y}q-5.6 -4.4 -5.6 -0.2t5.6 1.4q5.6 2.8 5.6 -1.4t-5.6 0.2z`, fill: gold }) + E('circle', { cx: x, cy: r1(y + 0.4), r: 1.4, fill: deep })).join(''));
+}
+
+// A night watchman walks the pavement with a torch from 6 pm where you live,
+// until your first contribution of the day.
+export function watchman(data) {
+  const n = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
+  return data.hour != null && data.hour >= 18 && n === 0;
+}
+function drawWatchman(t, ctx) {
+  SCENE.watch = watchman(ctx.data) && !!t.hero;
+  if (!SCENE.watch) return '';
+  const coat = t.crisp ? mixHex(t.hero, '#000000', 0.35) : '#2f4468', skin = t.heroStyle === 'astronaut' ? '#e6ebf2' : '#c68642', beam = t.crisp ? t.win[0] : '#ffe9a8', dark = mixHex(coat, '#000000', 0.45);
+  const leg = (dir) => E('g', { style: `transform-box:view-box;transform-origin:0px 212px;animation:leg .7s ease-in-out infinite alternate${dir ? '-reverse' : ''}` }, E('path', { d: 'M0 212v7.6h2', stroke: dir ? dark : coat, 'stroke-width': 2.1, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  const fig = E('path', { d: 'M6 208.2L40 203v17.5z', fill: beam, opacity: t.mode === 'light' ? 0.5 : 0.3 }) + E('ellipse', { cx: 36, cy: 220.4, rx: 9, ry: 1.5, fill: beam, opacity: 0.45 }) + leg(1) + leg(0) +
+    E('path', { d: 'M-2.8 205.2q0 -2.6 2.6 -2.6h0.9q2.5 0 2.5 2.6l0.5 9h-6.9z', fill: coat }) + E('path', { d: 'M-3 210.6h6.4', stroke: dark, 'stroke-width': 0.8 }) +
+    E('circle', { cx: 0.5, cy: 199.8, r: 2.6, fill: skin }) + E('path', { d: 'M-2.4 199.2q0.2 -3.2 2.9 -3.2t2.9 2.6h1.6v0.8z', fill: dark }) +
+    E('path', { d: 'M0.6 205.6l1.6 2.6h2.4', stroke: coat, 'stroke-width': 1.7, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }) + E('rect', { x: 4.2, y: 207.4, width: 3, height: 1.6, rx: 0.5, fill: '#aeb7c4' });
+  return E('g', { class: 'watchman', style: anim('carL', 46, { delay: 21 }) }, fig);
+}
+
 // Joggers run along the pavement while your streak lasts: one for a streak
 // of a day or more, two from a week, three from two weeks. The longer the
 // streak, the faster they run. They run the other way from you.
@@ -2336,7 +2395,7 @@ function draw(themeIn, data) {
   // enlarged, so their edges never show).
   const drift = (name, dur, inner) => (inner ? E('g', { class: 'drift', style: `transform-box:fill-box;transform-origin:50% 100%;animation:${name} ${dur}s ease-in-out infinite alternate` }, inner) : '');
   if (on('hills')) p.push(drift('paraA', 60, FEATURES.hills.draw(ctx)));
-  p.push(layer('sky'), drawRainbow(t, ctx), drawWeatherClouds(t, ctx, feats.find((f) => f.name === 'clouds')?.opts), drawGusts(t, ctx));
+  p.push(drawStreakAurora(t, ctx), layer('sky'), drawRainbow(t, ctx), drawWeatherClouds(t, ctx, feats.find((f) => f.name === 'clouds')?.opts), drawGlow(t, ctx), drawGusts(t, ctx));
 
   // far skyline (same shape in every theme), with a fainter, taller layer
   // behind it and a haze over the horizon in rich themes
@@ -2565,7 +2624,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawBusStop(t, ctx), drawBins(t, ctx), drawParcels(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawBusStop(t, ctx), drawBins(t, ctx), drawParcels(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'), drawDrizzle(t, ctx));
   p.push(yearEndFireworks(t, ctx), BANNER_SLOT); // street banners go in once the signs are placed
