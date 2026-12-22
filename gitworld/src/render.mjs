@@ -709,7 +709,7 @@ function scorePanel(t, bx, by, year, now, last, rim) {
 // Something placed behind the city: its x range for lowSpot, and its box.
 function claimBack(ctx, spot, half, up, kind) {
   (ctx.backSpots ||= []).push([spot.cx - half, spot.cx + half]);
-  (ctx.boards ||= []).push({ x0: spot.cx - half, x1: spot.cx + half, y0: spot.top - up, y1: spot.top });
+  (ctx.boards ||= []).push({ x0: spot.cx - half, x1: spot.cx + half, y0: spot.top - up, y1: spot.top, back: true });
   mark(ctx, kind, spot.cx - half, spot.top - up, spot.cx + half, spot.top - 6); // the part above the roofs
 }
 
@@ -1589,9 +1589,12 @@ function drawSpire(t, ctx) {
   if (!top) return '';
   const { b, n } = top, base = r1(b.y - 1), keep = [...(ctx.placed || []), ...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || []), ...(ctx.lightBoxes || [])];
   let at = null;
-  for (let h = 30; h >= 13 && !at; h -= 1) for (const f of [0.8, 0.7, 0.62, 0.9, 0.3, 0.38, 0.2, 0.1]) {
+  // in the open if it can; else in front of the Ferris wheel or the stadium,
+  // which stand behind the buildings; at least 10 tall under a low sign
+  const front = keep.filter((q) => !q.back && q.kind !== 'wheel' && q.kind !== 'stadium');
+  for (const [list, lo] of [[keep, 16], [front, 10]]) for (let h = 30; h >= lo && !at; h -= 1) for (const f of [0.8, 0.7, 0.62, 0.9, 0.3, 0.38, 0.2, 0.1]) {
     const x = r1(b.x + b.w * f);
-    if (x - 4 < b.x || x + 4 > b.x + b.w || keep.some((q) => q.x1 > x - 4.5 && q.x0 < x + 4.5 && q.y1 > base - h - 1 && q.y0 < base - 0.5)) continue;
+    if (x - 4 < b.x || x + 4 > b.x + b.w || list.some((q) => q.x1 > x - 4.5 && q.x0 < x + 4.5 && q.y1 > base - h - 1 && q.y0 < base - 0.5)) continue;
     at = { x, h }; break;
   }
   if (!at) return '';

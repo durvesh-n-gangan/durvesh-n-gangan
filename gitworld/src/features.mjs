@@ -135,7 +135,8 @@ function billboardSpot(ctx) {
   if (ctx.billboard !== undefined) return ctx.billboard;
   const free = (ctx.city || []).filter((b) => (b.repo?.private || b.repo?.profile) && b.w >= 46 && b.y >= 66 &&
     !(b.repo.open_issues > 0) && !hasCrane(b, ctx.data.today));
-  const b = free.sort((p, q) => q.w - p.w || p.x - q.x)[0];
+  // the roof with the spire on it last
+  const b = free.sort((p, q) => (p === ctx.spireOn) - (q === ctx.spireOn) || q.w - p.w || p.x - q.x)[0];
   if (!b || (ctx.data.calendar || []).length < 7) return (ctx.billboard = null);
   const weeks = clamp(Math.floor((b.w - 10) / 3.4), 8, 16), pw = r1(weeks * 3.4 + 3.4), ph = r1(7 * 3.4 + 3.4);
   const x = r1(b.x + (b.w - pw) / 2), y = r1(b.y - 6 - ph);

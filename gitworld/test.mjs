@@ -612,6 +612,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
       if (ownSign(a, b) || ownSign(b, a)) continue;
       const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['spire', 'rose window', 'scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
       if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
+      if ([a, b].some((q) => q.kind === 'spire') && [a, b].some((q) => q.kind === 'wheel' || q.kind === 'stadium')) continue; // both stand behind the buildings
       const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
       if (ox > 0.4 && oy > 0.4) {
         const key = [a.kind, b.kind].sort().join(' × ');
@@ -1000,6 +1001,13 @@ for (const [name, raw] of Object.entries(fixtures)) {
   const pd = make(12, 15); pd.private_towers = [{ id: 'abc123def456', size_kb: 4000, stars: 0, open_issues: 0, days_since_push: 1, pushed_at: T + 'T09:00:00Z', created_at: '2025-03-01T00:00:00Z', day_counts: { [T]: 2 }, total_commits: 9999 }];
   const ps = words(render(THEMES[0], pd));
   bad(ps.includes('abc123def456') || (ps.includes('A spire') && !ps.includes('A spire tops a private repo')), 'private spire names nothing');
+  // whichever private tower leads, the billboard, wheel and stadium leave its roof to the spire
+  for (let k = 0; k < 6; k++) {
+    const d = make(12, 15);
+    d.last_year = { year: 2025, total: 9 };
+    d.private_towers = Array.from({ length: 6 }, (_, i) => ({ id: 'p' + i, size_kb: 900 * (i + 1), stars: 0, open_issues: 0, days_since_push: 1, pushed_at: T + 'T09:00:00Z', created_at: `2025-0${i + 1}-01T00:00:00Z`, day_counts: {}, total_commits: i === k ? 9999 : 3 }));
+    bad(!render(THEMES[0], d).includes('class="spire" data-commits="9999"'), `no spire on private tower ${k}`);
+  }
   console.log(`round 26 checked: wind, idle snow, eclipse (${eclipses} themes), spire (${spires}/${THEMES.length * 3})`);
 }
 
