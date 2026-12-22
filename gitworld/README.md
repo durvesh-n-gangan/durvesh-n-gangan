@@ -121,6 +121,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Snow on a roof, with icicles | A repo you haven't pushed to for 90 days or more, deeper the longer it's left (not in themes with `weather: false`) |
 | Solar eclipse | No contributions yet today, from noon on (the morning has fog instead). Only in themes that show a sun; your first contribution brings it back |
 | Spire | The repo with the most commits ever on its main branch (not your profile repo or a fork). If the totals can't be read, the past year's commits decide |
+| Christmas lights (December) | On every roof; they twinkle on repos you pushed to in the last 30 days and glow steadily on the rest |
+| New Year's Eve board | On 31 December the countdown board on the street lamp shows the hours left to midnight where you live (as of the last redraw); on 1 January it says hello to the new year, with fireworks |
+| Cable car (behind the city) | Runs between your two repos with the most commits in the last 30 days; taller towers in between hide it |
+| Weather vane (on the clock tower) | Its arrow points at the repo with the most commits this month. Left out if the skyline has no room for it |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |

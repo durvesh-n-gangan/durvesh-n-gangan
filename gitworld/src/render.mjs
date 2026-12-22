@@ -32,6 +32,7 @@ const CSS = `
 @keyframes carL{from{transform:translateX(-80px)}to{transform:translateX(980px)}}
 @keyframes carR{from{transform:translateX(980px)}to{transform:translateX(-80px)}}
 @keyframes leg{from{transform:rotate(-25deg)}to{transform:rotate(25deg)}}
+@keyframes vane{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
 @keyframes bob{50%{transform:translateY(-3px)}}
 @keyframes step{50%{transform:translateY(-1.2px)}}
 @keyframes arm{from{transform:rotate(-34deg)}to{transform:rotate(34deg)}}
@@ -224,7 +225,9 @@ function extras(data, scene = {}) {
   const lb = lastPushed(city0), lv = cleanerLevel(lb, data.today);
   if (lv) out.push(`A window cleaner is at work on ${lb.repo.private ? 'a private repo' : lb.repo.name}, ${plural(lv, 'step')} up for today's commits.`);
   const ms = nextMilestone(data);
-  out.push(`A board on a street lamp counts down to the next milestone: ${ms.left} to ${ms.next} contributions this year.`);
+  const nyb = newYear(data);
+  if (nyb) out.push(nyb.h ? `A board on a street lamp counts down the hours to ${nyb.year}: ${nyb.h <= 1 ? 'less than one' : nyb.h} to go.` : `A board on a street lamp says hello to ${nyb.year}, under fireworks.`);
+  else out.push(`A board on a street lamp counts down to the next milestone: ${ms.left} to ${ms.next} contributions this year.`);
   const open = city0.filter((b) => b.repo && openAllWeek(b.repo, data.today) && b.w >= 30);
   if (open.length) out.push(`${open.length === 1 ? 'An OPEN 24/7 sign hangs on ' + (open[0].repo.private ? 'a private repo' : open[0].repo.name) : `OPEN 24/7 signs hang on ${open.length} repos`}, committed to 7 days running.`);
   out.push(`The newspaper headline reads "${headline(data)}".`);
@@ -273,9 +276,17 @@ function extras(data, scene = {}) {
   if (ir.length) out.push(`Snow piles up on the ${ir.length === 1 ? 'roof of a repo' : `roofs of ${ir.length} repos`} not pushed to for 90 days or more.`);
   const mc = scene.spire === false ? null : mostCommits(city0);
   if (mc) out.push(`A spire tops ${mc.b.repo.private ? 'a private repo' : mc.b.repo.name}, the repo with the most commits ${mc.ever ? 'ever' : 'in the past year'} (${mc.n}).`);
+  const xl = xmasLights(data, city0);
+  if (xl) out.push(`Christmas lights hang on ${xl.roofs.length === 1 ? 'the roof' : `all ${xl.roofs.length} roofs`}${xl.live.length ? `, twinkling on ${plural(xl.live.length, 'repo')} pushed to in the last 30 days` : ''}.`);
+  const cp = cablePair(city0, data.today), nm = (b) => (b.repo.private ? 'a private repo' : b.repo.name);
+  if (cp) out.push(`A cable car links ${cp.every((q) => q.b.repo.private) ? 'two private repos' : cp.map((q) => nm(q.b)).join(' and ')}, the two most active of the last 30 days.`);
+  const vb = scene.vane === false ? null : monthsBest(city0, data.today);
+  if (vb) out.push(`A weather vane on the clock tower points at ${nm(vb.b)}, the busiest repo this month (${plural(vb.n, 'commit')}).`);
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
-  return out.length ? ' ' + out.join(' ') : '';
+  // a city without a street (underwater) has nothing standing on it
+  const shown = scene.road === false ? out.filter((x) => !/street lamp|chai stall|newspaper|town sign|snowman|fountain|busker|ice-cream|bus stop|The bins|jogger|^This week:|^A .*banner/.test(x)) : out;
+  return shown.length ? ' ' + shown.join(' ') : '';
 }
 
 function fmt(tpl, d) {
@@ -521,7 +532,7 @@ export function yearRecap(data) {
   return { year: y, total, best: bestStreak(data), created, top: top?.name || null };
 }
 function yearEndFireworks(t, ctx) {
-  if (!yearRecap(ctx.data) || t.features.some((f) => (Array.isArray(f) ? f[0] : f) === 'fireworks')) return '';
+  if (!(yearRecap(ctx.data) || newYear(ctx.data)) || t.features.some((f) => (Array.isArray(f) ? f[0] : f) === 'fireworks')) return '';
   const R0 = ctx.R;
   ctx.R = rng(hash('nye:' + ctx.data.today));
   const s = FEATURES.fireworks.draw(ctx, { count: 4 });
@@ -585,9 +596,10 @@ export function lastPushTime(data) {
 function drawClock(t, ctx) {
   const tm = lastPushTime(ctx.data);
   if (!tm || !ctx.city?.length) return '';
-  const k = W < 900 ? 0.85 : 1, half = 7 * k, spot = lowSpot(t, ctx, half, 44 * k);
+  const k = W < 900 ? 0.85 : 1, half = 7 * k, vane = monthsBest(ctx.city, ctx.data.today) && lowSpot(t, ctx, half + 3, 45 * k + 8), spot = vane || lowSpot(t, ctx, half, 44 * k);
   if (!spot) return '';
-  claimBack(ctx, spot, half, 46 * k, 'clock');
+  claimBack(ctx, spot, vane ? half + 3 : half, vane ? 45 * k + 8 : 46 * k, 'clock');
+  if (vane) ctx.vaneAt = { x: spot.cx, y: spot.top - 45 * k };
   const { cx, top } = spot, night = t.mode !== 'light';
   const body = night ? mixHex(t.far, '#ffffff', 0.16) : mixHex(t.far, '#000000', 0.14), edge = mixHex(body, '#ffffff', 0.25), ink = '#2a2f38';
   const y0 = top - 30 * k, fy = top - 21 * k, fr = 5 * k, face = night ? (t.lamp ? mixHex(t.lamp, '#ffffff', 0.55) : '#fff3c4') : '#f6f2e6';
@@ -1609,6 +1621,81 @@ function drawSpire(t, ctx) {
     E('circle', { cx: x, cy: tip, r: 1.3, fill: gold, class: 'tw', style: 'animation-duration:2.8s' }));
 }
 
+// Christmas lights along every roof in December. They twinkle on the repos
+// you pushed to in the last 30 days and glow steadily on the rest.
+export function xmasLights(data, city) {
+  if (!/-12-\d\d$/.test(data.today || '')) return null;
+  const roofs = city.filter((b) => b.repo && !b.small);
+  return roofs.length ? { roofs, live: roofs.filter((b) => b.repo.days_since_push != null && b.repo.days_since_push <= 30) } : null;
+}
+function drawXmas(t, ctx) {
+  const x = xmasLights(ctx.data, ctx.city || []);
+  if (!x) return '';
+  const cols = t.crisp ? [t.win[0], t.win[t.win.length - 1], t.beacon || t.win[0]] : ['#ff4d4d', '#ffd166', '#3ddc84', '#4dabf7'];
+  // scallops of wire under the edge of the roof
+  const wire = (b) => { const n = Math.max(2, Math.round(b.w / 12)), sw = b.w / n; return `M${r1(b.x)} ${r1(b.y - 0.8)}` + `q${r1(sw / 2)} 3.4 ${r1(sw)} 0`.repeat(n); };
+  const gap = 5, strings = (roofs, live) => {
+    if (!roofs.length) return '';
+    const d = roofs.map(wire).join('');
+    // the bulbs are the dots of one dashed line per colour
+    const dots = (w, op) => cols.map((c, k) => E('path', { d, fill: 'none', stroke: c, 'stroke-width': w, opacity: op, ...(t.crisp ? { 'stroke-dasharray': `2 ${gap * cols.length - 2}` } : { 'stroke-linecap': 'round', 'stroke-dasharray': `0 ${gap * cols.length}` }), 'stroke-dashoffset': -(k * gap + 2),
+      ...(live ? { class: 'tw', style: `animation-duration:${r1(1.7 + k * 0.45)}s;animation-delay:-${r1(k * 0.6)}s` } : {}) })).join('');
+    return E('path', { d, fill: 'none', stroke: t.mode === 'light' ? '#3f7d4e' : '#1f4a2c', 'stroke-width': 0.5 }) + (t.mode !== 'light' && !t.crisp ? E('g', { opacity: 0.28 }, dots(4.4)) : '') + dots(1.9);
+  };
+  return E('g', { class: 'xmas', 'data-n': x.roofs.length, 'data-live': x.live.length }, strings(x.roofs.filter((b) => !x.live.includes(b)), false) + strings(x.live, true));
+}
+
+// New Year's Eve: the countdown board on the street lamp counts the hours to
+// midnight where you live, and greets the new year the day after.
+export function newYear(data) {
+  const y = +(data.today || '').slice(0, 4), md = (data.today || '').slice(5);
+  if (md === '12-31' && data.hour != null) { const h = 24 - data.hour; return { year: y + 1, h, text: h <= 1 ? `${y + 1} in <1h` : `${y + 1} in ${h}h` }; }
+  return md === '01-01' ? { year: y, h: 0, text: `hello ${y}` } : null;
+}
+
+const commitsSince = (repo, todayISO, days) => {
+  const end = Date.parse(todayISO + 'T12:00:00Z');
+  return Object.entries(repo?.day_counts || {}).reduce((a, [d, n]) => { const k = Math.round((end - Date.parse(d + 'T12:00:00Z')) / 864e5); return a + (k >= 0 && k < days ? n : 0); }, 0);
+};
+// A cable car between your two most active repos of the last 30 days. The
+// cable runs behind the city, so taller towers in between hide it.
+export function cablePair(city, todayISO) {
+  const top = city.filter((b) => b.repo && !b.repo.profile && !b.small && b.w >= 16).map((b) => ({ b, n: commitsSince(b.repo, todayISO, 30) })).filter((q) => q.n > 0).sort((a, c) => c.n - a.n).slice(0, 2);
+  return top.length === 2 ? top.sort((a, c) => a.b.x - c.b.x) : null;
+}
+function drawCable(t, ctx) {
+  const pair = cablePair(ctx.city || [], ctx.data.today);
+  if (!pair) return '';
+  const [A, B] = pair.map((q) => q.b), night = t.mode !== 'light', steel = night ? mixHex(t.far, '#ffffff', 0.45) : mixHex(t.far, '#000000', 0.4);
+  // pylons near the far ends of the two roofs, just lower than a name sign
+  const ax = r1(A.x + A.w * 0.3), bx = r1(B.x + B.w * 0.7), ay = r1(A.y - 12), by = r1(B.y - 12), mx = (ax + bx) / 2, my = (ay + by) / 2 + Math.min(12, (bx - ax) * 0.06);
+  const at = (u) => [r1((1 - u) ** 2 * ax + 2 * u * (1 - u) * mx + u * u * bx), r1((1 - u) ** 2 * ay + 2 * u * (1 - u) * my + u * u * by)];
+  const steps = Array.from({ length: 9 }, (_, k) => k / 8), span = bx - ax, dur = r1(clamp(span / 9, 12, 60));
+  ctx.css.push(`@keyframes cable{${steps.map((u) => { const [x, y] = at(0.02 + u * 0.96); return `${r1(u * 100)}%{transform:translate(${x}px,${y}px)}`; }).join('')}}`);
+  const pylon = (x, y, roof) => E('path', { d: `M${r1(x - 2.4)} ${r1(roof + 2)}L${x} ${y}L${r1(x + 2.4)} ${r1(roof + 2)}M${r1(x - 3)} ${y}h6`, stroke: steel, 'stroke-width': 1, fill: 'none' }) + E('circle', { cx: x, cy: y, r: 1.2, fill: steel });
+  const glass = night ? t.lamp || '#ffe08a' : '#eaf6ff', cabs = t.crisp ? [t.win[0], t.win[t.win.length - 1]] : ['#e5484d', '#3b82f6'];
+  const cab = (c, k) => E('g', { style: anim('cable', dur, { timing: 'linear', dir: k ? 'alternate-reverse' : 'alternate', delay: r1(dur * 0.35) }) },
+    E('path', { d: 'M0 0v3', stroke: steel, 'stroke-width': 0.7 }) + E('rect', { x: -4, y: 3, width: 8, height: 6, rx: 1.5, fill: c }) + E('path', { d: 'M-3 4.2h2.6v2h-2.6zM0.4 4.2h2.6v2h-2.6z', fill: glass }));
+  return E('g', { class: 'cable', 'data-commits': pair.map((q) => q.n).join() }, E('path', { d: `M${ax} ${ay}Q${r1(mx)} ${r1(my)} ${bx} ${by}`, stroke: steel, 'stroke-width': 0.8, fill: 'none' }) + pylon(ax, ay, A.y) + pylon(bx, by, B.y) + cabs.map(cab).join(''));
+}
+
+// A golden weather vane on the clock tower, its arrow pointing at the repo
+// with the most commits this month.
+export function monthsBest(city, todayISO) {
+  const top = city.filter((b) => b.repo && !b.repo.profile).map((b) => ({ b, n: commitsSince(b.repo, todayISO, +(todayISO || '').slice(8, 10)) })).sort((a, c) => c.n - a.n)[0];
+  return top?.n > 0 ? top : null;
+}
+function drawVane(t, ctx) {
+  const top = monthsBest(ctx.city || [], ctx.data.today), at = ctx.vaneAt;
+  SCENE.vane = !!(top && at);
+  if (!SCENE.vane) return '';
+  const { x, y } = at, gold = t.crisp ? t.win[0] : t.mode === 'light' ? '#c98a12' : '#ffd166', tx = top.b.x + top.b.w / 2, py = r1(y - 4.5);
+  const deg = Math.round((Math.atan2(top.b.y - py, tx - x) * 180) / Math.PI);
+  return E('g', { class: 'vane', 'data-deg': deg, 'data-commits': top.n }, E('path', { d: `M${r1(x)} ${r1(y)}V${py}`, stroke: gold, 'stroke-width': 0.9 }) +
+    E('g', { transform: `rotate(${deg} ${r1(x)} ${py})` }, E('g', { style: 'transform-box:fill-box;transform-origin:50% 50%;animation:vane 5s ease-in-out infinite' },
+      E('path', { d: `M${r1(x - 8)} ${py}h13`, stroke: gold, 'stroke-width': 1.1 }) + E('path', { d: `M${r1(x + 9)} ${py}l-5 -2.6v5.2zM${r1(x - 9)} ${r1(py - 2.4)}h3l1.6 2.4l-1.6 2.4h-3l1.2 -2.4z`, fill: gold }))));
+}
+
 // Joggers run along the pavement while your streak lasts: one for a streak
 // of a day or more, two from a week, three from two weeks. The longer the
 // streak, the faster they run. They run the other way from you.
@@ -1822,7 +1909,7 @@ export function nextMilestone(data) {
   return { total, next, left: next - total };
 }
 function drawCountdown(t, ctx) {
-  const { next, left } = nextMilestone(ctx.data), text = `${left} to ${next}`, bw = r1(text.length * 2.7 + 5), bh = 8.5, y0 = 179;
+  const { next, left } = nextMilestone(ctx.data), ny = newYear(ctx.data), text = ny ? ny.text : `${left} to ${next}`, bw = r1(text.length * 2.7 + 5), bh = 8.5, y0 = 179;
   const others = (x) => (ctx.placed || []).filter((q) => !(q.kind === 'lamp' && Math.abs((q.x0 + q.x1) / 2 - x) < 1));
   let at = null;
   for (const i of [1, 4, 3, 2, 5, 0]) {
@@ -1840,7 +1927,7 @@ function drawCountdown(t, ctx) {
   const { lx, x0, side } = at, pole = t.lampPole || mixHex(t.antenna, '#000000', t.mode === 'light' ? 0.35 : 0.1);
   const arm = side > 0 ? `M${r1(lx + 0.8)} ${y0 - 2.5}h${r1(bw / 2 + 2)}` : `M${r1(lx - 0.8)} ${y0 - 2.5}h${r1(-bw / 2 - 2)}`, hx = r1(x0 + bw / 2);
   mark(ctx, 'countdown', x0, y0 - 3, x0 + bw, y0 + bh);
-  return E('g', { class: 'countdown', 'data-next': next, 'data-left': left, style: `transform-box:fill-box;transform-origin:50% 0;animation:sway 3.6s ease-in-out infinite` },
+  return E('g', { class: 'countdown', 'data-next': next, 'data-left': left, ...(ny ? { 'data-year': ny.year } : {}), style: `transform-box:fill-box;transform-origin:50% 0;animation:sway 3.6s ease-in-out infinite` },
     E('path', { d: `${arm}M${r1(hx - 3)} ${y0 - 2.5}v2.5M${r1(hx + 3)} ${y0 - 2.5}v2.5`, stroke: pole, 'stroke-width': 0.6 }) +
     E('rect', { x: x0, y: y0, width: bw, height: bh, rx: 1, fill: t.mode === 'light' ? '#1f2937' : '#0e1726', stroke: '#e6b84a', 'stroke-width': 0.6 }) +
     E('text', { x: hx, y: r1(y0 + 6.1), 'font-family': 'monospace', 'font-size': 4.4, 'font-weight': 700, fill: '#ffd166', 'text-anchor': 'middle' }, text));
@@ -2171,7 +2258,7 @@ export function render(themeIn, data, opts = {}) {
 function draw(themeIn, data) {
   lastLayout = [];
   const t = resolveTheme(themeIn);
-  SCENE = { weather: t.weather !== false, rain: !ownWeather(t) };
+  SCENE = { weather: t.weather !== false, rain: !ownWeather(t), road: !!t.road };
   const R = rng(hash(data.username + ':' + t.name));
   GOAL_ON = !!weekProgress(data);
   const city = layoutCity(data).map((b) => ({ ...b }));
@@ -2469,7 +2556,7 @@ function draw(themeIn, data) {
     ctx.defs.push(E('filter', { id: 'wglow', x: -0.1, y: -0.1, width: 1.2, height: 1.2 }, E('feGaussianBlur', { stdDeviation: 2.2 })));
     p.push(E('g', { filter: 'url(#wglow)', opacity: 0.75 }, glowPaths));
   }
-  p.push(LETTER_SLOT, KITE_SLOT, layer('mid'), drawIdleSnow(t, ctx), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11), drawScaffold(t, ctx, plaqueTop + 11), drawLaundry(t, ctx, plaqueTop + 11), drawRose(t, ctx, plaqueTop + 11), drawGardens(t, ctx), drawFog(t, ctx));
+  p.push(LETTER_SLOT, KITE_SLOT, layer('mid'), drawIdleSnow(t, ctx), drawXmas(t, ctx), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11), drawScaffold(t, ctx, plaqueTop + 11), drawLaundry(t, ctx, plaqueTop + 11), drawRose(t, ctx, plaqueTop + 11), drawGardens(t, ctx), drawFog(t, ctx));
 
   // ground, street, traffic
   p.push(GROUNDS[t.ground.type](ctx, t.ground));
@@ -2488,7 +2575,7 @@ function draw(themeIn, data) {
   // Cranes are sized by where the name signs landed, so they're drawn now,
   // into the spot their layer kept for them.
   const wi = p.indexOf(WHEEL_SLOT);
-  if (wi >= 0) p[wi] = drawWheel(t, ctx) + drawStadium(t, ctx) + drawClock(t, ctx);
+  if (wi >= 0) p[wi] = drawCable(t, ctx) + drawWheel(t, ctx) + drawStadium(t, ctx) + drawClock(t, ctx) + drawVane(t, ctx);
   const sb = drawSignBoards(t, ctx), li = p.indexOf(SIGN_LEGS);
   if (li >= 0) p[li] = sb.legs;
   const bi = p.indexOf(BANNER_SLOT);

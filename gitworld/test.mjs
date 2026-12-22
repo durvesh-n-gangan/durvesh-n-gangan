@@ -1011,6 +1011,39 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log(`round 26 checked: wind, idle snow, eclipse (${eclipses} themes), spire (${spires}/${THEMES.length * 3})`);
 }
 
+// Round 27: Christmas lights in December, New Year's Eve hours on the lamp's
+// board, a cable car between the two most active repos, a weather vane.
+{
+  const R27 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const b = (name, x, extra) => ({ x, y: 100, w: 50, h: 110, repo: { name, ...extra } });
+  const x = R27.xmasLights({ today: '2026-12-01' }, [b('a', 0, { days_since_push: 30 }), b('b', 60, { days_since_push: 31 }), b('c', 120, {})]);
+  bad(x?.roofs.length !== 3 || x.live.length !== 1 || R27.xmasLights({ today: '2026-11-30' }, [b('a', 0, {})]) || R27.xmasLights({ today: '2027-01-01' }, [b('a', 0, {})]), 'Christmas lights: December only, twinkling to 30 days');
+  const ny = (today, hour) => R27.newYear({ today, hour })?.text;
+  bad(ny('2026-12-31', 19) !== '2027 in 5h' || ny('2026-12-31', 23) !== '2027 in <1h' || ny('2027-01-01', 3) !== 'hello 2027' || ny('2026-12-30', 23) || ny('2026-12-31'), 'New Year board');
+  const c3 = [b('a', 0, { day_counts: { '2026-12-01': 9 } }), b('b', 60, { day_counts: { '2026-11-01': 50, '2026-12-20': 1 } }), b('c', 120, { day_counts: { '2026-11-28': 4 } }), b('me', 180, { profile: true, day_counts: { '2026-12-20': 99 } })];
+  bad(R27.cablePair(c3, '2026-12-20')?.map((q) => q.b.repo.name + q.n).join() !== 'a9,c4', 'cable car: the two busiest in 30 days, left to right');
+  bad(R27.cablePair(c3.slice(0, 1), '2026-12-20') !== null, 'no cable car with one active repo');
+  bad(R27.monthsBest(c3, '2026-12-20')?.b.repo.name !== 'a' || R27.monthsBest(c3, '2026-11-29')?.b.repo.name !== 'b' || R27.monthsBest([], '2026-12-20') !== null, "weather vane: this month's busiest repo");
+  const day = (T, k) => new Date(Date.parse(T + 'T12:00:00Z') - k * 864e5).toISOString().slice(0, 10);
+  let vanes = 0;
+  for (const [T, hour] of [['2026-12-23', 15], ['2026-12-31', 20], ['2026-06-10', 15]]) {
+    const raw = demoRaw(T);
+    raw.repos[0].commit_days = [[day(T, 1), 6]]; raw.repos[4].commit_days = [[day(T, 3), 4]];
+    const d = { ...derive(raw, { todayISO: T }), hour };
+    for (const t of THEMES) for (const width of [undefined, 420]) {
+      const svg = render(t, d, width ? { width } : {}), say = svg.match(/<title[^>]*>([^<]*)/)?.[1] || '', at = `${t.name} ${width || 900} on ${T}`, has = (k) => svg.includes(`class="${k}"`);
+      bad(has('xmas') !== T.includes('-12-') || has('xmas') !== say.includes('Christmas lights'), `Christmas lights in ${at}`);
+      bad(!has('cable') || !say.includes('A cable car links'), `cable car in ${at}`);
+      bad(has('vane') !== say.includes('weather vane'), `vane and its words disagree in ${at}`);
+      bad(svg.includes('data-year="2027"') !== (T.endsWith('12-31') && t.name !== 'underwater'), `New Year board in ${at}`);
+      if (has('vane') && !width) vanes++;
+    }
+  }
+  bad(vanes < THEMES.length * 2, `vane in only ${vanes}/${THEMES.length * 3}`);
+  console.log(`round 27 checked: Christmas lights, New Year board, cable car, weather vane (${vanes}/${THEMES.length * 3})`);
+}
+
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };
 const expect = { '2026-11-08': 'diwali', '2026-03-04': 'holi', '2026-12-31': 'new-year', '2026-10-28': 'halloween', '2026-12-15': 'winter-night', '2026-04-01': 'sakura-dusk', '2026-10-05': 'autumn', '2026-07-01': 'classic-blue' };
 for (const [d, want] of Object.entries(expect)) {
