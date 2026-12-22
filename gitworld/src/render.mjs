@@ -1412,9 +1412,9 @@ function drawBusStop(t, ctx) {
   g +=
     E('path', { d: `M${px} 221V197`, stroke: frame, 'stroke-width': 0.8 }) +
     E('circle', { cx: px, cy: 196.6, r: 2.6, fill: red }) + E('text', { x: px, y: 197.9, 'font-family': 'monospace', 'font-size': 3.2, 'font-weight': 700, fill: '#ffffff', 'text-anchor': 'middle' }, 'B') +
-    E('rect', { x: r1(px - 3), y: 201, width: 6, height: 7.4, rx: 0.5, fill: '#f4efe6', stroke: frame, 'stroke-width': 0.3 }) +
-    E('text', { x: px, y: 203.6, 'font-family': 'monospace', 'font-size': 1.7, fill: '#3a2a1a', 'text-anchor': 'middle' }, 'last push') +
-    E('text', { x: px, y: 206.6, 'font-family': 'monospace', 'font-size': d === 0 ? 2.2 : 2.4, 'font-weight': 700, fill: '#c0392b', 'text-anchor': 'middle' }, when);
+    E('rect', { x: r1(px - 3.5), y: 201, width: 7, height: 7.4, rx: 0.5, fill: '#f4efe6', stroke: frame, 'stroke-width': 0.3 }) +
+    E('text', { x: px, y: 203.6, 'font-family': 'monospace', 'font-size': 1.7, fill: '#3a2a1a', 'text-anchor': 'middle' }, 'pushed') +
+    E('text', { x: px, y: 206.6, 'font-family': 'monospace', 'font-size': r1(Math.min(2.4, 6.4 / (when.length * 0.62))), 'font-weight': 700, fill: '#c0392b', 'text-anchor': 'middle' }, when);
   mark(ctx, 'bus stop', slim ? x - 3.6 * F : x - 8.5 * F, up(194, F), x + (slim ? 3.6 : 11) * F, 221);
   return E('g', { class: 'busstop', 'data-days': d, transform: atScale(x, F) }, g);
 }
