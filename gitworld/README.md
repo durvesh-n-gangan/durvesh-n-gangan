@@ -129,6 +129,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Northern lights | A streak of 30 days or more, in every night theme (the Aurora theme always has them; not in pixel themes or themes with `weather: false`) |
 | Gold ribbons on the streetlamps | A perfect week: contributions 7 days running, up to today (or yesterday, until today's first) |
 | Night watchman | Walks with a torch from 6 pm where you live on a day with no contributions yet (themes with a walker) |
+| Chimney smoke | Each repo you've committed to today (up to 4): one puff per commit, up to 6, bigger the more you commit |
+| Water tank (on a roof) | This week's contributions, Monday to today: full at your `weekly_goal`, or at 30 without one |
+| Constellation | Your initials from your username, in night themes with stars, where the sky has room |
+| Cat (on a roof) | Naps on the repo you've left alone the longest (30 days or more), or the next one if that roof is full |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |

@@ -33,6 +33,7 @@ const CSS = `
 @keyframes carR{from{transform:translateX(980px)}to{transform:translateX(-80px)}}
 @keyframes leg{from{transform:rotate(-25deg)}to{transform:rotate(25deg)}}
 @keyframes vane{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes nap{50%{transform:scaleY(1.09)}}
 @keyframes bob{50%{transform:translateY(-3px)}}
 @keyframes step{50%{transform:translateY(-1.2px)}}
 @keyframes arm{from{transform:rotate(-34deg)}to{transform:rotate(34deg)}}
@@ -287,6 +288,12 @@ function extras(data, scene = {}) {
   if (scene.aurora ?? streakAurora(data)) out.push(`Northern lights shine for the ${data.streak}-day streak.`);
   if (perfectWeek(data)) out.push('Gold ribbons are tied to the streetlamps for a perfect week: contributions 7 days running.');
   if (scene.watch ?? watchman(data)) out.push('A night watchman walks the pavement with a torch until the first contribution of the day.');
+  const sk = scene.chimneys ?? smoking(city0, data.today).length;
+  if (sk) out.push(`Smoke rises from the ${sk === 1 ? 'chimney of a repo' : `chimneys of ${sk} repos`} committed to today.`);
+  const tk = tankLevel(data);
+  if (scene.tank !== false) out.push(`A rooftop water tank is ${Math.round(tk.k * 100)}% full: ${plural(tk.n, 'contribution')} this week of ${tk.full}.`);
+  if (scene.stars) out.push(`The initials ${initials(data.username)} shine as a constellation.`);
+  if (scene.cat) out.push(`A cat naps on the roof of ${scene.cat.name}, not pushed to for ${scene.cat.days} days.`);
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   // a city without a street (underwater) has nothing standing on it
@@ -457,6 +464,7 @@ const WHEEL_SLOT = '<g class="wheel-slot"/>';
 const BLIMP_SLOT = '<g class="blimp-slot"/>';
 const KITE_SLOT = '<g class="kite-slot"/>';
 const SPIRE_SLOT = '<g class="spire-slot"/>';
+const STAR_SLOT = '<g class="star-slot"/>';
 // The spot behind the city where the skyline is lowest, for something
 // `half` wide that rises `up` above the roofs: clear of name signs, the sun
 // or moon, and anything already placed there.
@@ -1755,6 +1763,123 @@ function drawWatchman(t, ctx) {
   return E('g', { class: 'watchman', style: anim('carL', 46, { delay: 21 }) }, fig);
 }
 
+// A free place on a roof for something `half` wide either side and `hs[0]`
+// down to `hs[1]` tall: clear of signs, antennas, rooftop kit and whatever
+// already stands there. The Ferris wheel and stadium are behind the roofs.
+function roofX(ctx, b, half, [hi, lo], fracs) {
+  const base = b.y - 1, kit = [];
+  if (b.deco > 2) kit.push({ x0: b.x + 2, x1: b.x + 14, y0: b.y - b.deco, y1: b.y });
+  if (b.repo?.open_issues > 0) kit.push({ x0: b.x + b.w - 8, x1: b.x + b.w, y0: b.y - 12, y1: b.y });
+  const list = [...(ctx.placed || []), ...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || []), ...(ctx.lightBoxes || []), ...kit].filter((q) => !q.back && q.kind !== 'wheel' && q.kind !== 'stadium');
+  for (let h = hi; h >= lo; h -= 1) for (const f of fracs) {
+    const x = r1(b.x + b.w * f);
+    if (x - half < b.x || x + half > b.x + b.w) continue;
+    if (!list.some((q) => q.x1 > x - half - 0.5 && q.x0 < x + half + 0.5 && q.y1 > base - h - 1 && q.y0 < base - 0.5)) return { x, h, base: r1(base) };
+  }
+  return null;
+}
+const ROOF_FRACS = [0.8, 0.7, 0.62, 0.88, 0.3, 0.38, 0.22, 0.14];
+
+// Chimneys smoke on the repos you've committed to today (up to 4): one puff
+// per commit, up to 6, and bigger puffs the more you commit.
+export function smoking(city, todayISO) {
+  return city.filter((b) => b.repo && !b.repo.profile && !b.small && b.w >= 16).map((b) => ({ b, n: b.repo.day_counts?.[todayISO] || 0 })).filter((q) => q.n > 0).sort((a, c) => c.n - a.n).slice(0, 4);
+}
+function drawChimneys(t, ctx) {
+  let s = '', k = 0;
+  for (const { b, n } of smoking(ctx.city || [], ctx.data.today)) {
+    if (roofTaken(ctx, b)) continue;
+    const at = roofX(ctx, b, 3, [9, 6], [...ROOF_FRACS].reverse());
+    if (!at) continue;
+    const { x, h, base } = at, brick = t.crisp ? t.dwin || t.win[0] : t.mode === 'light' ? '#a65b45' : '#8a4a3c', cap = t.crisp ? t.win[0] : mixHex(brick, '#ffffff', 0.25), smoke = t.crisp ? t.win[t.win.length - 1] : t.mode === 'light' ? '#9aa5b4' : '#cfd9ea';
+    const puffs = Math.min(6, n), r = r1(2 + Math.min(10, n) * 0.18);
+    mark(ctx, 'chimney', x - 3, base - h, x + 3, base);
+    s += E('g', { class: 'chimney', 'data-commits': n, 'data-puffs': puffs },
+      Array.from({ length: puffs }, (_, i) => E('circle', { cx: x, cy: r1(base - h - 1), r, fill: smoke, class: 'fb', opacity: 0, style: anim('puff', 4, { timing: 'ease-out', delay: r1((i * 4) / puffs + k * 0.7) }) })).join('') +
+      E('rect', { x: r1(x - 2.2), y: r1(base - h), width: 4.4, height: h, fill: brick }) + E('path', { d: `M${r1(x - 2.2)} ${r1(base - h * 0.55)}h4.4M${r1(x - 2.2)} ${r1(base - h * 0.28)}h4.4`, stroke: mixHex(brick, '#000000', 0.3), 'stroke-width': 0.4 }) +
+      E('rect', { x: r1(x - 3), y: r1(base - h - 0.8), width: 6, height: 1.6, rx: 0.3, fill: cap }));
+    k++;
+  }
+  SCENE.chimneys = k;
+  return s;
+}
+
+// A glass water tank on a roof fills with this week's contributions, Monday
+// to today: full at your weekly goal (or at 30 without one).
+export function tankLevel(data) {
+  const today = Date.parse((data.today || '2000-01-01') + 'T12:00:00Z'), dow = (new Date(today).getUTCDay() + 6) % 7;
+  const n = (data.calendar || []).filter((d) => { const k = Math.round((today - Date.parse(d.date + 'T12:00:00Z')) / 864e5); return k >= 0 && k <= dow; }).reduce((a, d) => a + (d.count || 0), 0);
+  const full = Number(data.weekly_goal) > 0 ? Number(data.weekly_goal) : 30;
+  return { n, full, k: Math.min(1, n / full) };
+}
+function drawTank(t, ctx) {
+  SCENE.tank = false;
+  let b = null, at = null;
+  for (const [hi, lo] of [[20, 17], [16, 12]]) for (const c of [...(ctx.city || [])].filter((q) => q.repo && !q.small && q.w >= 24 && !roofTaken(ctx, q)).sort((p, q) => q.w - p.w || p.x - q.x)) if (!at && (at = roofX(ctx, c, 6.5, [hi, lo], ROOF_FRACS))) b = c;
+  if (!at) return '';
+  SCENE.tank = true;
+  const { x, h, base } = at, lv = tankLevel(ctx.data), night = t.mode !== 'light', steel = t.crisp ? t.dwin || t.win[0] : night ? '#8fa0b8' : '#66748a', glass = t.crisp ? t.win[0] : night ? '#17263f' : '#eef6fd', water = t.crisp ? t.win[t.win.length - 1] : '#38a3ff';
+  const top = base - h + 3, bot = base - 4, th = bot - top, wh = r1((th - 1) * lv.k), wy = r1(bot - 0.5 - wh);
+  mark(ctx, 'water tank', x - 6.5, base - h, x + 6.5, base);
+  let s = E('path', { d: `M${r1(x - 4.4)} ${base}V${r1(bot)}M${r1(x + 4.4)} ${base}V${r1(bot)}M${r1(x - 4.4)} ${base}L${r1(x + 4.4)} ${r1(bot)}M${r1(x + 4.4)} ${base}L${r1(x - 4.4)} ${r1(bot)}`, stroke: steel, 'stroke-width': 0.8, fill: 'none' }) +
+    E('rect', { x: r1(x - 5.5), y: r1(top), width: 11, height: r1(th), rx: 1.2, fill: glass, opacity: 0.9 });
+  if (wh > 0) s += E('rect', { x: r1(x - 5), y: wy, width: 10, height: wh, rx: 0.8, fill: water }) + E('path', { d: `M${r1(x - 5)} ${r1(wy + 0.4)}q1.25 -1 2.5 0t2.5 0t2.5 0t2.5 0`, stroke: mixHex(water, '#ffffff', 0.55), 'stroke-width': 0.7, fill: 'none', class: 'tw', style: 'animation-duration:3s' });
+  // marks at a quarter, half and three quarters
+  s += E('path', { d: [0.25, 0.5, 0.75].map((q) => `M${r1(x + 5.5)} ${r1(bot - th * q)}h-2`).join(''), stroke: steel, 'stroke-width': 0.5 }) +
+    E('rect', { x: r1(x - 5.5), y: r1(top), width: 11, height: r1(th), rx: 1.2, fill: 'none', stroke: steel, 'stroke-width': 0.8 }) + E('path', { d: `M${r1(x - 6.3)} ${r1(top)}L${x} ${r1(top - 3)}L${r1(x + 6.3)} ${r1(top)}z`, fill: steel });
+  return E('g', { class: 'tank', 'data-week': lv.n, 'data-full': lv.full }, s);
+}
+
+// Your initials as a constellation in the night themes, where the sky has
+// room for them.
+const STAR_LETTERS = { A: '0,6 2,0 4,6|1,3.6 3,3.6', B: '0,6 0,0 3,1 3,2.4 0,3 3.6,4.4 3,6 0,6', C: '4,1 2,0 0,2 0,4 2,6 4,5', D: '0,6 0,0 3,1 4,3 3,5 0,6', E: '4,0 0,0 0,6 4,6|0,3 3,3', F: '4,0 0,0 0,6|0,3 3,3', G: '4,1 2,0 0,2 0,4 2,6 4,5 4,3 2.4,3', H: '0,0 0,6|4,0 4,6|0,3 4,3', I: '2,0 2,6', J: '4,0 4,4.6 2,6 0,5', K: '0,0 0,6|4,0 0,3.4 4,6', L: '0,0 0,6 4,6', M: '0,6 0,0 2,3 4,0 4,6', N: '0,6 0,0 4,6 4,0', O: '2,0 0,2 0,4 2,6 4,4 4,2 2,0', P: '0,6 0,0 4,0.8 4,2.6 0,3.4', Q: '2,0 0,2 0,4 2,6 4,4 4,2 2,0|2.6,4 4.4,6.4', R: '0,6 0,0 4,0.8 4,2.6 0,3.4 4,6', S: '4,0.6 1.6,0 0,1.6 4,4.2 2.4,6 0,5.2', T: '0,0 4,0|2,0 2,6', U: '0,0 0,4.6 2,6 4,4.6 4,0', V: '0,0 2,6 4,0', W: '0,0 1,6 2,3 3,6 4,0', X: '0,0 4,6|4,0 0,6', Y: '0,0 2,3 4,0|2,3 2,6', Z: '0,0 4,0 0,6 4,6' };
+function drawConstellation(t, ctx) {
+  SCENE.stars = false;
+  const name = [...initials(ctx.data.username)].filter((c) => STAR_LETTERS[c]).join('');
+  if (!name || t.mode === 'light' || t.crisp || !t.stars) return '';
+  const K = W < 900 ? 2.6 : 3.4, lw = 4 * K, gap = 2.4 * K, w = name.length * (lw + gap) - gap, h = 6 * K;
+  const ds = discs(ctx), tr = ctx.topRow, bl = ctx.billboard ? [{ x0: ctx.billboard.x, x1: ctx.billboard.x + ctx.billboard.pw, y0: ctx.billboard.y, y1: ctx.billboard.y + 27 }] : [];
+  const keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || []), ...bl, ...(ctx.placed || []).filter((q) => q.y0 < 150 && q.kind !== 'blimp'), ...(ctx.city || []).map((b) => ({ x0: b.x, x1: b.x + b.w, y0: b.y - 14, y1: GY }))];
+  let at = null;
+  for (const y of [34, 40, 46, 52, 58]) for (let d = 0; d < W / 2 && !at; d += 6) for (const cx of [W * 0.62 + d, W * 0.62 - d]) {
+    const x = cx - w / 2, box = { x0: x - 6, x1: x + w + 6, y0: y - 3, y1: y + h + 3 };
+    if (box.x0 < 8 || box.x1 > W - 8 || (box.y0 < 28 && (box.x0 < tr.left || box.x1 > tr.right))) continue;
+    if (keep.some((q) => q.x1 > box.x0 && q.x0 < box.x1 && q.y1 > box.y0 && q.y0 < box.y1) || ds.some((q) => q.x + q.r > box.x0 && q.x - q.r < box.x1 && q.y + q.r > box.y0 && q.y - q.r < box.y1)) continue;
+    at = { x, y }; break;
+  }
+  if (!at) return '';
+  SCENE.stars = true;
+  const R = rng(hash('constellation:' + name)), dots = new Map();
+  let d = '';
+  [...name].forEach((c, i) => STAR_LETTERS[c].split('|').forEach((line) => {
+    d += 'M' + line.split(' ').map((q) => { const [a, b] = q.split(',').map(Number), x = r1(at.x + i * (lw + gap) + a * K), y = r1(at.y + b * K); dots.set(`${x},${y}`, [x, y]); return `${x} ${y}`; }).join('L');
+  }));
+  mark(ctx, 'constellation', at.x - 2, at.y - 2, at.x + w + 2, at.y + h + 2);
+  return E('g', { class: 'constellation', 'data-name': name, fill: '#ffffff' }, E('path', { d, fill: 'none', stroke: t.stars, 'stroke-width': 0.5, opacity: 0.45 }) +
+    [...dots.values()].map(([x, y]) => E('circle', { cx: x, cy: y, r: r1(0.9 + R() * 0.6), class: 'tw', style: twinkle(R, 2.5, 3) })).join(''));
+}
+
+// A cat naps on the roof of the repo you've left alone the longest (30 days
+// or more), or the next one if that roof is full.
+export const quietRoofs = (city) => city.filter((b) => b.repo && !b.repo.profile && !b.small && b.w >= 16 && b.repo.days_since_push >= 30).sort((a, c) => c.repo.days_since_push - a.repo.days_since_push || a.x - c.x);
+function drawCat(t, ctx) {
+  SCENE.cat = null;
+  for (const b of quietRoofs(ctx.city || [])) {
+    if (roofTaken(ctx, b)) continue;
+    const at = roofX(ctx, b, 6, [8, 8], [0.68, 0.76, 0.6, 0.84, 0.3, 0.38, 0.22]);
+    if (!at) continue;
+    SCENE.cat = { name: b.repo.private ? 'a private repo' : b.repo.name, days: b.repo.days_since_push };
+    const { x } = at, y = r1(b.y - 2.4), fur = t.crisp ? t.win[0] : t.mode === 'light' ? '#e08a3c' : '#f0a050', dark = mixHex(fur, '#000000', 0.35), ink = '#2a2018';
+    mark(ctx, 'cat', x - 6, y - 5.6, x + 6, y);
+    return E('g', { class: 'cat', 'data-days': b.repo.days_since_push },
+      E('path', { d: `M${r1(x + 4)} ${r1(y - 1)}q2.6 0.4 1.6 -2.2`, stroke: fur, 'stroke-width': 1.3, fill: 'none', 'stroke-linecap': 'round', style: `transform-box:view-box;transform-origin:${r1(x + 4)}px ${r1(y - 1)}px;animation:sway 2.8s ease-in-out infinite` }) +
+      E('g', { style: `transform-box:fill-box;transform-origin:50% 100%;animation:nap 3.6s ease-in-out infinite` }, E('path', { d: `M${r1(x - 3.4)} ${y}q-0.6 -4.2 3.6 -4.4q4.8 0 4.8 4.4z`, fill: fur }) + E('path', { d: `M${r1(x + 0.4)} ${r1(y - 4.2)}l0.3 1.6M${r1(x + 2.2)} ${r1(y - 3.9)}l0 1.5M${r1(x + 3.7)} ${r1(y - 2.9)}l-0.4 1.2`, stroke: dark, 'stroke-width': 0.6 })) +
+      E('path', { d: `M${r1(x - 5.4)} ${r1(y - 3.3)}l0 -2l1.3 0.9h1.4l1.3 -0.9v2z`, fill: fur }) + E('ellipse', { cx: r1(x - 3.4), cy: r1(y - 2.1), rx: 2.2, ry: 1.9, fill: fur }) +
+      E('path', { d: `M${r1(x - 4.7)} ${r1(y - 2.3)}q0.4 0.5 0.8 0M${r1(x - 3)} ${r1(y - 2.3)}q0.4 0.5 0.8 0`, stroke: ink, 'stroke-width': 0.35, fill: 'none' }));
+  }
+  return '';
+}
+
 // Joggers run along the pavement while your streak lasts: one for a streak
 // of a day or more, two from a week, three from two weeks. The longer the
 // streak, the faster they run. They run the other way from you.
@@ -2334,9 +2459,10 @@ function draw(themeIn, data) {
   const on = (e) => t.events !== false && t.events?.[e] !== false;
   for (const e of EVENTS) if (on(e)) feats.push({ name: e, opts: {} });
   ctx.heatOn = feats.some((f) => f.name === 'heatmap');
+  // (Smoking chimneys mean commits today in every theme: see drawChimneys.)
   // (A theme's own clouds still draw, so the random stream stays the same,
   // but the weather clouds below take their place.)
-  const layer = (name) => feats.filter((f) => FEATURES[f.name].layer === name).map((f) => { const out = FEATURES[f.name].draw(ctx, f.opts); return f.name === 'clouds' && t.weather !== false ? '' : out; }).join('');
+  const layer = (name) => feats.filter((f) => FEATURES[f.name].layer === name).map((f) => { const out = FEATURES[f.name].draw(ctx, f.opts); return (f.name === 'clouds' && t.weather !== false) || f.name === 'chimneySmoke' ? '' : out; }).join('');
   const p = [];
 
   // The two top labels, measured first so ui features can sit between them
@@ -2395,7 +2521,7 @@ function draw(themeIn, data) {
   // enlarged, so their edges never show).
   const drift = (name, dur, inner) => (inner ? E('g', { class: 'drift', style: `transform-box:fill-box;transform-origin:50% 100%;animation:${name} ${dur}s ease-in-out infinite alternate` }, inner) : '');
   if (on('hills')) p.push(drift('paraA', 60, FEATURES.hills.draw(ctx)));
-  p.push(drawStreakAurora(t, ctx), layer('sky'), drawRainbow(t, ctx), drawWeatherClouds(t, ctx, feats.find((f) => f.name === 'clouds')?.opts), drawGlow(t, ctx), drawGusts(t, ctx));
+  p.push(drawStreakAurora(t, ctx), layer('sky'), drawRainbow(t, ctx), drawWeatherClouds(t, ctx, feats.find((f) => f.name === 'clouds')?.opts), drawGlow(t, ctx), STAR_SLOT, drawGusts(t, ctx));
 
   // far skyline (same shape in every theme), with a fainter, taller layer
   // behind it and a haze over the horizon in rich themes
@@ -2646,8 +2772,10 @@ function draw(themeIn, data) {
   if (ctx.blimpLane) p[bsi] = blimp; else p[bsi] = '';
   p.push(sb.panels, ctx.blimpLane ? '' : blimp, SPIRE_SLOT, drawComet(t, ctx), drawBirthFireworks(t, ctx));
   const lights = drawLights(t, ctx);
-  p[p.indexOf(SPIRE_SLOT)] = drawSpire(t, ctx);
-  p[p.indexOf(KITE_SLOT)] = lights + drawKite(t, ctx);
+  const spire = drawSpire(t, ctx), chimneys = drawChimneys(t, ctx);
+  p[p.indexOf(SPIRE_SLOT)] = spire + drawTank(t, ctx) + drawCat(t, ctx);
+  p[p.indexOf(KITE_SLOT)] = chimneys + lights + drawKite(t, ctx);
+  p[p.indexOf(STAR_SLOT)] = drawConstellation(t, ctx);
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 

@@ -610,9 +610,9 @@ for (const [name, raw] of Object.entries(fixtures)) {
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j];
       if (ownSign(a, b) || ownSign(b, a)) continue;
-      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['spire', 'rose window', 'scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
+      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['chimney', 'water tank', 'cat', 'spire', 'rose window', 'scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
       if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
-      if ([a, b].some((q) => q.kind === 'spire') && [a, b].some((q) => q.kind === 'wheel' || q.kind === 'stadium')) continue; // both stand behind the buildings
+      if ([a, b].some((q) => ['spire', 'chimney', 'water tank', 'cat'].includes(q.kind)) && [a, b].some((q) => q.kind === 'wheel' || q.kind === 'stadium')) continue; // both stand behind the buildings
       const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
       if (ox > 0.4 && oy > 0.4) {
         const key = [a.kind, b.kind].sort().join(' × ');
@@ -1073,6 +1073,36 @@ for (const [name, raw] of Object.entries(fixtures)) {
   }
   bad(!(seen.warm?.size >= 17 && seen.northern?.size >= 10 && seen.ribbons?.size >= 20 && seen.watchman?.size >= 12), `round 28 pieces missing: ${Object.entries(seen).map(([k, v]) => k + ' ' + v.size)}`);
   console.log(`round 28 checked: ${Object.entries(seen).map(([k, v]) => `${k} (${v.size} themes)`).join(', ')}`);
+}
+
+// Round 29: chimneys smoking for today's commits, a water tank filling with
+// the week, the initials as a constellation, a cat on a quiet roof.
+{
+  const R29 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const T = '2027-02-10', b = (name, extra) => ({ w: 50, repo: { name, ...extra } }); // a Wednesday
+  const sm = R29.smoking([b('a', { day_counts: { [T]: 2 } }), b('b', { day_counts: { [T]: 7 } }), b('c', { day_counts: { '2027-02-09': 7 } }), b('me', { profile: true, day_counts: { [T]: 9 } })], T);
+  bad(sm.map((q) => q.b.repo.name + q.n).join() !== 'b7,a2', "chimneys: today's repos, busiest first");
+  const cal = [['2027-02-07', 50], ['2027-02-08', 5], ['2027-02-09', 0], [T, 10]].map(([date, count]) => ({ date, count }));
+  const lv = R29.tankLevel({ today: T, calendar: cal }), lg = R29.tankLevel({ today: T, calendar: cal, weekly_goal: 10 });
+  bad(lv.n !== 15 || lv.k !== 0.5 || lg.k !== 1, 'water tank: Monday to today, against the goal or 30');
+  bad(R29.quietRoofs([b('a', { days_since_push: 29 }), b('b', { days_since_push: 30 }), b('c', { days_since_push: 400 }), b('me', { profile: true, days_since_push: 900 })]).map((q) => q.repo.name).join() !== 'c,b', 'cat: the longest-quiet repos from 30 days');
+  const seen = {};
+  for (const n of [0, 7]) {
+    const raw = demoRaw(T); raw.calendar.at(-1).count = n; raw.repos[0].commit_days = n ? [[T, n]] : [];
+    const d = derive(raw, { todayISO: T });
+    for (const t of THEMES) for (const width of [undefined, 420]) {
+      const svg = render(t, d, width ? { width } : {}), say = svg.match(/<title[^>]*>([^<]*)/)?.[1] || '', at = `${t.name} ${width || 900} with ${n} today`;
+      for (const [k, w] of [['chimney', 'Smoke rises'], ['tank', 'water tank'], ['constellation', 'constellation'], ['cat', 'cat naps']]) {
+        const has = svg.includes(`class="${k}"`);
+        bad(has !== say.includes(w), `${k} and its words disagree in ${at}`);
+        bad(has && ((k === 'chimney' && !n) || (k === 'constellation' && t.mode === 'light')), `${k} shouldn't show in ${at}`);
+        if (has) (seen[k] ||= new Set()).add(t.name);
+      }
+    }
+  }
+  bad(!(seen.chimney?.size >= 20 && seen.tank?.size >= 20 && seen.constellation?.size >= 8 && seen.cat?.size >= 20), `round 29 pieces missing: ${Object.entries(seen).map(([k, v]) => k + ' ' + v.size)}`);
+  console.log(`round 29 checked: ${Object.entries(seen).map(([k, v]) => `${k} (${v.size} themes)`).join(', ')}`);
 }
 
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };
