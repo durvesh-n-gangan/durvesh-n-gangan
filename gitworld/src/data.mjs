@@ -20,6 +20,12 @@ const PRIVATE_QUERY = `query{ viewer{ login repositories(first:100, ownerAffilia
 const CHECKS = `nodes{ name defaultBranchRef{ target{ ... on Commit{ statusCheckRollup{ state } } } } }`;
 const CHECKS_QUERY = `query($login:String!){ user(login:$login){ repositories(first:100, ownerAffiliations:OWNER, privacy:PUBLIC){ ${CHECKS} } } }`;
 const PRIVATE_CHECKS_QUERY = `query{ viewer{ repositories(first:100, ownerAffiliations:OWNER, privacy:PRIVATE){ ${CHECKS} } } }`;
+// How many commits each repo has ever had (on its main branch), for the
+// spire. Also asked for separately.
+const TOTALS = `nodes{ name defaultBranchRef{ target{ ... on Commit{ history{ totalCount } } } } }`;
+const TOTALS_QUERY = `query($login:String!){ user(login:$login){ repositories(first:100, ownerAffiliations:OWNER, privacy:PUBLIC){ ${TOTALS} } } }`;
+const PRIVATE_TOTALS_QUERY = `query{ viewer{ repositories(first:100, ownerAffiliations:OWNER, privacy:PRIVATE){ ${TOTALS} } } }`;
+const totalsMap = (nodes) => new Map((nodes || []).filter(Boolean).map((n) => [n.name, n.defaultBranchRef?.target?.history?.totalCount ?? null]));
 const CI = { SUCCESS: 'pass', FAILURE: 'fail', ERROR: 'fail', PENDING: 'running', EXPECTED: 'running' };
 const ciOf = (n) => CI[n?.defaultBranchRef?.target?.statusCheckRollup?.state] || null;
 const checksMap = (nodes) => new Map((nodes || []).filter(Boolean).map((n) => [n.name, ciOf(n)]));
@@ -135,6 +141,10 @@ export async function fetchRaw(username, token, { includePrivate = true, private
     const m = checksMap(cj.data?.user?.repositories?.nodes);
     for (const r of repos) r.ci = m.get(r.name) ?? null;
   } catch { /* traffic lights are optional */ }
+  try {
+    const m = totalsMap((await gh('https://api.github.com/graphql', token, { query: TOTALS_QUERY, variables: { login: username } })).data?.user?.repositories?.nodes);
+    for (const r of repos) r.total_commits = m.get(r.name) ?? null;
+  } catch { /* the spire then goes by the past year's commits */ }
   let last_year = null;
   try {
     const y = new Date().getUTCFullYear() - 1;
@@ -168,6 +178,8 @@ export async function fetchRaw(username, token, { includePrivate = true, private
         nodes = nodes.filter((n) => !hidden.has(n.name.toLowerCase()) && !hidden.has(privateCode(n.name)));
         let checks = new Map();
         try { checks = checksMap((await gh('https://api.github.com/graphql', privateToken, { query: PRIVATE_CHECKS_QUERY })).data?.viewer?.repositories?.nodes); } catch { /* optional */ }
+        let totals = new Map();
+        try { totals = totalsMap((await gh('https://api.github.com/graphql', privateToken, { query: PRIVATE_TOTALS_QUERY })).data?.viewer?.repositories?.nodes); } catch { /* optional */ }
         // If the key can't see private commit history at all (no private repo
         // appears in it although some were pushed this year), don't draw them
         // dark: fall back to lighting by last push.
@@ -178,6 +190,7 @@ export async function fetchRaw(username, token, { includePrivate = true, private
           size_kb: n.diskUsage || 0, stars: n.stargazerCount || 0, open_issues: n.issues?.totalCount ?? 0, pushed_at: n.pushedAt || null, created_at: n.createdAt || null,
           commit_days: hist ? hist.get(n.name) || [] : null,
           ci: checks.get(n.name) ?? null,
+          total_commits: totals.get(n.name) ?? null,
         }));
       }
     } catch (e) {
@@ -282,7 +295,7 @@ export function rawAsOf(raw, dayISO) {
     const days = Array.isArray(r.commit_days) ? r.commit_days.filter(([d]) => d <= dayISO) : r.commit_days;
     const last = Array.isArray(days) ? days.reduce((m, [d]) => (d > m ? d : m), '') : '';
     const pushed = by(r.pushed_at) ? r.pushed_at : last ? last + 'T12:00:00Z' : r.created_at || null;
-    return { ...r, commit_days: days, pushed_at: pushed, open_issues: 0, open_prs: 0, ci: null,
+    return { ...r, commit_days: days, pushed_at: pushed, open_issues: 0, open_prs: 0, ci: null, total_commits: null,
       last_release_at: by(r.last_release_at) ? r.last_release_at : null, last_starred_at: by(r.last_starred_at) ? r.last_starred_at : null };
   };
   const existed = (r) => !r.created_at || by(r.created_at);

@@ -232,6 +232,15 @@ export const FEATURES = {
       if (sp.none) return '';
       const { x, y } = sp;
       let s = '';
+      if (ctx.eclipse) {
+        // eclipsed: the sky darkens, and the moon covers the sun but for its
+        // corona and one bright bead at the edge
+        ctx.eclipsed = true;
+        ctx.defs.push(E('radialGradient', { id: 'corona' }, E('stop', { offset: 0.36, 'stop-color': '#fff6da', 'stop-opacity': 0.95 }) + E('stop', { offset: 0.55, 'stop-color': '#ffe3a3', 'stop-opacity': 0.4 }) + E('stop', { offset: 1, 'stop-color': '#ffe3a3', 'stop-opacity': 0 })));
+        return E('g', { class: 'eclipse' }, E('rect', { x: 0, y: 0, width: view.W, height: 211, fill: '#101a3a', opacity: 0.38 }) +
+          E('circle', { cx: x, cy: y, r: r1(r * 2.4), fill: 'url(#corona)' }) + E('circle', { cx: x, cy: y, r: r1(r + 1), fill: '#fff6da' }) + E('circle', { cx: x, cy: y, r, fill: '#131a2e' }) +
+          E('circle', { cx: r1(x + r * 0.72), cy: r1(y - r * 0.72), r: r1(r * 0.16), fill: '#ffffff', class: 'tw', style: 'animation-duration:3s' }));
+      }
       if (glow) s += E('circle', { cx: x, cy: y, r: r * 1.7, fill: color, opacity: glow });
       if (rays) {
         let d = '';
@@ -456,6 +465,22 @@ export const FEATURES = {
         }
       });
 
+      // Pass 3: the repo with the most commits has a spire on its roof, so
+      // its sign goes up a taller rod to make room, if the sky there is free.
+      signs.forEach((cur, i) => {
+        if (cur.b !== ctx.spireOn) return;
+        const others = signs.filter((_, j) => j !== i), tr = ctx.topRow || { left: view.W, right: 0 }, shift = cur.x - (cur.cx - cur.w / 2);
+        for (let r = cur.base - cur.top - cur.h; r <= rods[2]; r += 1) {
+          if (r < 21) continue; // a 20px spire fits under it
+          const sp = spotAt(cur.b, cur.lines, r, 6, view.W - 6, shift);
+          if (sp.top < 30 && !(sp.top >= 4 && sp.box.x0 > tr.left + 4 && sp.box.x1 < tr.right - 4)) return;
+          if (bodies.some((q) => q.b !== sp.b && hit(q, sp.box)) || keepOut.some((q) => hit(q, sp.box)) ||
+            others.some((q) => hit(q.box, sp.box) || hit(q.pole, sp.box) || hit(q.box, sp.pole))) continue;
+          signs[i] = sp;
+          return;
+        }
+      });
+
       ctx.signBoxes = signs.map((sp) => sp.box);
       ctx.signPoles = signs.map((sp) => sp.pole);
       ctx.signs = signs;
@@ -579,7 +604,7 @@ export const FEATURES = {
         blob([[-7, -16, 7], [7, -16, 7], [0, -24, 7.5], [-3, -12, 6]], back);
         blob([[0, -19, 8.5], [-6, -21, 6], [6, -21, 6], [3, -13, 6]], col);
         blob([[-3, -24, 4], [-7, -19, 3], [3, -21, 3.2]], lit);
-        s += E('g', { class: 'fb', style: anim('sway', 4, { timing: 'ease-in-out', delay: R() * 4 }) }, g);
+        s += E('g', { class: 'fb', style: anim(ctx.wind ? 'bend' : 'sway', 4 - 0.8 * (ctx.wind || 0), { timing: 'ease-in-out', delay: R() * 4, extra: ctx.wind ? 'transform-origin:50% 100%' : '' }) }, g);
       }
       return s;
     },
@@ -609,7 +634,7 @@ export const FEATURES = {
           leaves += E('path', { d: `M${x + 6} ${r1(top)}q${l[0] / 2} ${l[1] - 8} ${l[0]} ${l[1] + 8}`, fill: 'none', stroke: leaf, 'stroke-width': 4, 'stroke-linecap': 'round' });
         });
         return E('path', { d: `M${x} 214q4-${r1((214 - top) / 2)} 6-${r1(214 - top)}`, fill: 'none', stroke: trunk, 'stroke-width': 4.5, 'stroke-linecap': 'round' }) +
-          E('g', { class: 'fb', style: anim('sway', 3.5, { timing: 'ease-in-out', delay: R() * 3 }) }, leaves);
+          E('g', { class: 'fb', style: anim(ctx.wind ? 'bend' : 'sway', 3.5 - 0.7 * (ctx.wind || 0), { timing: 'ease-in-out', delay: R() * 3, extra: ctx.wind ? 'transform-origin:50% 100%' : '' }) }, leaves);
       }).join('');
     },
   },

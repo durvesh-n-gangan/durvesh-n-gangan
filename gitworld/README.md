@@ -117,6 +117,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Parcels (by a shop door) | For each repo committed to in the last 7 days (up to 3, the busiest first): one box per 2 commits that week, up to 6. They need a free stretch of pavement, so the phone version often leaves them out |
 | Rooftop garden | On repos created a year or more ago and committed to in the last 30 days (up to 3): planters with shrubs and flowers on the right half of the roof |
 | Stained-glass window | A round rose window on your oldest repo (by creation date, not your profile repo), high on its front where the wall is free |
+| Wind | Today's contributions: a breeze from 1, a wind from 4, a strong wind from 10. Trees, flowers and washing lean, flags beat faster and gusts cross the sky (not in themes with `weather: false`) |
+| Snow on a roof, with icicles | A repo you haven't pushed to for 90 days or more, deeper the longer it's left (not in themes with `weather: false`) |
+| Solar eclipse | No contributions yet today, from noon on (the morning has fog instead). Only in themes that show a sun; your first contribution brings it back |
+| Spire | The repo with the most commits ever on its main branch (not your profile repo or a fork). If the totals can't be read, the past year's commits decide |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |

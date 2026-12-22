@@ -90,6 +90,10 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **Parcels** are stacked by the door of the repos I committed to this week, one box for every 2 commits.
 - **Rooftop gardens** grow on repos over a year old that I still work on.
 - **A stained-glass window** shines on my oldest repo.
+- **Wind** picks up with today's contributions: trees lean, flags beat faster and gusts cross the sky.
+- **Snow** piles up on the roofs of repos I haven't pushed to for 90 days.
+- **A solar eclipse** hides the sun until my first contribution of the day (in themes with a sun).
+- **A spire** tops the repo with the most commits ever.
 - **Morning fog** hangs over the city on a morning before my first contribution of the day, and clears once I commit.
 - **Fireworks** go up over a repo on the day I create it.
 - **A town sign** at the edge of the city gives its population: my contributions this year. Under it, a plaque for 10, 25, 50 or 100 repos, unveiled the week I pass the mark.

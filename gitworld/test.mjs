@@ -610,7 +610,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j];
       if (ownSign(a, b) || ownSign(b, a)) continue;
-      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['rose window', 'scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
+      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['spire', 'rose window', 'scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
       if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
       const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
       if (ox > 0.4 && oy > 0.4) {
@@ -951,6 +951,56 @@ for (const [name, raw] of Object.entries(fixtures)) {
   }
   bad(all < THEMES.length - 2, `all round 25 pieces in only ${all}/${THEMES.length}`);
   console.log(`round 25 checked: shops, parcels, rooftop garden, rose window (${all} themes)`);
+}
+
+// Round 26: wind with today's contributions, snow on roofs left alone for 90
+// days, an eclipse until the first contribution, a spire on the repo with
+// the most commits ever.
+{
+  const R26 = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const T = '2026-12-23', on = (n, hour) => ({ today: T, hour, calendar: [{ date: T, count: n }] });
+  bad([0, 1, 3, 4, 9, 10].map((n) => R26.windLevel(on(n))).join() !== '0,1,1,2,2,3', 'wind levels start at 1, 4 and 10');
+  bad(!R26.eclipse(on(0, 15)) || R26.eclipse(on(1, 15)) || R26.eclipse(on(0, 8)) || R26.eclipse({ today: T, calendar: [] }), 'eclipse: only a day at 0, and not in the morning fog');
+  const b = (name, extra) => ({ w: 50, repo: { name, ...extra } });
+  const idle = R26.idleRoofs([b('a', { days_since_push: 89 }), b('b', { days_since_push: 90 }), b('c', { days_since_push: 900 }), b('me', { profile: true, days_since_push: 200 }), b('d', {})]);
+  bad(idle.map((q) => q.b.repo.name + q.h).join() !== 'b3.5,c8', 'idle snow from 90 days, deeper with time, got ' + idle.map((q) => q.b.repo.name + q.h));
+  const top = R26.mostCommits([b('a', { total_commits: 40 }), b('b', { total_commits: 90 }), b('me', { profile: true, total_commits: 999 }), b('f', { fork: true, total_commits: 5000 })]);
+  bad(top?.b.repo.name !== 'b' || top.n !== 90 || !top.ever, 'spire: the most commits ever, not the profile or a fork');
+  // one repo's total is missing: go by the past year, and don't say "ever"
+  const part = R26.mostCommits([b('a', { total_commits: 40, day_counts: { [T]: 1 } }), b('b', { total_commits: null, day_counts: { [T]: 5 } })]);
+  bad(part?.b.repo.name !== 'b' || part.n !== 5 || part.ever, 'spire falls back to the past year');
+  bad(R26.mostCommits([b('a', {}), b('b', { total_commits: 0 })]) !== null, 'no commits, no spire');
+
+  const make = (n, hour) => {
+    const raw = demoRaw(T);
+    raw.repos.forEach((r, i) => { r.total_commits = [40, 12, 210, 33, 5, 60, 8][i]; });
+    raw.calendar.find((d) => d.date === T).count = n;
+    return { ...derive(raw, { todayISO: T }), hour };
+  };
+  const words = (svg) => svg.match(/<title[^>]*>([^<]*)/)?.[1] || '';
+  let spires = 0, eclipses = 0;
+  for (const [n, hour] of [[12, 15], [0, 15], [0, 8]]) {
+    const d = make(n, hour);
+    for (const t of THEMES) for (const width of [undefined, 420]) {
+      const svg = render(t, d, width ? { width } : {}), say = words(svg), at = `${t.name} ${width || 900} with ${n} today at ${hour}:00`, dry = t.weather === false;
+      const has = (k) => svg.includes(`class="${k}"`);
+      bad(has('wind') !== (n > 0 && !dry), `wind in ${at}`);
+      bad(has('drifts') === dry, `idle snow in ${at}`);
+      bad(has('eclipse') && (n > 0 || hour < 12 || dry), `eclipse in ${at}`);
+      // the words never mention a piece this picture leaves out
+      for (const [k, w] of [['wind', 'wind blows'], ['drifts', 'Snow piles up'], ['eclipse', 'sun is eclipsed'], ['spire', 'A spire tops']]) bad(has(k) !== say.includes(w), `${k} and its words disagree in ${at}`);
+      if (has('spire') && !width) spires++;
+      if (has('eclipse') && !width) eclipses++;
+    }
+  }
+  bad(spires < THEMES.length * 3 - 6, `spire in only ${spires}/${THEMES.length * 3}`);
+  bad(eclipses < 5, `eclipse in only ${eclipses} themes`);
+  // a private repo's spire never gives its name away
+  const pd = make(12, 15); pd.private_towers = [{ id: 'abc123def456', size_kb: 4000, stars: 0, open_issues: 0, days_since_push: 1, pushed_at: T + 'T09:00:00Z', created_at: '2025-03-01T00:00:00Z', day_counts: { [T]: 2 }, total_commits: 9999 }];
+  const ps = words(render(THEMES[0], pd));
+  bad(ps.includes('abc123def456') || (ps.includes('A spire') && !ps.includes('A spire tops a private repo')), 'private spire names nothing');
+  console.log(`round 26 checked: wind, idle snow, eclipse (${eclipses} themes), spire (${spires}/${THEMES.length * 3})`);
 }
 
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };

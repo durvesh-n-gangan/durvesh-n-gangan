@@ -138,7 +138,7 @@ export function layoutCity(data) {
   const size = clamp(Math.round(Number(data.city_size) || CITY_SIZE), 1, MAX_TOWERS);
   const towers = [
     ...(data.repos || []).map((r) => ({ key: 'pub:' + r.name, repo: r })),
-    ...(data.private_towers || []).map((p) => ({ key: 'priv:' + p.id, repo: { name: p.id, private: true, size_kb: p.size_kb, stars: p.stars, open_issues: p.open_issues, days_since_push: p.days_since_push, day_counts: p.day_counts, created_at: p.created_at, pushed_at: p.pushed_at, ci: p.ci ?? null } })),
+    ...(data.private_towers || []).map((p) => ({ key: 'priv:' + p.id, repo: { name: p.id, private: true, size_kb: p.size_kb, stars: p.stars, open_issues: p.open_issues, days_since_push: p.days_since_push, day_counts: p.day_counts, created_at: p.created_at, pushed_at: p.pushed_at, ci: p.ci ?? null, total_commits: p.total_commits ?? null } })),
   ];
   // Newest push first; ties go to the bigger repo, then a fixed order.
   const shown = towers.sort((a, b) => pushedAt(b.repo) - pushedAt(a.repo) || repoScore(b.repo) - repoScore(a.repo) || hash('pick:' + a.key) - hash('pick:' + b.key)).slice(0, size)
@@ -174,21 +174,25 @@ export function layoutCity(data) {
 
 // Alt text: the city in words, from counts only (never a private repo's
 // name), for screen readers and for the README image.
-export function describe(data, label) {
+// What a picture had room for (and its theme allows), so that its words never
+// mention a piece it doesn't show. Kept per data and theme for the README.
+let SCENE = {};
+const SCENES = new WeakMap();
+export function describe(data, label, scene = SCENES.get(data)?.get(label) || {}) {
   const n = layoutCity(data).length, total = data.total_repos ?? data.repo_count ?? n;
   const week = (data.calendar || []).slice(-7).filter((d) => d.count > 0).length;
   const plural = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
   return `${data.username}'s GitWorld${label ? ` (${label})` : ''}: an animated city drawn from their GitHub activity. ` +
     `${plural(n, 'building')} for the ${n === total ? '' : `${n} most recently pushed of `}${plural(total, 'repository', 'repositories')}. ` +
-    `${plural(data.contributions || 0, 'contribution')} in the last year, a ${data.streak || 0}-day streak, and contributions on ${week} of the last 7 days (${plural(week, 'streetlamp')} lit). ` +
+    `${plural(data.contributions || 0, 'contribution')} in the last year, a ${data.streak || 0}-day streak, and contributions on ${week} of the last 7 days (${plural((data.calendar || []).slice(-LAMP_XS.length).filter((d) => d.count > 0).length, 'streetlamp')} lit). ` +
     `${plural(data.issues || 0, 'open issue')}, ${plural(data.prs || 0, 'open pull request')}.` +
     ((data.calendar || []).find((d) => d.date === data.today)?.count ? '' : ' The lights are dimmed until the first contribution of the day.') +
-    extras(data);
+    extras(data, scene);
 }
 
 // The rest of what the city shows, in words: only the parts on screen today.
 // Private repos are counted, never named.
-function extras(data) {
+function extras(data, scene = {}) {
   const out = [], y = (data.today || '').slice(0, 4), todayN = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
   const plural = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
   const rec = data.today ? yearRecap(data) : null;
@@ -238,10 +242,10 @@ function extras(data) {
   if ((data.streak || 0) > 0) out.push(`A busker plays guitar, with ${plural(Math.min(data.streak, 10), 'coin')} in the case.`);
   const nr = newestRepo(city0);
   if (nr) out.push(`A kite flies from ${nr.repo.private ? 'a private repo' : nr.repo.name}, the newest repo.`);
-  const dz = drizzle(data);
+  const dz = scene.rain === false ? 0 : drizzle(data);
   if (dz) out.push(`A light rain falls after ${dz + 1} quiet days; the next contribution brings a rainbow.`);
   const cc = cloudCover(data);
-  out.push(cc === 5 ? 'The sky is overcast.' : cc ? `${plural(cc, 'cloud')} drift${cc === 1 ? 's' : ''} by; a busier week clears them.` : 'The sky is clear after a busy week.');
+  if (scene.weather !== false) out.push(cc === 5 ? 'The sky is overcast.' : cc ? `${plural(cc, 'cloud')} drift${cc === 1 ? 's' : ''} by; a busier week clears them.` : 'The sky is clear after a busy week.');
   const ic = iceCream(data);
   if (ic) out.push(`An ice-cream van with ${plural(ic.scoops, 'scoop')} on its cone parks on the street for last weekend's ${plural(ic.n, 'contribution')}.`);
   const sd = sameDayPairs(city0);
@@ -261,7 +265,14 @@ function extras(data) {
   const gd = oldButActive(city0, data.today);
   if (gd.length) out.push(`A rooftop garden grows on ${gd.length === 1 ? (gd[0].repo.private ? 'a private repo' : gd[0].repo.name) : `${gd.length} repos`} over a year old and still worked on.`);
   const od = oldestRepo(city0);
-  if (od && !ROSE_MISSED) out.push(`A stained-glass window shines on ${od.repo.private ? 'a private repo' : od.repo.name}, the oldest repo.`);
+  if (od && scene.rose !== false) out.push(`A stained-glass window shines on ${od.repo.private ? 'a private repo' : od.repo.name}, the oldest repo.`);
+  const wl = scene.weather === false ? 0 : windLevel(data);
+  if (wl) out.push(`${['', 'A breeze stirs', 'A wind blows through', 'A strong wind blows through'][wl]} the city for the ${plural(todayN, 'contribution')} today.`);
+  if (scene.eclipse) out.push('The sun is eclipsed until the first contribution of the day.');
+  const ir = scene.weather === false ? [] : idleRoofs(city0);
+  if (ir.length) out.push(`Snow piles up on the ${ir.length === 1 ? 'roof of a repo' : `roofs of ${ir.length} repos`} not pushed to for 90 days or more.`);
+  const mc = scene.spire === false ? null : mostCommits(city0);
+  if (mc) out.push(`A spire tops ${mc.b.repo.private ? 'a private repo' : mc.b.repo.name}, the repo with the most commits ${mc.ever ? 'ever' : 'in the past year'} (${mc.n}).`);
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   return out.length ? ' ' + out.join(' ') : '';
@@ -356,7 +367,8 @@ function drawFlowers(t, ctx) {
       [0, 72, 144, 216, 288].map((a) => E('circle', { cx: r1(x + 1.25 * Math.sin((a * Math.PI) / 180)), cy: r1(212.6 - h - 1.25 * Math.cos((a * Math.PI) / 180)), r: 1.05, fill: c })).join('') +
       E('circle', { cx: x, cy: r1(212.6 - h), r: 0.7, fill: c === '#ffd166' ? '#c8691c' : '#ffe08a' });
   });
-  return E('g', { class: 'flowers', 'data-flowers': n, 'data-days': days.length }, s);
+  const k = Math.tan((LEAN[ctx.wind || 0] * 2 * Math.PI) / 180); // they lean over in the wind
+  return E('g', { class: 'flowers', 'data-flowers': n, 'data-days': days.length }, ctx.wind ? E('g', { transform: `matrix(1 0 ${-k.toFixed(3)} 1 ${r1(212.6 * k)} 0)` }, s) : s);
 }
 
 // A flag waves on the roof of your most-starred public repo (your largest
@@ -377,7 +389,7 @@ function drawFlag(t, ctx) {
     mark(ctx, 'flag', tx - 8.4, ty, wx + 0.8, wy + 0.8);
     return E('g', { class: 'flag', 'data-stars': b.repo.stars, 'data-on': 'wall' },
       E('line', { x1: wx, y1: wy, x2: tx, y2: ty, stroke: pole, 'stroke-width': 0.8 }) + E('circle', { cx: wx, cy: wy, r: 0.8, fill: pole }) +
-      E('g', { style: 'transform-box:fill-box;transform-origin:right center;animation:wave 2.4s ease-in-out infinite' },
+      E('g', { style: `transform-box:fill-box;transform-origin:right center;animation:wave ${r1(2.4 - 0.55 * (ctx.wind || 0))}s ease-in-out infinite` },
         E('path', { d: `M${tx - 0.2} ${ty}h-8.2l1.6 2.6l-1.6 2.6h8.2z`, fill: cloth }) +
         E('path', { d: `M${tx - 0.2} ${r1(ty + 2.6)}h-6.6`, stroke: mixHex(cloth, '#000000', 0.3), 'stroke-width': 0.5 })));
   }
@@ -385,7 +397,7 @@ function drawFlag(t, ctx) {
   mark(ctx, 'flag', x - 0.6, top - 1, x + 8.6, base);
   return E('g', { class: 'flag', 'data-stars': b.repo.stars, 'data-on': 'roof' },
     E('line', { x1: x, y1: base, x2: x, y2: top, stroke: pole, 'stroke-width': 0.8 }) + E('circle', { cx: x, cy: top - 0.4, r: 0.6, fill: pole }) +
-    E('g', { style: 'transform-box:fill-box;transform-origin:left center;animation:wave 2.4s ease-in-out infinite' },
+    E('g', { style: `transform-box:fill-box;transform-origin:left center;animation:wave ${r1(2.4 - 0.55 * (ctx.wind || 0))}s ease-in-out infinite` },
       E('path', { d: `M${x + 0.4} ${top + 0.2}h8.2l-1.6 2.6l1.6 2.6h-8.2z`, fill: cloth }) +
       E('path', { d: `M${x + 0.4} ${top + 2.8}h6.6`, stroke: mixHex(cloth, '#000000', 0.3), 'stroke-width': 0.5 })));
 }
@@ -428,6 +440,7 @@ function drawCrossing(t, ctx) {
 const WHEEL_SLOT = '<g class="wheel-slot"/>';
 const BLIMP_SLOT = '<g class="blimp-slot"/>';
 const KITE_SLOT = '<g class="kite-slot"/>';
+const SPIRE_SLOT = '<g class="spire-slot"/>';
 // The spot behind the city where the skyline is lowest, for something
 // `half` wide that rises `up` above the roofs: clear of name signs, the sun
 // or moon, and anything already placed there.
@@ -1331,7 +1344,7 @@ function drawLaundry(t, ctx, low) {
       E('path', { d: `M${x0} ${r1(y - 1)}v2M${x1} ${r1(y - 1)}v2`, stroke: line, 'stroke-width': 0.8 });
     for (let m = 0; m < n; m++) {
       const u = (m + 0.5) / n, sx0 = r1(x0 + 1.5 + u * (span - 3)), sy = r1(y + 4 * u * (1 - u) * 1.5 + 0.2), c = cols[(k + m) % cols.length];
-      g += E('path', { d: `M${r1(sx0 - 1.9)} ${sy}h3.8l1 1.4-0.9 0.6-0.5-0.5v3.4h-3l0-3.4-0.5 0.5-0.9-0.6z`, fill: c, class: 'fb', style: `transform-origin:50% 0;animation:sway ${r1(2.2 + m * 0.3)}s ease-in-out infinite;animation-delay:-${r1(m * 0.5)}s` });
+      g += E('path', { d: `M${r1(sx0 - 1.9)} ${sy}h3.8l1 1.4-0.9 0.6-0.5-0.5v3.4h-3l0-3.4-0.5 0.5-0.9-0.6z`, fill: c, class: 'fb', style: `transform-origin:50% 0;animation:${ctx.wind ? 'flutter' : 'sway'} ${r1((2.2 + m * 0.3) * (1 - 0.2 * (ctx.wind || 0)))}s ease-in-out infinite;animation-delay:-${r1(m * 0.5)}s` });
     }
     mark(ctx, 'laundry', x0, y - 1, x1, y + 7);
     s += g; k += n;
@@ -1480,7 +1493,6 @@ function drawGardens(t, ctx) {
 }
 
 // A round stained-glass window high on your oldest repo (by creation date).
-let ROSE_MISSED = false; // no room for it in this render (the alt text then leaves it out)
 export function oldestRepo(city) {
   return city.filter((b) => b.repo && !b.repo.profile && !b.small && b.w >= 24 && b.repo.created_at).sort((a, c) => Date.parse(a.repo.created_at) - Date.parse(c.repo.created_at))[0] || null;
 }
@@ -1495,7 +1507,7 @@ function drawRose(t, ctx, low) {
   const keep = [...(ctx.placed || []), ...(ctx.keepOut || []), ...LAMP_XS.map(sx).map((x) => ({ x0: x - 5, x1: x + 5, y0: 168, y1: 222 })), ...banners];
   let cy = null;
   for (let y = r1(b.y + 9 + r); y + r <= 184 && cy == null; y = r1(y + 2)) if (!keep.some((q) => q.x1 > cx - r - 1 && q.x0 < cx + r + 1 && q.y1 > y - r - 1 && q.y0 < y + r + 1)) cy = y;
-  if (cy == null) { ROSE_MISSED = true; return ''; }
+  if (cy == null) { SCENE.rose = false; return ''; }
   const cols = t.crisp ? t.win : ['#e03131', '#1c7ed6', '#f59f00', '#2f9e44', '#9c36b5', '#1c7ed6', '#f59f00', '#e03131'], lead = mixHex(b.fill, '#000000', 0.55);
   let s = t.mode !== 'light' && !t.crisp ? E('circle', { cx, cy, r: r1(r + 2.5), fill: '#ffd8a8', opacity: 0.16 }) : '';
   s += E('circle', { cx, cy, r: r1(r + 0.8), fill: lead });
@@ -1506,6 +1518,92 @@ function drawRose(t, ctx, low) {
   s += E('circle', { cx, cy, r: r1(r * 0.4), fill: t.crisp ? t.win[0] : '#ffd43b', stroke: lead, 'stroke-width': 0.45 }) + E('circle', { cx, cy, r: r1(r * 0.14), fill: lead });
   mark(ctx, 'rose window', cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1);
   return E('g', { class: 'rose', 'data-repo': b.repo.private ? 'private' : b.repo.name }, s);
+}
+
+// Wind that picks up with today's contributions: none before the first, a
+// breeze from 1, a wind from 4 and a strong wind from 10. Trees lean, flags
+// beat faster, washing and flowers bend, and gusts cross the sky.
+export function windLevel(data) {
+  const n = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
+  return n >= 10 ? 3 : n >= 4 ? 2 : n >= 1 ? 1 : 0;
+}
+const LEAN = [0, 5, 9, 14]; // degrees at each level
+function drawGusts(t, ctx) {
+  const lv = ctx.wind;
+  if (!lv) return '';
+  const R = rng(hash('wind:' + ctx.data.username)), color = t.crisp ? t.dwin || t.win[0] : t.mode === 'light' ? '#6f8fb5' : '#dbe7ff', n = lv * 2, dur = 13 - lv * 2.5;
+  ctx.css.push(`@keyframes gust{0%{transform:translateX(-110px);opacity:0}12%,80%{opacity:1}100%{transform:translateX(${W + 40}px);opacity:0}}`);
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const y = r1(40 + ((i + R() * 0.8) / n) * 78), len = r1(34 + R() * 26), up = i % 2 ? 1 : -1;
+    s += E('path', { d: `M0 ${y}h${len}q8 0 8 ${5 * up}t-6 ${3 * up}t-3 ${-4 * up}M${r1(len * 0.3)} ${r1(y + 5 * -up)}h${r1(len * 0.55)}`, style: anim('gust', dur + R() * 3, { delay: ((i + R() * 0.5) / n) * dur }) });
+  }
+  return E('g', { class: 'wind', 'data-level': lv, fill: 'none', stroke: color, 'stroke-width': 1, 'stroke-linecap': 'round', opacity: t.mode === 'light' ? 0.6 : 0.42 }, s);
+}
+
+// Snow piles up on the roof of each repo you haven't pushed to for 90 days,
+// deeper the longer it's left (up to about a year), with icicles.
+export function idleRoofs(city) {
+  return city.filter((b) => b.repo && !b.repo.profile && !b.small && b.w >= 16 && b.repo.days_since_push != null && b.repo.days_since_push >= 90)
+    .map((b) => ({ b, h: r1(clamp(3.5 + (b.repo.days_since_push - 90) / 60, 3.5, 8)) }));
+}
+function drawIdleSnow(t, ctx) {
+  const list = t.weather === false ? [] : idleRoofs(ctx.city || []);
+  if (!list.length) return '';
+  const snow = t.crisp ? t.win[0] : '#f7faff', shade = t.crisp ? t.dwin || '#000000' : '#b7c8e0';
+  const s = list.map(({ b, h }) => {
+    const R = rng(hash('drift:' + b.repo.name)), x0 = r1(b.x - 1.5), x1 = r1(b.x + b.w + 1.5), y = r1(b.y + 1.5), n = Math.max(2, Math.round(b.w / 14)), sw = (x1 - x0) / n;
+    let d = `M${x0} ${y}`;
+    for (let i = 0; i < n; i++) {
+      const top = r1(y - (h + 1.5) * (0.75 + R() * 0.45)), a = x0 + i * sw;
+      d += `C${r1(a + sw * 0.1)} ${top} ${r1(a + sw * 0.9)} ${top} ${r1(a + sw)} ${r1(i === n - 1 ? y : y - h * 0.55)}`;
+    }
+    // icicles along the eave, clear of the house number on the left
+    let ice = '';
+    for (let x = b.x + 24; x < b.x + b.w - 3; x += 5 + R() * 5) ice += `M${r1(x)} ${y}h1.8l-0.9 ${r1(2 + R() * 2.6)}z`;
+    return E('path', { d: d + 'z', fill: snow, stroke: shade, 'stroke-width': 0.4 }) + (ice ? E('path', { d: ice, fill: t.crisp ? snow : '#dcebff', stroke: shade, 'stroke-width': 0.2 }) : '');
+  }).join('');
+  return E('g', { class: 'drifts', 'data-n': list.length }, s);
+}
+
+// A solar eclipse on a day without contributions, once the morning fog has
+// lifted (from noon); your first contribution brings the sun back. Drawn by
+// the sun itself, in themes that have one.
+export function eclipse(data) {
+  return !!(data.calendar || []).length && windLevel(data) === 0 && !foggy(data);
+}
+
+// A spire on the repo with the most commits ever (all of them, on its main
+// branch). If the totals couldn't be read, the past year's commits decide.
+export function mostCommits(city) {
+  const all = city.filter((b) => b.repo && !b.repo.profile && !b.repo.fork && !b.small && b.w >= 20);
+  const year = (b) => Object.values(b.repo.day_counts || {}).reduce((a, c) => a + c, 0);
+  // "ever" only when no repo with commits is missing its total
+  const known = all.some((b) => b.repo.total_commits != null) && all.every((b) => b.repo.total_commits != null || !year(b));
+  const best = all.map((b) => ({ b, n: known ? b.repo.total_commits || 0 : year(b) })).sort((a, c) => c.n - a.n)[0];
+  return best && best.n > 0 ? { ...best, ever: known } : null;
+}
+function drawSpire(t, ctx) {
+  const top = mostCommits(ctx.city || []);
+  SCENE.spire = false;
+  if (!top) return '';
+  const { b, n } = top, base = r1(b.y - 1), keep = [...(ctx.placed || []), ...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || []), ...(ctx.lightBoxes || [])];
+  let at = null;
+  for (let h = 30; h >= 13 && !at; h -= 1) for (const f of [0.8, 0.7, 0.62, 0.9, 0.3, 0.38, 0.2, 0.1]) {
+    const x = r1(b.x + b.w * f);
+    if (x - 4 < b.x || x + 4 > b.x + b.w || keep.some((q) => q.x1 > x - 4.5 && q.x0 < x + 4.5 && q.y1 > base - h - 1 && q.y0 < base - 0.5)) continue;
+    at = { x, h }; break;
+  }
+  if (!at) return '';
+  SCENE.spire = true;
+  const { x, h } = at, steel = t.crisp ? t.dwin || t.win[0] : t.mode === 'light' ? '#8c97a6' : '#c3ccd8', lite = t.crisp ? t.win[0] : mixHex(steel, '#ffffff', 0.5), dark = t.crisp ? steel : mixHex(steel, '#000000', 0.35), gold = t.crisp ? t.win[0] : '#f2c14e';
+  const y1 = r1(base - h * 0.2), y2 = r1(base - h * 0.38), tip = r1(base - h + 1.6);
+  mark(ctx, 'spire', x - 4, base - h, x + 4, base);
+  return E('g', { class: 'spire', 'data-commits': n, 'data-ever': top.ever ? 1 : 0 },
+    E('path', { d: `M${r1(x - 4)} ${base}V${y1}h8V${base}zM${r1(x - 2.6)} ${y1}V${y2}h5.2V${y1}z`, fill: steel }) +
+    E('path', { d: `M${r1(x - 1.8)} ${y2}L${x} ${tip}L${r1(x + 1.8)} ${y2}z`, fill: lite }) + E('path', { d: `M${x} ${y2}V${tip}L${r1(x + 1.8)} ${y2}z`, fill: dark }) +
+    E('path', { d: `M${r1(x - 4.4)} ${y1}h8.8M${r1(x - 3)} ${y2}h6`, stroke: gold, 'stroke-width': 0.9 }) +
+    E('circle', { cx: x, cy: tip, r: 1.3, fill: gold, class: 'tw', style: 'animation-duration:2.8s' }));
 }
 
 // Joggers run along the pavement while your streak lasts: one for a streak
@@ -2068,8 +2166,9 @@ export function render(themeIn, data, opts = {}) {
   try { return draw(themeIn, opts.width ? { ...data, width: W } : data); } finally { W = view.W = 900; }
 }
 function draw(themeIn, data) {
-  lastLayout = []; ROSE_MISSED = false;
+  lastLayout = [];
   const t = resolveTheme(themeIn);
+  SCENE = { weather: t.weather !== false, rain: !ownWeather(t) };
   const R = rng(hash(data.username + ':' + t.name));
   GOAL_ON = !!weekProgress(data);
   const city = layoutCity(data).map((b) => ({ ...b }));
@@ -2077,6 +2176,10 @@ function draw(themeIn, data) {
   const css0 = W === 900 ? [] : [`@keyframes tram{from{transform:translateX(${W + 20}px)}to{transform:translateX(-200px)}}`, `@keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(${W + 260}px)}}`, `@keyframes carL{from{transform:translateX(-80px)}to{transform:translateX(${W + 80}px)}}`, `@keyframes carR{from{transform:translateX(${W + 80}px)}to{transform:translateX(-80px)}}`];
   const ctx = { t, R, data, city, windows: [], defs: [], css: css0, skyAt: (y) => t.sky[clamp(Math.floor((y / GY) * t.sky.length), 0, t.sky.length - 1)] };
   ctx.streakBlimp = streakText(data);
+  ctx.wind = t.weather === false ? 0 : windLevel(data);
+  ctx.spireOn = mostCommits(ctx.city || [])?.b;
+  ctx.eclipse = t.weather !== false && eclipse(data);
+  if (ctx.wind) { const a = LEAN[ctx.wind]; ctx.css.push(`@keyframes bend{0%,100%{transform:skewX(-${a}deg)}50%{transform:skewX(-${r1(a * 0.4)}deg)}}@keyframes flutter{0%,100%{transform:rotate(-${a * 2}deg)}50%{transform:rotate(-${r1(a * 0.7)}deg)}}`); }
   const feats = t.features.map((f) => (Array.isArray(f) ? { name: f[0], opts: f[1] || {} } : { name: f, opts: {} }));
   // Data events every theme shows unless it switches them off.
   const on = (e) => t.events !== false && t.events?.[e] !== false;
@@ -2143,7 +2246,7 @@ function draw(themeIn, data) {
   // enlarged, so their edges never show).
   const drift = (name, dur, inner) => (inner ? E('g', { class: 'drift', style: `transform-box:fill-box;transform-origin:50% 100%;animation:${name} ${dur}s ease-in-out infinite alternate` }, inner) : '');
   if (on('hills')) p.push(drift('paraA', 60, FEATURES.hills.draw(ctx)));
-  p.push(layer('sky'), drawRainbow(t, ctx), drawWeatherClouds(t, ctx, feats.find((f) => f.name === 'clouds')?.opts));
+  p.push(layer('sky'), drawRainbow(t, ctx), drawWeatherClouds(t, ctx, feats.find((f) => f.name === 'clouds')?.opts), drawGusts(t, ctx));
 
   // far skyline (same shape in every theme), with a fainter, taller layer
   // behind it and a haze over the horizon in rich themes
@@ -2363,7 +2466,7 @@ function draw(themeIn, data) {
     ctx.defs.push(E('filter', { id: 'wglow', x: -0.1, y: -0.1, width: 1.2, height: 1.2 }, E('feGaussianBlur', { stdDeviation: 2.2 })));
     p.push(E('g', { filter: 'url(#wglow)', opacity: 0.75 }, glowPaths));
   }
-  p.push(LETTER_SLOT, KITE_SLOT, layer('mid'), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11), drawScaffold(t, ctx, plaqueTop + 11), drawLaundry(t, ctx, plaqueTop + 11), drawRose(t, ctx, plaqueTop + 11), drawGardens(t, ctx), drawFog(t, ctx));
+  p.push(LETTER_SLOT, KITE_SLOT, layer('mid'), drawIdleSnow(t, ctx), drawCleaner(t, ctx, plaqueTop - 3), drawElevator(t, ctx, plaqueTop + 11), drawScaffold(t, ctx, plaqueTop + 11), drawLaundry(t, ctx, plaqueTop + 11), drawRose(t, ctx, plaqueTop + 11), drawGardens(t, ctx), drawFog(t, ctx));
 
   // ground, street, traffic
   p.push(GROUNDS[t.ground.type](ctx, t.ground));
@@ -2392,15 +2495,19 @@ function draw(themeIn, data) {
   const blimp = drawBlimp(t, ctx), bsi = p.indexOf(BLIMP_SLOT);
   // a flying blimp goes in behind the city; one bobbing in place stays in front
   if (ctx.blimpLane) p[bsi] = blimp; else p[bsi] = '';
-  p.push(sb.panels, ctx.blimpLane ? '' : blimp, drawComet(t, ctx), drawBirthFireworks(t, ctx));
-  p[p.indexOf(KITE_SLOT)] = drawLights(t, ctx) + drawKite(t, ctx);
+  p.push(sb.panels, ctx.blimpLane ? '' : blimp, SPIRE_SLOT, drawComet(t, ctx), drawBirthFireworks(t, ctx));
+  const lights = drawLights(t, ctx);
+  p[p.indexOf(SPIRE_SLOT)] = drawSpire(t, ctx);
+  p[p.indexOf(KITE_SLOT)] = lights + drawKite(t, ctx);
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 
   // labels
   p.push(L.svg, Rp.svg, layer('ui'));
 
-  const title = describe(data, t.label);
+  SCENE.eclipse = !!ctx.eclipsed;
+  if (W === 900) { if (!SCENES.has(data)) SCENES.set(data, new Map()); SCENES.get(data).set(t.label, SCENE); }
+  const title = describe(data, t.label, SCENE);
   // tidy long decimals (from sums like 0.1 + 0.2) inside tags and the styles
   const tidy = (str) => str.replace(/(-?\d+\.\d\d)\d+/g, (m) => String(Math.round(+m * 100) / 100));
   const body = p.join('').replace(/<[^>]+>/g, tidy), css = tidy(CSS + ctx.css.join(''));
