@@ -60,6 +60,10 @@
   .card span { display: block; padding: 6px 2px 2px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .empty { color: var(--muted); padding: 18px 2px; }
   .note { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .anyone { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 22px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .anyone label { font-weight: 600; margin-right: auto; }
+  .anyone input { font: inherit; width: 220px; max-width: 100%; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .anyone input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
   .use { font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: #238636; border: 1px solid rgba(240,246,252,0.1); border-radius: 6px; padding: 5px 14px; cursor: pointer; }
   .use:hover { background: #2ea043; }
   .use:disabled { opacity: 0.6; cursor: default; }
@@ -106,7 +110,7 @@
   @keyframes pick { 50% { box-shadow: 0 0 0 5px rgba(88, 166, 255, 0.35); } }
   @media (prefers-reduced-motion: reduce) { .hot .sel { animation: none; } }
   .tlLabel { min-width: 84px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-  @media (max-width: 600px) { .tlLabel { min-width: 0; } .find label { flex: 1; min-width: 150px; } .find input { width: 100%; max-width: none; } .found:empty { flex: 0 0 0; } .keys { display: none; } .card { flex-basis: 150px; } .search { margin-left: 0; width: 100%; } .search input { width: 100%; max-width: none; } }
+  @media (max-width: 600px) { .anyone label { width: 100%; } .anyone input { flex: 1; min-width: 150px; } .tlLabel { min-width: 0; } .find label { flex: 1; min-width: 150px; } .find input { width: 100%; max-width: none; } .found:empty { flex: 0 0 0; } .keys { display: none; } .card { flex-basis: 150px; } .search { margin-left: 0; width: 100%; } .search input { width: 100%; max-width: none; } }
 </style>
 <link rel="stylesheet" href="gitworld/page/extras.css">
 </head>
@@ -163,6 +167,12 @@
   <div class="strip" id="strip" role="group" aria-label="Themes"></div>
   <div class="note" id="visitorNote">Trying a theme here changes nothing on the profile. It's just for you, and resets when you leave.</div>
 
+  <form class="anyone" id="anyone" action="city.html">
+    <label for="anyUser" data-t>See any GitHub user as a city</label>
+    <input id="anyUser" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="octocat">
+    <button class="copy" data-t>Show city</button>
+  </form>
+
   <footer>
     <button class="link" id="ownerToggle">I'm the owner</button>
     <div class="owner" id="ownerPanel" hidden>
@@ -198,6 +208,8 @@
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = T(e.textContent);
   for (const id of ['prev', 'next']) { $(id).title = T($(id).title); $(id).setAttribute('aria-label', $(id).title); }
   for (const id of ['find', 'q']) { $(id).placeholder = T($(id).placeholder); }
+  // Someone else's city has a page of its own (city.html).
+  $('anyone').onsubmit = (e) => { e.preventDefault(); const u = $('anyUser').value.trim(); location.href = 'city.html' + (u ? '#user=' + encodeURIComponent(u) : ''); };
   fetch('assets/gitworld/themes.json', { cache: 'no-store' }).then((r) => r.json()).then((info) => {
     const themes = info.themes;
     // The live theme has a dawn, a day, a dusk and a night. The page goes by

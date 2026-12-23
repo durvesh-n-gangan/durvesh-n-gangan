@@ -26,9 +26,9 @@ export function clashes(L) {
 const ME = fileURLToPath(import.meta.url);
 
 // Starts the checks in `n` processes; resolves to what each one said.
-export function startPieceChecks(n = 4) {
+export function startPieceChecks(n = 4, file = ME) {
   return Promise.all(Array.from({ length: n }, (_, i) => new Promise((ok) => {
-    const p = spawn(process.execPath, [ME, `${i}/${n}`]);
+    const p = spawn(process.execPath, [file, `${i}/${n}`]);
     let out = '', err = '';
     p.stdout.on('data', (b) => { out += b; });
     p.stderr.on('data', (b) => { err += b; });

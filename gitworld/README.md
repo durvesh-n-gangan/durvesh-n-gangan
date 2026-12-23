@@ -5,6 +5,10 @@ Everything is one script: `generate.mjs` plus the files in `src/`. No packages t
 
 ## Set up (once)
 
+**The short way:** open the [city page for any GitHub user](https://durvesh-n-gangan.github.io/durvesh-n-gangan/city.html), type your username and follow the four steps under the picture. You add one file (`page/starter.yml`, filled in for you); its first run copies this folder and the two pages into your profile repo, writes a config and adds the picture to the top of your README (`setup.mjs`).
+
+**By hand:**
+
 1. On GitHub, create a public repo named exactly like your username (for example `octocat/octocat`). GitHub shows its `README.md` on your profile.
 2. Put this whole folder in that repo.
 3. In `gitworld.config.json`, set `"username"` to your GitHub username.
@@ -56,6 +60,12 @@ Clicking the city opens its page on GitHub Pages (`index.html` in this repo). On
 These tools live in `page/` (`extras.js`, `extras.css`, and `words.js` with the translations).
 
 The workflow writes what the page needs next to the images: `city.json` (where each building stands, with details for public repos only, plus the names of public repos not on the street, for the search) and `timelapse/` (one image per month).
+
+## A city for any GitHub user
+
+`city.html` draws a city for any username, right in the visitor's browser, with the same code (`page/anyone.js`, `src/public.mjs`). It asks GitHub's public API, without a key, for the person's public repos and the public activity GitHub still lists (30 days at most). GitHub allows about 20 such cities an hour per visitor.
+
+Private repos, the yearly contributions, the streak and open issues can't be read that way. Every piece that needs them stays away instead of showing a wrong zero (`PUBLIC_OFF` in `src/render.mjs`), and the picture says "public repos". A push counts as one action, because GitHub no longer says how many commits it held, and windows light up from the ground by how recent the last push is. The address holds the view: `city.html#user=octocat&theme=noir`.
 
 ## Cards, badge and street strip
 

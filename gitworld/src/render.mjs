@@ -191,6 +191,9 @@ export function describe(data, label, scene = SCENES.get(data)?.get(label) || {}
   const n = layoutCity(data).length, total = data.total_repos ?? data.repo_count ?? n;
   const week = (data.calendar || []).slice(-7).filter((d) => d.count > 0).length;
   const plural = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
+  if (data.public_only) return `${data.username}'s GitWorld${label ? ` (${label})` : ''}: an animated city drawn from their public GitHub repositories. ` +
+    (n ? `${plural(n, 'building')} for the ${n === total ? '' : `${n} most recently pushed of `}${plural(total, 'public repository', 'public repositories')}. ` : 'No public repositories yet, so no buildings. ') +
+    'Private repositories and yearly contributions are not included.';
   return `${data.username}'s GitWorld${label ? ` (${label})` : ''}: an animated city drawn from their GitHub activity. ` +
     `${plural(n, 'building')} for the ${n === total ? '' : `${n} most recently pushed of `}${plural(total, 'repository', 'repositories')}. ` +
     `${plural(data.contributions || 0, 'contribution')} in the last year, a ${data.streak || 0}-day streak, and contributions on ${week} of the last 7 days (${plural((data.calendar || []).slice(-LAMP_XS.length).filter((d) => d.count > 0).length, 'streetlamp')} lit). ` +
@@ -558,7 +561,7 @@ function drawGoal(t, ctx) {
 // clear of name signs and their rods; with none, it's left out.
 const BANNER_SLOT = '<g class="banner-slot"/>';
 export function yearRecap(data) {
-  if (!(data.today || '').endsWith('-12-31')) return null;
+  if (data.public_only || !(data.today || '').endsWith('-12-31')) return null;
   const y = data.today.slice(0, 4);
   const total = (data.calendar || []).filter((d) => d.date.startsWith(y)).reduce((a, d) => a + (d.count || 0), 0);
   const all = [...(data.repos || []), ...(data.private_towers || [])].filter((r) => !r.fork && !r.profile);
@@ -663,6 +666,7 @@ export function bestStreak(data) {
   return best;
 }
 export function streakText(data) {
+  if (data.public_only) return null;
   const best = bestStreak(data), now = data.streak || 0;
   return best || now ? { now, best: Math.max(best, now), text: now ? `streak ${now} · best ${Math.max(best, now)}` : `best streak ${best}` } : null;
 }
@@ -1198,6 +1202,7 @@ function drawKite(t, ctx) {
 // without a contribution). Your next contribution stops it, and the rainbow
 // for a quiet spell comes out instead. Returns the quiet days before today.
 export function drizzle(data) {
+  if (data.public_only) return 0;
   const cal = data.calendar || [], i = cal.findIndex((d) => d.date === data.today);
   if (i < 0 || cal[i].count > 0) return 0;
   let k = 0;
@@ -1220,6 +1225,7 @@ function drawDrizzle(t, ctx) {
 // the last 7 days. On a rainy day the sky is overcast (5 darker clouds).
 // Themes with clouds of their own draw these instead, in their own style.
 export function cloudCover(data) {
+  if (data.public_only) return 2; // just weather
   if (drizzle(data)) return 5;
   const n = fountainWeek(data);
   return n >= 28 ? 0 : n >= 14 ? 1 : n >= 7 ? 2 : n >= 1 ? 3 : 4;
@@ -1617,7 +1623,7 @@ function drawIdleSnow(t, ctx) {
 // lifted (from noon); your first contribution brings the sun back. Drawn by
 // the sun itself, in themes that have one.
 export function eclipse(data) {
-  return !!(data.calendar || []).length && windLevel(data) === 0 && !foggy(data);
+  return !data.public_only && !!(data.calendar || []).length && windLevel(data) === 0 && !foggy(data);
 }
 
 // A spire on the repo with the most commits ever (all of them, on its main
@@ -1773,7 +1779,7 @@ function drawRibbons(t, ctx) {
 // until your first contribution of the day.
 export function watchman(data) {
   const n = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
-  return data.hour != null && data.hour >= 18 && n === 0;
+  return !data.public_only && data.hour != null && data.hour >= 18 && n === 0;
 }
 function drawWatchman(t, ctx) {
   SCENE.watch = watchman(ctx.data) && !!t.hero;
@@ -1893,7 +1899,13 @@ const HELP = { get W() { return W; }, GY, streetSpot, lowSpot, claimBack, roofX,
 // today) take turns, one group a day, so each has room to be seen. Something
 // with news stays whatever the day: a new star, or open issues. "street": "full" in the config shows everyone every day.
 const SHIFTS = [['gate', 'fountain', 'newspaper', 'pets'], ['busstop', 'monument', 'busker', 'bins', 'mascot']];
+// A city drawn from public data only (src/public.mjs) doesn't know the year's
+// contributions, the streak, open issues or whether today was really quiet.
+// Every piece that would say something about those stays away.
+export const PUBLIC_OFF = ['newspaper', 'bins', 'monument', 'busker', 'meter', 'town', 'lighthouse', 'hills', 'heatmap', 'contribLegend',
+  'plane', 'meteors', 'arch', 'sunrise', 'party', 'hero', 'tumble', 'records', 'patch', 'puddles'];
 export function offDuty(data) {
+  if (data.public_only) return new Set([...PUBLIC_OFF, ...(data.today ? SHIFTS[(Math.round(Date.parse(data.today) / 864e5) + 1) % 2] : [])]);
   if (data.street !== 'calm' || !data.today) return new Set();
   const off = new Set(SHIFTS[(Math.round(Date.parse(data.today) / 864e5) + 1) % 2]);
   if (data.new_star_days != null && data.new_star_days <= 14) off.delete('newspaper');
@@ -2270,7 +2282,9 @@ export function nextMilestone(data) {
   return { total, next, left: next - total };
 }
 function drawCountdown(t, ctx) {
-  const { next, left } = nextMilestone(ctx.data), ny = newYear(ctx.data), text = ny ? ny.text : `${left} to ${next}`, bw = r1(text.length * 2.7 + 5), bh = 8.5, y0 = 179;
+  const ny = newYear(ctx.data);
+  if (ctx.data.public_only && !ny) return '';
+  const { next, left } = nextMilestone(ctx.data), text = ny ? ny.text : `${left} to ${next}`, bw = r1(text.length * 2.7 + 5), bh = 8.5, y0 = 179;
   const others = (x) => (ctx.placed || []).filter((q) => !(q.kind === 'lamp' && Math.abs((q.x0 + q.x1) / 2 - x) < 1));
   let at = null;
   for (const i of [1, 4, 3, 2, 5, 0]) {
@@ -2380,7 +2394,7 @@ function drawElevator(t, ctx, low) {
 // in the morning (before noon, your time).
 export function foggy(data) {
   const n = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
-  return data.hour != null && data.hour < 12 && n === 0;
+  return !data.public_only && data.hour != null && data.hour < 12 && n === 0;
 }
 function drawFog(t, ctx) {
   if (!foggy(ctx.data)) return '';
@@ -2665,11 +2679,11 @@ function draw(themeIn, data) {
   // (not over a sky that follows the time of day: that one stays true to the clock)
   ctx.eclipse = t.weather !== false && !t.phase && eclipse(data);
   if (ctx.wind) { const a = LEAN[ctx.wind]; ctx.css.push(`@keyframes bend{0%,100%{transform:skewX(-${a}deg)}50%{transform:skewX(-${r1(a * 0.4)}deg)}}@keyframes flutter{0%,100%{transform:rotate(-${a * 2}deg)}50%{transform:rotate(-${r1(a * 0.7)}deg)}}`); }
-  const feats = t.features.map((f) => (Array.isArray(f) ? { name: f[0], opts: f[1] || {} } : { name: f, opts: {} }));
+  const feats = t.features.map((f) => (Array.isArray(f) ? { name: f[0], opts: f[1] || {} } : { name: f, opts: {} })).filter((f) => !data.public_only || !ctx.off.has(f.name));
   // Data events every theme shows unless it switches them off.
   const on = (e) => t.events !== false && t.events?.[e] !== false;
   for (const e of EVENTS) if (on(e)) feats.push({ name: e, opts: {} });
-  ctx.heatOn = feats.some((f) => f.name === 'heatmap');
+  ctx.heatOn = !ctx.off.has('heatmap') && feats.some((f) => f.name === 'heatmap');
   // (Smoking chimneys mean commits today in every theme: see drawChimneys.)
   // (A theme's own clouds still draw, so the random stream stays the same,
   // but the weather clouds below take their place.)
@@ -2681,9 +2695,10 @@ function draw(themeIn, data) {
   // On a narrow city the labels get shorter until both fit: first the
   // left one, then the right one falls back to the streak.
   const fits = (l, r) => 10 + textW(l) + 16 + 8 + textW(r) + 16 + 10 <= W;
-  const lefts = [t.left, '{user} · {contributions} contributions', '{contributions} contributions'].map((x) => fmt(x, data));
-  const rights = [t.right, '{streak}d streak'].map((x) => fmt(x, data));
-  const [lt, rt] = rights.flatMap((r) => lefts.map((l) => [l, r])).find(([l, r]) => fits(l, r)) || [lefts[2], rights[1]];
+  // (a public-only city says so, whatever the theme's own labels are)
+  const lefts = (data.public_only ? ["{user}'s gitworld", '{user}', data.username.slice(0, 16) + '…'] : [t.left, '{user} · {contributions} contributions', '{contributions} contributions']).map((x) => fmt(x, data));
+  const rights = (data.public_only ? [`{repos} public repo${data.total_repos === 1 ? '' : 's'}`] : [t.right, '{streak}d streak']).map((x) => fmt(x, data));
+  const [lt, rt] = rights.flatMap((r) => lefts.map((l) => [l, r])).find(([l, r]) => fits(l, r)) || [lefts[2], rights.at(-1)];
   const rw = textW(rt) + 16;
   const L = pill(10, TOP + 8, lt, t.pill.bg, t.pill.fg);
   const Rp = pill(W - rw - 10, TOP + 8, rt, t.pill.bg, t.pill.fg);
@@ -2733,7 +2748,7 @@ function draw(themeIn, data) {
   // The hills and the far skyline drift slowly from side to side (a little
   // enlarged, so their edges never show).
   const drift = (name, dur, inner) => (inner ? E('g', { class: 'drift', style: `transform-box:fill-box;transform-origin:50% 100%;animation:${name} ${dur}s ease-in-out infinite alternate` }, inner) : '');
-  if (on('hills')) p.push(drift('paraA', 60, FEATURES.hills.draw(ctx)));
+  if (on('hills') && !ctx.off.has('hills')) p.push(drift('paraA', 60, FEATURES.hills.draw(ctx)));
   p.push(drawStreakAurora(t, ctx), layer('sky'), drawRainbow(t, ctx), drawWeatherClouds(t, ctx, feats.find((f) => f.name === 'clouds')?.opts), drawGlow(t, ctx), STAR_SLOT, drawGusts(t, ctx));
 
   // far skyline (same shape in every theme), with a fainter, taller layer
@@ -2775,7 +2790,7 @@ function draw(themeIn, data) {
   // The city sleeps until your first contribution of the day: lit windows
   // stay dimmed and don't glow; once you contribute, every light comes on.
   const todayN = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
-  const asleep = (ctx.asleep = on('lights') && todayN === 0);
+  const asleep = (ctx.asleep = on('lights') && !data.public_only && todayN === 0);
   // the plaque hangs above the street lamps' heads, and above the street
   // banners on days they're up
   const plaqueTop = yearRecap(data) || todayN >= 10 ? 133 : 155, missed = missedRepo(city, plaqueTop);
@@ -2969,7 +2984,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawPieces(t, ctx, 'street'), drawChai(t, ctx), drawCountdown(t, ctx), drawTown(t, ctx), duty('newspaper', drawNewspaper), duty('fountain', drawFountain), duty('busker', drawBusker), drawSnowman(t, ctx), drawIceCream(t, ctx), duty('busstop', drawBusStop), duty('bins', drawBins), drawParcels(t, ctx), drawCricket(t, ctx), duty('monument', drawMonument), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawPieces(t, ctx, 'moving'), drawGuests(t, ctx, W), drawCyclists(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), duty('meter', drawMeter), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawPieces(t, ctx, 'street'), drawChai(t, ctx), drawCountdown(t, ctx), duty('town', drawTown), duty('newspaper', drawNewspaper), duty('fountain', drawFountain), duty('busker', drawBusker), drawSnowman(t, ctx), drawIceCream(t, ctx), duty('busstop', drawBusStop), duty('bins', drawBins), drawParcels(t, ctx), drawCricket(t, ctx), duty('monument', drawMonument), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawPieces(t, ctx, 'moving'), drawGuests(t, ctx, W), drawCyclists(t, ctx), drawCars(t, ctx));
   }
   if (t.road && !p.some((q) => typeof q === 'string' && q.includes('class="subway"'))) p.push(drawPieces(t, ctx, 'under'));
   if (t.road) p.push(drawPieces(t, ctx, 'late'));
@@ -2981,7 +2996,7 @@ function draw(themeIn, data) {
   // Cranes are sized by where the name signs landed, so they're drawn now,
   // into the spot their layer kept for them.
   const wi = p.indexOf(WHEEL_SLOT);
-  if (wi >= 0) p[wi] = drawCable(t, ctx) + drawWheel(t, ctx) + drawStadium(t, ctx) + drawClock(t, ctx) + drawVane(t, ctx) + drawLighthouse(t, ctx) + drawPieces(t, ctx, 'back');
+  if (wi >= 0) p[wi] = drawCable(t, ctx) + drawWheel(t, ctx) + drawStadium(t, ctx) + drawClock(t, ctx) + drawVane(t, ctx) + duty('lighthouse', drawLighthouse) + drawPieces(t, ctx, 'back');
   const sb = drawSignBoards(t, ctx), li = p.indexOf(SIGN_LEGS);
   if (li >= 0) p[li] = sb.legs;
   const bi = p.indexOf(BANNER_SLOT);

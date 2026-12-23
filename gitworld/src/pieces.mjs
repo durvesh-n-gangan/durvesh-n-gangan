@@ -53,7 +53,8 @@ function person(cx, shirt, skin, { legs = '#2b3a55', hair = '#1b1410', skirt = '
 const diya = (x, y, lit) => E('path', { d: `M${r1(x - 2)} ${r1(y - 1.4)}h4q-0.4 1.6 -2 1.6t-2 -1.6z`, fill: '#b5562c' }) + (lit ? E('path', { d: `M${r1(x)} ${r1(y - 5)}q1.6 2 0 3.6q-1.6 -1.6 0 -3.6z`, fill: '#ffd43b', class: 'tw', style: 'animation-duration:1.3s' }) : '');
 const heart = (x, y, k) => `M${r1(x)} ${r1(y + 3 * k)}C${r1(x - 4 * k)} ${r1(y)} ${r1(x - 2.6 * k)} ${r1(y - 3 * k)} ${r1(x)} ${r1(y - 1 * k)}C${r1(x + 2.6 * k)} ${r1(y - 3 * k)} ${r1(x + 4 * k)} ${r1(y)} ${r1(x)} ${r1(y + 3 * k)}z`;
 
-const yearDays = (data) => (data.calendar || []).filter((d) => d.date.slice(0, 4) === (data.today || '').slice(0, 4));
+// (a public-only city doesn't know its year)
+const yearDays = (data) => (data.public_only ? [] : data.calendar || []).filter((d) => d.date.slice(0, 4) === (data.today || '').slice(0, 4));
 const yearTotal = (data) => yearDays(data).reduce((a, d) => a + (d.count || 0), 0);
 const MARKS = [50, 100, 250, 500, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000];
 // The milestone this year's contributions passed today, or null.

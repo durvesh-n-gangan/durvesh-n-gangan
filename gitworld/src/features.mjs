@@ -138,7 +138,7 @@ function billboardSpot(ctx) {
     !(b.repo.open_issues > 0) && !hasCrane(b, ctx.data.today));
   // the roof with the spire on it last
   const b = free.sort((p, q) => (p === ctx.spireOn) - (q === ctx.spireOn) || q.w - p.w || p.x - q.x)[0];
-  if (!b || (ctx.data.calendar || []).length < 7) return (ctx.billboard = null);
+  if (!b || ctx.data.public_only || (ctx.data.calendar || []).length < 7) return (ctx.billboard = null);
   const weeks = clamp(Math.floor((b.w - 10) / 3.4), 8, 16), pw = r1(weeks * 3.4 + 3.4), ph = r1(7 * 3.4 + 3.4);
   const x = r1(b.x + (b.w - pw) / 2), y = r1(b.y - 6 - ph);
   return (ctx.billboard = { b, weeks, x, y, pw, ph });

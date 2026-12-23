@@ -1,0 +1,56 @@
+name: GitWorld city
+
+# Draws your GitHub activity as a city, for your profile README. The first run
+# copies the GitWorld code into this repo and adds the picture to README.md.
+on:
+  schedule:
+    - cron: "17 * * * *"
+    - cron: "47 * * * *"
+  workflow_dispatch:
+    inputs:
+      theme:
+        description: "A theme's name (see THEMES.md), or seasons, rotate or random. Leave as it is to keep yours."
+        default: keep-current
+  push:
+    paths: ["gitworld/**", "gitworld.config.json", ".github/workflows/gitworld.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gitworld
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up (first run only)
+        env:
+          START_THEME: "__THEME__"
+          TIMEZONE: "__TIMEZONE__"
+        run: |
+          if [ ! -f gitworld/generate.mjs ]; then
+            git clone -q --depth 1 https://github.com/durvesh-n-gangan/durvesh-n-gangan.git "$RUNNER_TEMP/gw"
+            node "$RUNNER_TEMP/gw/gitworld/setup.mjs" "$GITHUB_WORKSPACE"
+          fi
+      - name: Save your theme choice
+        if: github.event.inputs.theme && github.event.inputs.theme != 'keep-current'
+        env:
+          THEME: ${{ github.event.inputs.theme }}
+        run: node gitworld/setup.mjs --theme "$THEME"
+      - name: Draw the city
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITWORLD_TOKEN: ${{ secrets.GITWORLD_TOKEN }} # optional, for private repos
+        run: node gitworld/generate.mjs
+      - name: Save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A gitworld assets/gitworld THEMES.md gitworld.config.json README.md index.html city.html
+          git diff --cached --quiet || git commit -qm "chore: redraw gitworld city"
+          git pull --rebase -X theirs && git push
