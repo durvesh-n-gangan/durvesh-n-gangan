@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders every theme against three very different accounts and checks the
 // output. Run: node gitworld/test.mjs
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { THEMES } from './src/themes.mjs';
 import { render } from './src/render.mjs';
 import { derive } from './src/data.mjs';
@@ -121,7 +121,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     for (const t of THEMES) {
       const svg = render(t, d);
       // (a long name wraps onto two lines: a 28px sign with two texts)
-      const signs = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="(16|28)" rx="3"[^>]*\/>((?:<text[^>]*>[^<]*<\/text>)+)/g)]
+      const signs = [...svg.matchAll(/<rect x="([\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="(16|28)" rx="3"[^>]*\/>((?:<text[^>]*>[^<]*<\/text>)+)/g)]
         .map((m) => ({ x0: +m[1], y0: +m[2], x1: +m[1] + +m[3], y1: +m[2] + +m[4], text: m[5].replace(/<[^>]+>/g, '') }));
       if (signs.length !== towers.length) { fails++; console.error(`FAIL ${t.name} ${label}: ${towers.length} public towers but ${signs.length} signs`); }
       const over = (a, b) => a.x0 < b.x1 - 0.5 && a.x1 > b.x0 + 0.5 && a.y0 < b.y1 - 0.5 && a.y1 > b.y0 + 0.5;
@@ -381,12 +381,12 @@ for (const [name, raw] of Object.entries(fixtures)) {
   // ...so it stands above a name sign instead: the panel over the sign,
   // drawn after it, and its legs drawn before it (behind the name).
   for (const t of THEMES) {
-    const svg = render(t, named), m = svg.match(/<g class="heatmap"( data-on="sign")?><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/);
+    const svg = render(t, named), m = svg.match(/<g class="heatmap"( data-on="sign")?><rect x="([\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="([\d.]+)"/);
     if (!m) continue;
     onSign++;
     if (!m[1]) { fails++; console.error(`FAIL ${t.name}: billboard on a named roof without standing above its sign`); continue; }
     const [bx, by, bw, bh] = m.slice(2).map(Number), cx = bx + bw / 2, at = svg.indexOf('<g class="heatmap" data-on="sign">');
-    const sign = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)]
+    const sign = [...svg.matchAll(/<rect x="([\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)]
       .find((r) => +r[1] < cx && +r[1] + +r[3] > cx && +r[2] >= by + bh && +r[2] <= by + bh + 6 && r.index !== at);
     if (!sign) { fails++; console.error(`FAIL ${t.name}: no name sign right under the billboard`); continue; }
     const legs = svg.indexOf('class="heatmap-legs"');
@@ -690,9 +690,9 @@ for (const [name, raw] of Object.entries(fixtures)) {
     const wide = render(t, data);
     const svg = render(t, phone, { width: PHONE.width });
     try { checkSvg(`${t.name} (phone)`, svg); } catch (e) { fails++; console.error('FAIL ' + e.message); }
-    if (!svg.includes('viewBox="0 0 420 260"')) { fails++; console.error(`FAIL ${t.name}: phone picture is not 420 wide`); }
+    if (!svg.includes('viewBox="0 0 420 340"')) { fails++; console.error(`FAIL ${t.name}: phone picture is not 420 wide`); }
     // the two top labels both fit, side by side
-    const pills = [...svg.matchAll(/<rect x="([\d.]+)" y="8" width="([\d.]+)" height="18" rx="5"/g)].map((m) => [+m[1], +m[2]]);
+    const pills = [...svg.matchAll(/<rect x="([\d.]+)" y="-72" width="([\d.]+)" height="18" rx="5"/g)].map((m) => [+m[1], +m[2]]);
     if (pills.length < 2 || pills[0][0] + pills[0][1] > pills[1][0] || pills[1][0] + pills[1][1] > PHONE.width) { fails++; console.error(`FAIL ${t.name}: phone top labels overlap or spill out`); }
     // drawing the phone version leaves the normal city untouched
     if (render(t, data) !== wide) { fails++; console.error(`FAIL ${t.name}: the wide city changed after drawing the phone one`); }
@@ -702,7 +702,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
   if (map.phone?.buildings.some((b) => b.private && Object.keys(b).some((k) => !['x', 'y', 'w', 'h', 'private'].includes(k)))) { fails++; console.error('FAIL city.json phone layout leaks private repo details'); }
   const card = previewHtml(render(THEMES[0], data), THEMES[0], { ...data, username: 'a<b' });
   if (!card.includes("a&lt;b's GitWorld") || card.includes('a<b')) { fails++; console.error('FAIL preview card does not escape the name'); }
-  if (!card.includes('width="1120" height="324"') || !card.includes('animation-play-state:paused')) { fails++; console.error('FAIL preview card city is not sized and stilled'); }
+  if (!card.includes('width="1120" height="423"') || !card.includes('animation-play-state:paused')) { fails++; console.error('FAIL preview card city is not sized and stilled'); }
   console.log('phone version and link preview card checked');
 }
 
@@ -1153,6 +1153,47 @@ const expect = { '2026-11-08': 'diwali', '2026-03-04': 'holi', '2026-12-31': 'ne
 for (const [d, want] of Object.entries(expect)) {
   const got = selectThemes(cfg, d).dark;
   if (got !== want) { fails++; console.error(`FAIL theme on ${d}: got ${got}, want ${want}`); }
+}
+{
+  // Between the seasons: the theme named for it, never on a festival or in a season.
+  const c2 = { ...cfg, timezone: 'Asia/Kolkata', auto: { ...cfg.auto, between: 'pastel-day' } };
+  for (const [d, want] of Object.entries({ '2026-02-15': 'winter-night', '2026-02-16': 'pastel-day', '2026-03-04': 'holi', '2026-03-14': 'pastel-day', '2026-03-15': 'sakura-dusk', '2026-04-30': 'sakura-dusk', '2026-05-01': 'pastel-day', '2026-06-30': 'pastel-day', '2026-07-01': 'monsoon', '2026-09-15': 'monsoon', '2026-09-16': 'pastel-day', '2026-10-01': 'autumn', '2026-11-25': 'autumn', '2026-11-26': 'pastel-day', '2026-12-01': 'winter-night' })) {
+    const got = selectThemes(c2, d).dark;
+    if (got !== want) { fails++; console.error(`FAIL theme on ${d} with a between theme: got ${got}, want ${want}`); }
+  }
+  if (selectThemes({ ...c2, auto: { ...c2.auto, seasons: false } }, '2026-05-01').dark !== 'classic-blue') { fails++; console.error('FAIL without seasons the theme you picked should stay'); }
+  if (selectThemes(c2, '2026-05-01', 'noir').dark !== 'noir') { fails++; console.error('FAIL a theme picked by hand should win'); }
+}
+{
+  // The time of day: the same city in four lights, for every season theme.
+  const { PHASES, phaseAt, hasSky, atPhase } = await import('./src/daynight.mjs'), { PHONE } = await import('./src/render.mjs'), bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  for (const [m, want] of [[0, 'night'], [359, 'night'], [360, 'dawn'], [479, 'dawn'], [480, 'day'], [1019, 'day'], [1020, 'dusk'], [1139, 'dusk'], [1140, 'night'], [1439, 'night']]) bad(phaseAt(m) !== want, `the sky at minute ${m} should be ${want}, not ${phaseAt(m)}`);
+  bad(phaseAt(1410, 45) !== 'night' || phaseAt(320, 45) !== 'dawn' || phaseAt(980, 45) !== 'dusk', 'looking ahead of the clock');
+  const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const d = cityFor({ today: '2026-12-23' }), at = (svg) => [...svg.matchAll(/<rect x="([\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="(16|28)" rx="3"/g)].map((m) => m.slice(1, 5).join()).join(' ');
+  let n = 0;
+  for (const t of THEMES) {
+    if (!hasSky(t.name)) { bad(PHASES.some((p) => atPhase(t, p) !== t), `${t.name} has no lights of its own and should stay as it is`); continue; }
+    const looks = PHASES.map((p) => atPhase(t, p));
+    bad(new Set(looks.map((q) => q.label)).size !== 4 || new Set(looks.map((q) => q.backdrop)).size !== 4, `${t.name}: four times of day need four names and four paintings`);
+    for (const q of looks) {
+      const where = `${t.name} at ${q.phase}`, sign = q.features.find((f) => Array.isArray(f) && f[0] === 'signs')?.[1];
+      bad(q.name !== t.name || q.buildings.length !== t.buildings.length || q.features.length !== t.features.length, `${where}: only the light may change`);
+      bad(!existsSync(new URL(`./art/${q.backdrop}.jpg`, import.meta.url)), `${where}: its painting is missing`);
+      bad(q.pill && ratio(q.pill.bg, q.pill.fg) < 4.5, `${where}: the top labels are hard to read`);
+      for (const c of sign?.colors || []) bad(ratio(c, sign.bg) < 4.5, `${where}: the ${c} name sign is hard to read`);
+      for (const width of [undefined, 420]) {
+        const dd = width ? { ...d, city_size: PHONE.buildings } : d, svg = render(q, dd, width ? { width } : {});
+        try { checkSvg(where, svg); } catch (e) { bad(true, e.message); }
+        bad(at(svg) !== at(render(t, dd, width ? { width } : {})), `${where} ${width || 900}: the name signs moved`);
+        bad(/class="stars"/.test(svg) && q.mode === 'light', `${where}: stars in daylight`);
+        n++;
+      }
+    }
+  }
+  bad(n !== 40, `expected 40 skies, drew ${n}`);
+  console.log(`time of day checked: ${n} skies, four lights in five season themes`);
 }
 const wet = selectThemes({ ...cfg, timezone: 'Asia/Kolkata' }, '2026-07-20').dark, dry = selectThemes({ ...cfg, timezone: 'Europe/Paris' }, '2026-07-20').dark;
 if (wet !== 'monsoon' || dry !== 'classic-blue') { fails++; console.error(`FAIL monsoon season: India got ${wet}, Paris got ${dry}`); }

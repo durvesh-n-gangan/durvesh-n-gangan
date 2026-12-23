@@ -154,7 +154,8 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **Find a repo** by name on that page: its building lights up, or the page tells you why it isn't on the street. **Copy link** shares exactly what you see (the theme and the repo you found).
 - **By keyboard:** press Tab to step into the city, then the arrow keys to walk from building to building; each one is read out with its details.
 - **Also on that page:** zoom and full screen, wallpapers and a postcard to save, two dates side by side, four small games (one hides a cat in every theme), a high-contrast mode without motion, and Hindi and Marathi.
-- I pick the theme shown here. Click the city to try any of the 34 themes yourself, each with its own painted backdrop; that only changes your view and resets when you leave.
+- **The sky follows the time in India:** dawn, day, evening and night (GitHub redraws the picture a few times a day, so it can run late; the page behind it is always on time). **The theme follows the season:** winter, cherry blossoms from mid-March, the monsoon from July, autumn in October and November, and a clear pastel city in between. Festivals get their own theme for a few days.
+- Click the city to try any of the 34 themes yourself, each with its own painted backdrop; that only changes your view and resets when you leave.
 - **On a phone** you see a narrower city with my 6 most recently pushed repos, so the names stay readable.
 - **Sharing the city page** link (on WhatsApp, LinkedIn, X…) shows a picture of the city, refreshed every week.
 

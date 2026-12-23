@@ -12,7 +12,7 @@
 //   say    the sentence for the picture's description
 // render.mjs places them, and only describes the ones that were drawn. The
 // helpers come in as H (free places, colours, the picture's width).
-import { E, anim, clamp, r1, rng, hash, esc } from './svg.mjs';
+import { E, anim, clamp, r1, rng, hash, esc, TOP } from './svg.mjs';
 
 // Dates that move every year, looked up per year (Drik Panchang for the Hindu
 // festivals; Eid is the expected date in India and can move a day with the
@@ -477,7 +477,7 @@ export const PIECES = [
     when(data) { const m = passedToday(data), b = newBest(data); return m ? { text: `${m.toLocaleString('en-US')} THIS YEAR`, m } : b ? { text: `BEST STREAK: ${b}`, b } : null; },
     say: (q) => `Overhead, a plane tows a banner reading "${q.text}" for ${q.m ? 'the milestone passed today' : "the year's longest streak"}.`,
     draw(t, ctx, q, H) {
-      const y = (ctx.blimpLane ? ctx.blimpLane[1] : 40) + 9, bw = r1(q.text.length * 4.4 + 10), red = tone(t, '#e03131'), cloth = t.crisp ? t.win[t.win.length - 1] : '#fff8e7', ink = t.crisp ? t.dwin || '#0f380f' : '#a61e1e', len = bw + 60;
+      const y = (ctx.blimpLane ? ctx.blimpLane[1] : TOP + 40) + 9, bw = r1(q.text.length * 4.4 + 10), red = tone(t, '#e03131'), cloth = t.crisp ? t.win[t.win.length - 1] : '#fff8e7', ink = t.crisp ? t.dwin || '#0f380f' : '#a61e1e', len = bw + 60;
       ctx.css.push(`@keyframes flyby{from{transform:translateX(-10px)}to{transform:translateX(${r1(H.W + len)}px)}}@keyframes prop{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.2)}}`);
       // nose to the right, the banner behind it on a tow line
       return E('g', { style: anim('flyby', 44, { delay: 24 }) },
@@ -498,7 +498,7 @@ export const PIECES = [
     draw(t, ctx, q, H) {
       const R = rng(hash('meteors:' + q.m)), c = t.crisp ? t.win[t.win.length - 1] : t.mode === 'light' ? '#ff922b' : '#ffffff';
       ctx.css.push('@keyframes meteor{0%{transform:translate(0,0);opacity:0}4%{opacity:1}20%{transform:translate(-110px,46px);opacity:0}100%{transform:translate(-110px,46px);opacity:0}}');
-      return Array.from({ length: 16 }, (_, i) => { const x = r1(H.W * (0.16 + (0.9 * ((i * 7) % 16)) / 16 + R() * 0.05)), y = r1(28 + R() * 40), k = r1(0.7 + R() * 0.6); return E('g', { class: 'fb', opacity: 0, style: anim('meteor', 7, { delay: r1((i * 7) / 16 + R()), timing: 'ease-in' }) }, E('path', { d: `M${x} ${y}l${r1(30 * k)} ${r1(-12.5 * k)}`, stroke: c, 'stroke-width': 1.1, opacity: 0.55, 'stroke-linecap': 'round' }) + E('circle', { cx: x, cy: y, r: 1.4, fill: c })); }).join('');
+      return Array.from({ length: 16 }, (_, i) => { const x = r1(H.W * (0.16 + (0.9 * ((i * 7) % 16)) / 16 + R() * 0.05)), y = r1(TOP + 28 + R() * 80), k = r1(0.7 + R() * 0.6); return E('g', { class: 'fb', opacity: 0, style: anim('meteor', 7, { delay: r1((i * 7) / 16 + R()), timing: 'ease-in' }) }, E('path', { d: `M${x} ${y}l${r1(30 * k)} ${r1(-12.5 * k)}`, stroke: c, 'stroke-width': 1.1, opacity: 0.55, 'stroke-linecap': 'round' }) + E('circle', { cx: x, cy: y, r: 1.4, fill: c })); }).join('');
     },
   },
   {
@@ -528,7 +528,7 @@ export const PIECES = [
       ctx.defs.push(E('radialGradient', { id: 'goldrise', gradientUnits: 'userSpaceOnUse', cx, cy, r: r1(far) }, E('stop', { offset: 0, 'stop-color': c, 'stop-opacity': t.mode === 'light' ? 0.75 : 0.5 }) + E('stop', { offset: 1, 'stop-color': c, 'stop-opacity': 0 })));
       const rays = Array.from({ length: 13 }, (_, i) => { const a = Math.PI * (1 + (i + 0.5) / 13), d = 0.055; return `M${cx} ${cy}L${r1(cx + Math.cos(a - d) * far)} ${r1(cy + Math.sin(a - d) * far)}L${r1(cx + Math.cos(a + d) * far)} ${r1(cy + Math.sin(a + d) * far)}z`; }).join('');
       ctx.css.push('@keyframes risen{0%,100%{opacity:.75}50%{opacity:1}}');
-      return E('path', { d: rays, fill: 'url(#goldrise)', style: 'animation:risen 6s ease-in-out infinite' }) + E('ellipse', { cx, cy, rx: r1(far * 0.8), ry: 90, fill: 'url(#goldrise)', opacity: 0.5 });
+      return E('path', { d: rays, fill: 'url(#goldrise)', style: 'animation:risen 6s ease-in-out infinite' }) + E('ellipse', { cx, cy, rx: r1(far * 0.8), ry: 124, fill: 'url(#goldrise)', opacity: 0.5 });
     },
   },
   {
@@ -620,7 +620,7 @@ export const PIECES = [
     when(data) { const n = todayCount(data), c = yearDays(data); return n >= 8 && c.length > 7 && !passedToday(data) && !newBest(data) && c.every((d) => d.date === data.today || d.count < n) ? { n } : null; },
     say: (q) => `A superhero flies over the city: ${q.n} contributions make today the best day of the year so far.`,
     draw(t, ctx, q, H) {
-      const y = (ctx.blimpLane ? ctx.blimpLane[1] : 40) + 8, suit = tone(t, '#1c7ed6', 1), cape = tone(t, '#e03131');
+      const y = (ctx.blimpLane ? ctx.blimpLane[1] : TOP + 40) + 8, suit = tone(t, '#1c7ed6', 1), cape = tone(t, '#e03131');
       ctx.css.push(`@keyframes heroby{0%{transform:translate(-40px,14px)}50%{transform:translate(${r1(H.W / 2)}px,-6px)}100%{transform:translate(${H.W + 50}px,10px)}}@keyframes capeflap{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.65)}}`);
       // flying to the right, one fist out in front, the cape streaming behind
       return E('g', { style: anim('heroby', 16, { delay: 9 }) }, E('g', { transform: 'rotate(-6)', }, '') +
@@ -734,7 +734,7 @@ export const PIECES = [
     say: (q) => `Paper lanterns rise into the sky for the new release of ${nameOf(q.b)}.`,
     draw(t, ctx, q, H) {
       const R = rng(hash('skylanterns:' + ctx.data.username)), c = t.crisp ? t.win : ['#ff922b', '#ffa94d', '#ff6b6b', '#ffc078'];
-      ctx.css.push('@keyframes liftoff{0%{transform:translate(0,40px);opacity:0}15%{opacity:1}80%{opacity:.9}100%{transform:translate(16px,-120px);opacity:0}}');
+      ctx.css.push('@keyframes liftoff{0%{transform:translate(0,40px);opacity:0}15%{opacity:1}80%{opacity:.9}100%{transform:translate(20px,-190px);opacity:0}}');
       return Array.from({ length: 10 }, (_, i) => { const x = r1(H.W * (0.05 + 0.09 * i + R() * 0.05)), y = r1(110 + R() * 40), k = 0.8 + R() * 0.6, dur = r1(16 + R() * 8); return E('g', { class: 'fb', opacity: 0, style: anim('liftoff', dur, { delay: r1((i * dur) / 10) }) }, (t.crisp ? '' : E('circle', { cx: x, cy: y, r: r1(8 * k), fill: '#ffd8a8', opacity: 0.22 })) + E('path', { d: `M${r1(x - 3 * k)} ${r1(y + 4 * k)}q${r1(-2 * k)} ${r1(-6 * k)} 0 ${r1(-8 * k)}q${r1(3 * k)} ${r1(-2 * k)} ${r1(6 * k)} 0q${r1(2 * k)} ${r1(2 * k)} 0 ${r1(8 * k)}z`, fill: c[i % c.length] }) + E('path', { d: `M${r1(x - 2.4 * k)} ${r1(y + 4.4 * k)}h${r1(4.8 * k)}`, stroke: '#fff3bf', 'stroke-width': r1(1.2 * k) })); }).join('');
     },
   },
@@ -778,8 +778,8 @@ export const PIECES = [
       if (x == null) return '';
       H.mark(ctx, 'birthday cake', x - 16 * K, H.up(192, K), x + 16 * K, 221.5);
       const c = t.crisp ? t.win : ['#ff6b6b', '#ffd43b', '#4dabf7', '#69db7c', '#f783ac', '#b197fc'], pink = tone(t, '#f783ac'), cream = t.crisp ? t.win[t.win.length - 1] : '#fff4e6';
-      ctx.css.push(`@keyframes confetti{0%{transform:translate(0,-20px) rotate(0)}100%{transform:translate(14px,230px) rotate(540deg)}}`);
-      const R = rng(hash('confetti:' + ctx.data.username)), rain = Array.from({ length: 34 }, (_, i) => { const px = r1(H.W * ((i + R()) / 34)), dur = r1(6 + R() * 5); return E('g', { class: 'fb', style: anim('confetti', dur, { delay: r1(R() * dur) }) + 'transform-box:fill-box' }, E('rect', { x: px, y: 0, width: 2.2, height: 3.4, rx: 0.4, fill: c[i % c.length] })); }).join('');
+      ctx.css.push(`@keyframes confetti{0%{transform:translate(0,-20px) rotate(0)}100%{transform:translate(18px,310px) rotate(700deg)}}`);
+      const R = rng(hash('confetti:' + ctx.data.username)), rain = Array.from({ length: 34 }, (_, i) => { const px = r1(H.W * ((i + R()) / 34)), dur = r1(6 + R() * 5); return E('g', { class: 'fb', style: anim('confetti', dur, { delay: r1(R() * dur) }) + 'transform-box:fill-box' }, E('rect', { x: px, y: TOP, width: 2.2, height: 3.4, rx: 0.4, fill: c[i % c.length] })); }).join('');
       let g = E('path', { d: `M${r1(x - 16)} 221.4v-1.8h32v1.8z`, fill: '#adb5bd' }) + E('rect', { x: r1(x - 14), y: 209.6, width: 28, height: 10.2, rx: 1.4, fill: pink }) + E('rect', { x: r1(x - 9), y: 201, width: 18, height: 9, rx: 1.4, fill: cream });
       g += E('path', { d: `M${r1(x - 14)} 210.4h28v2${'q-1.75 3 -3.5 0'.repeat(8)}z`, fill: cream }) + E('path', { d: `M${r1(x - 9)} 201.8h18v1.4${'q-1.5 2.6 -3 0'.repeat(6)}z`, fill: pink });
       for (let i = 0; i < 5; i++) { const cx = r1(x - 6.4 + i * 3.2); g += E('rect', { x: r1(cx - 0.6), y: 196, width: 1.2, height: 5.2, fill: c[i % c.length] }) + E('path', { d: `M${cx} 192.4q1.4 1.8 0 3.4q-1.4 -1.6 0 -3.4z`, fill: '#ff922b', class: 'tw', style: `animation-duration:${r1(0.8 + i * 0.13)}s` }); }

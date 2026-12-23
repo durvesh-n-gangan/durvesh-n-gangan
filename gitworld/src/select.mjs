@@ -3,7 +3,8 @@
 //   theme: "rotate"  -> a different theme from rotate_list each day
 //   theme: "random"  -> a random theme each day
 // With auto.festivals / auto.seasons on, festival and season themes take
-// over on their dates, then it falls back to the choice above.
+// over on their dates; the weeks between seasons show auto.between, or the
+// choice above when that isn't set.
 import { THEME_NAMES } from './themes.mjs';
 import { hash } from './svg.mjs';
 
@@ -20,6 +21,12 @@ const dayDiff = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000)
 // The hour of day (0-23) where you live, for the parking meter's countdown.
 export function localHour(timezone, now = new Date()) {
   return Number(new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', hourCycle: 'h23' }).format(now));
+}
+
+// Minutes since midnight where you live, for the time of day in the sky.
+export function localMinutes(timezone, now = new Date()) {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now).split(':').map(Number);
+  return h * 60 + m;
 }
 
 export function localDate(timezone, now = new Date()) {
@@ -65,6 +72,8 @@ export function selectThemes(cfg, dateISO, override) {
   if (fest) return { dark: fest, light: fest, reason: `festival: ${fest}` };
   const season = auto.seasons ? seasonFor(dateISO, cfg.timezone) : null;
   if (season) return { dark: season, light: lightFor(season), reason: `season: ${season}` };
+  // the weeks between two seasons have a theme of their own, if you name one
+  if (auto.seasons && auto.between) { const n = check(auto.between); return { dark: n, light: lightFor(n), reason: 'between seasons' }; }
   const dark = check(base(cfg, dateISO, cfg.theme || 'classic-blue'));
   return { dark, light: lightFor(dark), reason: 'configured theme' };
 }

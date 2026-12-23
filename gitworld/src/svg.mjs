@@ -27,6 +27,11 @@ export function rng(seed) {
 // version. render() sets it while it draws; sx() moves a spot placed on
 // the 900-wide city to the same place across a narrower one.
 export const view = { W: 900 };
+// The street stands at y = 210 and the picture's bottom edge is y = 260, as
+// they always have. The sky above reaches up to y = TOP (render() moves the
+// whole drawing down by -TOP, so the finished SVG still starts at 0), and
+// HEIGHT is the finished picture's height.
+export const TOP = -80, HEIGHT = 260 - TOP;
 export const sx = (x) => (view.W === 900 ? x : Math.round(((x * view.W) / 900) * 10) / 10);
 
 export const r1 = (v) => (Number.isInteger(v) ? v : Math.round(v * 10) / 10);

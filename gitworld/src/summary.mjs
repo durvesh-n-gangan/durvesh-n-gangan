@@ -3,6 +3,7 @@
 // never a private repo's name or id.
 import { layoutCity, lastPushed } from './render.mjs';
 import { hasCrane } from './features.mjs';
+import { TOP, HEIGHT } from './svg.mjs';
 
 export function cityState(data) {
   const city = layoutCity(data), pub = (b) => !b.repo.private && !b.repo.profile;
@@ -55,7 +56,8 @@ export function commitMessage(prev, next) {
 }
 
 // city.json: where each building stands, for the page's hover cards and
-// links. Public repos get details; a private building is only a shape.
+// links, in the finished picture's own units (y = 0 is its top edge).
+// Public repos get details; a private building is only a shape.
 const r1 = (v) => Math.round(v * 10) / 10;
 export function cityMap(data, timelapse, phone) {
   // The last 26 weeks of commits, day by day, for the page's repo card.
@@ -68,14 +70,14 @@ export function cityMap(data, timelapse, phone) {
   };
   const shown = new Set(layoutCity(data).filter((b) => !b.repo.private).map((b) => b.repo.name));
   return {
-    user: data.username, date: data.today, contributions: data.contributions || 0, week: (data.calendar || []).filter((d) => d.date <= data.today).slice(-7).reduce((n, d) => n + (d.count || 0), 0),
-    buildings: layoutCity(data).map((b) => ({ x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo) })),
+    height: HEIGHT, user: data.username, date: data.today, contributions: data.contributions || 0, week: (data.calendar || []).filter((d) => d.date <= data.today).slice(-7).reduce((n, d) => n + (d.count || 0), 0),
+    buildings: layoutCity(data).map((b) => ({ x: r1(b.x), y: r1(b.y - TOP), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo) })),
     // Public repos not on the street right now, so the page's search can
     // still say where they are (never a private repo).
     others: (data.repos || []).filter((r) => !r.private && !shown.has(r.name)).sort((p, q) => String(q.pushed_at).localeCompare(String(p.pushed_at)))
       .map((r) => ({ name: r.name, url: `https://github.com/${data.username}/${r.name}`, pushed: r.pushed_at ? r.pushed_at.slice(0, 10) : null, ...(r.profile ? { profile: true } : {}) })),
     // The phone version: fewer buildings across a narrower picture.
-    ...(phone ? { phone: { width: phone.width, buildings: layoutCity(phone).map((b) => ({ x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo, true) })) } } : {}),
+    ...(phone ? { phone: { width: phone.width, buildings: layoutCity(phone).map((b) => ({ x: r1(b.x), y: r1(b.y - TOP), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo, true) })) } } : {}),
     timelapse,
   };
 }

@@ -9,7 +9,7 @@
 //   street -> on the ground, behind the road traffic
 //   front  -> in front of everything except the labels
 //   ui     -> labels and legends
-import { E, anim, pick, twinkle, textW, clamp, r1, esc, rng, hash, view, sx } from './svg.mjs';
+import { E, anim, pick, twinkle, textW, clamp, r1, esc, rng, hash, view, sx, TOP } from './svg.mjs';
 
 const tall = (ctx) => ctx.city.filter((b) => !b.small);
 // Towers that carry a name sign: public repos, except your profile repo.
@@ -77,7 +77,7 @@ function falling(ctx, { count, shape, colors, name, dur = [6, 7], startY = 40 })
   let s = '';
   for (let k = 0; k < count; k++) {
     const x = R() * 1000;
-    const y = R() * startY - 10;
+    const y = TOP + R() * startY - 10;
     const c = pick(R, colors);
     const d = dur[0] + R() * dur[1];
     const st = anim(name, d, { delay: R() * d });
@@ -97,7 +97,8 @@ function falling(ctx, { count, shape, colors, name, dur = [6, 7], startY = 40 })
 function skySpot(ctx, key, o) {
   ctx.spots ??= {};
   if (ctx.spots[key]) return ctx.spots[key];
-  const { y, r, fixed } = o, x = sx(o.x), W = view.W, m = r * 1.25 + 4;
+  // (a theme gives y as if the sky started at 0; a fixed disc sits by the horizon)
+  const { r, fixed } = o, y = fixed ? o.y : TOP + o.y, x = sx(o.x), W = view.W, m = r * 1.25 + 4;
   if (fixed || !ctx.city) return (ctx.spots[key] = { x, y, r });
   const signed = (b) => b.repo && !b.repo.private && !b.repo.profile;
   // A sign can hang wider than its tower, as wide as its whole name on one
@@ -107,22 +108,22 @@ function skySpot(ctx, key, o) {
     ? { x0: b.x + b.w / 2 - half(b), x1: b.x + b.w / 2 + half(b), y0: b.y - SIGN.rod - 2 * SIGN.h - 8 - SIGN.h2 - 4 }
     : { x0: b.x - 2, x1: b.x + b.w + 2, y0: b.y - 4 });
   const tr = ctx.topRow || { left: 0, right: W };
-  const ok = (cx, cy) => cy - m >= 2 && cx - m >= 4 && cx + m <= W - 4 &&
+  const ok = (cx, cy) => cy - m >= TOP + 2 && cx - m >= 4 && cx + m <= W - 4 &&
     !zones.some((z) => cx + m > z.x0 && cx - m < z.x1 && cy + m > z.y0) &&
-    !(cy - m < 32 && (cx - m < tr.left + 4 || cx + m > tr.right - 4));
+    !(cy - m < TOP + 32 && (cx - m < tr.left + 4 || cx + m > tr.right - 4));
   const search = (test, ys) => {
     for (let d = 0; d < W; d += 6) for (const cx of d ? [x - d, x + d] : [x]) for (const cy of ys) if (test(cx, cy)) return { x: cx, y: cy, r };
   };
   // No open sky (a crowded city, or a big sun): let it sit lower, partly
   // behind the towers, as long as it stays out from under every sign.
   const signs = ctx.city.filter(signed).map((b) => ({ x0: b.x + b.w / 2 - half(b), x1: b.x + b.w / 2 + half(b), y0: b.y - SIGN.rod - 2 * SIGN.h - 8 - SIGN.h2 - 4, y1: b.y }));
-  const behind = (cx, cy) => cy - m >= 2 && cx - m >= 4 && cx + m <= W - 4 &&
+  const behind = (cx, cy) => cy - m >= TOP + 2 && cx - m >= 4 && cx + m <= W - 4 &&
     !signs.some((z) => cx + m > z.x0 && cx - m < z.x1 && cy + m > z.y0 && cy - m < z.y1) &&
     !ctx.city.some((b) => cx + r > b.x && cx - r < b.x + b.w && cy > b.y - 2) && // top half shows
-    !(cy - m < 32 && (cx - m < tr.left + 4 || cx + m > tr.right - 4));
+    !(cy - m < TOP + 32 && (cx - m < tr.left + 4 || cx + m > tr.right - 4));
   // A disc with no room left is simply not drawn, so it never pushes a name
   // sign out of the way or sits under one.
-  return (ctx.spots[key] = search(ok, [y, y - 6, y + 6, y + 12]) || search(behind, [y, y + 12, y + 24, y + 40, y + 60]) || { x, y, r, none: true });
+  return (ctx.spots[key] = search(ok, [y, y - 6, y + 6, y + 12, y + 20, y + 30]) || search(behind, [y, y + 12, y + 24, y + 40, y + 60]) || { x, y, r, none: true });
 }
 const discBox = ({ x, y, r, none }) => (none ? [] : [{ x0: x - r - 3, x1: x + r + 3, y0: y - r - 3, y1: y + r + 3 }]);
 
@@ -133,7 +134,7 @@ const discBox = ({ x, y, r, none }) => (none ? [] : [{ x0: x - r - 3, x1: x + r 
 // enough to stay clear of the top labels.
 function billboardSpot(ctx) {
   if (ctx.billboard !== undefined) return ctx.billboard;
-  const free = (ctx.city || []).filter((b) => (b.repo?.private || b.repo?.profile) && b.w >= 46 && b.y >= 66 &&
+  const free = (ctx.city || []).filter((b) => (b.repo?.private || b.repo?.profile) && b.w >= 46 && b.y >= TOP + 66 &&
     !(b.repo.open_issues > 0) && !hasCrane(b, ctx.data.today));
   // the roof with the spire on it last
   const b = free.sort((p, q) => (p === ctx.spireOn) - (q === ctx.spireOn) || q.w - p.w || p.x - q.x)[0];
@@ -198,8 +199,8 @@ export const FEATURES = {
     draw(ctx, o = {}) {
       const { color = '#c9d4ff', bolt = '#f4f6ff', x = sx(610), every = 9 } = o;
       const flash = anim('flash', every);
-      let s = E('rect', { x: 0, y: 0, width: 900, height: 210, fill: color, opacity: 0, style: flash });
-      s += E('path', { d: `M${x} 0l-14 34l10 2l-18 38l8 2l-12 30l26-40l-10-2l16-34l-9-2l10-28z`, fill: bolt, opacity: 0, style: flash });
+      let s = E('rect', { x: 0, y: TOP, width: 900, height: 210 - TOP, fill: color, opacity: 0, style: flash });
+      s += E('path', { d: `M${x} ${TOP}l-18 48l12 3l-22 52l10 3l-16 44l33-57l-12-3l20-47l-11-3l12-40z`, fill: bolt, opacity: 0, style: flash });
       return s;
     },
   },
@@ -238,7 +239,7 @@ export const FEATURES = {
         // corona and one bright bead at the edge
         ctx.eclipsed = true;
         ctx.defs.push(E('radialGradient', { id: 'corona' }, E('stop', { offset: 0.36, 'stop-color': '#fff6da', 'stop-opacity': 0.95 }) + E('stop', { offset: 0.55, 'stop-color': '#ffe3a3', 'stop-opacity': 0.4 }) + E('stop', { offset: 1, 'stop-color': '#ffe3a3', 'stop-opacity': 0 })));
-        return E('g', { class: 'eclipse' }, E('rect', { x: 0, y: 0, width: view.W, height: 211, fill: '#101a3a', opacity: 0.38 }) +
+        return E('g', { class: 'eclipse' }, E('rect', { x: 0, y: TOP, width: view.W, height: 211 - TOP, fill: '#101a3a', opacity: 0.38 }) +
           E('circle', { cx: x, cy: y, r: r1(r * 2.4), fill: 'url(#corona)' }) + E('circle', { cx: x, cy: y, r: r1(r + 1), fill: '#fff6da' }) + E('circle', { cx: x, cy: y, r, fill: '#131a2e' }) +
           E('circle', { cx: r1(x + r * 0.72), cy: r1(y - r * 0.72), r: r1(r * 0.16), fill: '#ffffff', class: 'tw', style: 'animation-duration:3s' }));
       }
@@ -257,7 +258,7 @@ export const FEATURES = {
   retroSun: {
     layer: 'sky',
     draw(ctx, o = {}) {
-      const { x = 450, y = 150, r = 68, colors = ['#ffe066', '#ffc34d', '#ff9a4d', '#ff6f61', '#ff4f8b', '#e0379e'] } = o;
+      const { x = 450, y = 112, r = 88, colors = ['#ffe066', '#ffc34d', '#ff9a4d', '#ff6f61', '#ff4f8b', '#e0379e'] } = o;
       ctx.defs.push(E('clipPath', { id: 'rsun' }, E('circle', { cx: x, cy: y, r })));
       const n = colors.length, band = (2 * r) / n;
       let g = '';
@@ -275,7 +276,7 @@ export const FEATURES = {
       const R = ctx.R;
       let s = '';
       for (let i = 0; i < count; i++) {
-        const cy = y + R() * 30, cx = R() * 200;
+        const cy = TOP + y + R() * 30, cx = R() * 200;
         const sw = stroke ? 1 : undefined;
         const c = pixel
           ? E('rect', { x: cx, y: cy, width: 40, height: 9, fill: color }) + E('rect', { x: cx + 9, y: cy - 8, width: 20, height: 9, fill: color })
@@ -294,8 +295,8 @@ export const FEATURES = {
       if (d == null || d > 14) return '';
       const { color = '#ffffff' } = o;
       return E('g', { style: anim('shoot', 7) },
-        E('line', { x1: sx(760), y1: 30, x2: sx(760) + 40, y2: 14, stroke: color, 'stroke-width': 1.5, 'stroke-linecap': 'round' }) +
-        E('circle', { cx: sx(760), cy: 30, r: 2, fill: color }));
+        E('line', { x1: sx(760), y1: TOP + 30, x2: sx(760) + 40, y2: TOP + 14, stroke: color, 'stroke-width': 1.5, 'stroke-linecap': 'round' }) +
+        E('circle', { cx: sx(760), cy: TOP + 30, r: 2, fill: color }));
     },
   },
   aurora: {
@@ -308,8 +309,8 @@ export const FEATURES = {
       let s = '';
       // Vertical light rays give the curtains their texture.
       for (let x = 0; x < view.W; x += 5) {
-        const top = 16 + 10 * Math.sin(x * 0.013) + 6 * Math.sin(x * 0.041);
-        const bot = top + 46 + 22 * Math.sin(x * 0.027 + 1);
+        const top = TOP + 20 + 14 * Math.sin(x * 0.013) + 8 * Math.sin(x * 0.041);
+        const bot = top + 66 + 30 * Math.sin(x * 0.027 + 1);
         s += E('line', { x1: x, y1: top, x2: x + 3, y2: bot, stroke: pick(R, rays), 'stroke-width': 2, opacity: r1((0.1 + R() * 0.2) * k), class: 'tw', style: twinkle(R, 3, 5) });
       }
       colors.forEach((c, i) => {
@@ -319,7 +320,7 @@ export const FEATURES = {
           E('stop', { offset: 0.55, 'stop-color': c, 'stop-opacity': 0.35 }) +
           E('stop', { offset: 0.85, 'stop-color': c, 'stop-opacity': 0.95 }) +
           E('stop', { offset: 1, 'stop-color': c, 'stop-opacity': 0 })));
-        const y0 = 6 + i * 10, amp = 12 + i * 4, depth = 70 - i * 8;
+        const y0 = TOP + 8 + i * 13, amp = 15 + i * 5, depth = 98 - i * 10;
         let d = `M-120 ${y0}`;
         let flip = 1;
         for (let x = -120; x < 1020; x += 60) { d += ` Q${x + 30} ${y0 + flip * amp} ${x + 60} ${y0}`; flip = -flip; }
@@ -336,7 +337,7 @@ export const FEATURES = {
     draw(ctx, o = {}) {
       const { color = '#bff3ff' } = o;
       return [[120, 60], [330, 90], [600, 70], [800, 50]].map(([a, b]) => [sx(a), b])
-        .map((r, k) => E('polygon', { points: `${r[0]},0 ${r[0] + r[1]},0 ${r1(r[0] + r[1] * 2.2)},210 ${r1(r[0] + r[1] * 0.8)},210`, fill: color, opacity: 0.07, style: anim('ray', 4 + k, { timing: 'ease-in-out' }) }))
+        .map((r, k) => E('polygon', { points: `${r[0]},${TOP} ${r[0] + r[1]},${TOP} ${r1(r[0] + r[1] * 2.2)},210 ${r1(r[0] + r[1] * 0.8)},210`, fill: color, opacity: 0.07, style: anim('ray', 4 + k, { timing: 'ease-in-out' }) }))
         .join('');
     },
   },
@@ -357,8 +358,8 @@ export const FEATURES = {
   twoMoons: {
     layer: 'sky',
     draw() {
-      return E('circle', { cx: sx(620), cy: 44, r: 9, fill: '#e8c9b0' }) + E('circle', { cx: sx(620) - 3, cy: 42, r: 2, fill: '#cfae94' }) +
-        E('circle', { cx: sx(690), cy: 72, r: 5, fill: '#d6b49a' });
+      return E('circle', { cx: sx(620), cy: TOP + 44, r: 9, fill: '#e8c9b0' }) + E('circle', { cx: sx(620) - 3, cy: TOP + 42, r: 2, fill: '#cfae94' }) +
+        E('circle', { cx: sx(690), cy: TOP + 72, r: 5, fill: '#d6b49a' });
     },
   },
 
@@ -368,7 +369,7 @@ export const FEATURES = {
     draw(ctx, o = {}) {
       const { color = '#fffbe6', xs = [150, 470, 760] } = o;
       return xs.map(sx).map((x, i) => E('polygon', {
-        points: `${x},210 ${x - 26},0 ${x + 26},0`, fill: color, opacity: 0.09,
+        points: `${x},210 ${x - 34},${TOP} ${x + 34},${TOP}`, fill: color, opacity: 0.09,
         style: `transform-box:view-box;transform-origin:${x}px 210px;` + anim('sweep', 6 + i * 1.5, { timing: 'ease-in-out', dir: 'alternate', delay: i * 2 }),
       })).join('');
     },
@@ -386,7 +387,7 @@ export const FEATURES = {
           sp += E('tspan', { x, dy: k ? 12 : 0, fill: k === len - 1 ? head : color, opacity: k === len - 1 ? 1 : r1(0.2 + (0.6 * k) / len) }, esc(pick(R, G)));
         }
         const d = 4 + R() * 5;
-        s += E('text', { x, y: -len * 12, 'font-family': MONO, 'font-size': 11, style: anim('crain', d, { delay: R() * d }) }, sp);
+        s += E('text', { x, y: TOP - len * 12, 'font-family': MONO, 'font-size': 11, style: anim('crain', d, { delay: R() * d }) }, sp);
       }
       return s;
     },
@@ -410,8 +411,9 @@ export const FEATURES = {
     // Signs are drawn above everything that moves, so they stay readable.
     draw(ctx, o = {}) {
       const { colors = ['#ff4fd8', '#36e2ff', '#ffd36b', '#7ee787', '#ffa657', '#a371f7'], bg = '#05060c', rod = ctx.t.antenna } = o;
-      // rods: short, tall, taller (suns and moons keep clear of all three)
-      const H = SIGN.h, ROD = SIGN.rod, rods = [ROD, ROD + H + 4, ROD + 2 * H + 8], city = ctx.city;
+      // rods: short, tall, taller and, if nothing else shows the name, tallest
+      // (suns and moons keep clear of the first three and signs of them)
+      const H = SIGN.h, ROD = SIGN.rod, rods = [ROD, ROD + H + 4, ROD + 2 * H + 8, ROD + 3 * H + 12], city = ctx.city;
       const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
       const label = (name, len) => (len >= name.length ? name : name.slice(0, len - 1) + '…');
       const shown = (lines) => lines.join('').replace('…', '').length;
@@ -444,8 +446,8 @@ export const FEATURES = {
         const name = cur.b.repo.name, others = signs.filter((_, j) => j !== i);
         // Below the top labels, or anywhere between them.
         const tr = ctx.topRow || { left: view.W, right: 0 };
-        const free = (sp) => (sp.top >= 30 || (sp.top >= 4 && sp.box.x0 > tr.left + 4 && sp.box.x1 < tr.right - 4)) &&
-          !bodies.some((q) => q.b !== sp.b && hit(q, sp.box)) && !keepOut.some((q) => hit(q, sp.box)) &&
+        const free = (sp) => (sp.top >= TOP + 30 || (sp.top >= TOP + 4 && sp.box.x0 > tr.left + 4 && sp.box.x1 < tr.right - 4)) &&
+          !bodies.some((q) => q.b !== sp.b && hit(q, { ...sp.box, x0: sp.x, x1: sp.x + sp.w })) && !keepOut.some((q) => hit(q, sp.box)) &&
           !others.some((q) => hit(q.box, sp.box) || hit(q.pole, sp.box) || hit(q.box, sp.pole));
         // the whole name (two lines if long), then the whole name on one
         // line, then ever shorter cuts
@@ -456,7 +458,7 @@ export const FEATURES = {
           const w = linesW(lines);
           // centred first, then slid left or right (the rod stays on the roof
           // and at least 6px inside the sign)
-          const shifts = [0];
+          const shifts = [0, -1, 1, -2, 2, -3, 3]; // (a nudge can be all it takes between two towers)
           for (let d = 6; d <= w / 2 - 6; d += 6) shifts.push(-d, d);
           for (const r of lines.length > 1 ? [...rods, 6] : rods) for (const sh of shifts) {
             const sp = spotAt(cur.b, lines, r, 6, view.W - 6, sh);
@@ -474,7 +476,7 @@ export const FEATURES = {
         for (let r = cur.base - cur.top - cur.h; r <= rods[2]; r += 1) {
           if (r < 21) continue; // a 20px spire fits under it
           const sp = spotAt(cur.b, cur.lines, r, 6, view.W - 6, shift);
-          if (sp.top < 30 && !(sp.top >= 4 && sp.box.x0 > tr.left + 4 && sp.box.x1 < tr.right - 4)) return;
+          if (sp.top < TOP + 30 && !(sp.top >= TOP + 4 && sp.box.x0 > tr.left + 4 && sp.box.x1 < tr.right - 4)) return;
           if (bodies.some((q) => q.b !== sp.b && hit(q, sp.box)) || keepOut.some((q) => hit(q, sp.box)) ||
             others.some((q) => hit(q.box, sp.box) || hit(q.pole, sp.box) || hit(q.box, sp.pole))) continue;
           signs[i] = sp;
@@ -739,7 +741,7 @@ export const FEATURES = {
       const R = ctx.R;
       let s = '';
       for (let i = 0; i < count; i++) {
-        const fx = sx(90 + (i * 720) / Math.max(1, count - 1)) + (R() - 0.5) * 60, fy = 46 + R() * 50, c = colors[i % colors.length], rad = 26 + R() * 12;
+        const fx = sx(90 + (i * 720) / Math.max(1, count - 1)) + (R() - 0.5) * 60, fy = TOP + 50 + R() * 80, c = colors[i % colors.length], rad = 30 + R() * 14;
         let g = '';
         for (let a = 0; a < 16; a++) {
           const an = (a / 16) * Math.PI * 2;
@@ -758,7 +760,7 @@ export const FEATURES = {
       const n = clamp(ctx.data.followers || 0, 0, 16), R = ctx.R;
       let s = '';
       for (let k = 0; k < n; k++) {
-        const bx = (k % 4) * 14 + R() * 6, by = y + Math.floor(k / 4) * 12 + R() * 8, d = 26 + R() * 10;
+        const bx = (k % 4) * 14 + R() * 6, by = TOP + y + 14 + Math.floor(k / 4) * 12 + R() * 8, d = 26 + R() * 10;
         s += E('g', { style: anim('drift', d, { delay: R() * d }) },
           E('path', { d: `M${r1(bx - 6)} ${r1(by)}q6-5 6 0q0-5 6 0`, fill: 'none', stroke: color, 'stroke-width': 1.6, 'stroke-linecap': 'round', class: 'fb', style: anim('flap', 0.5 + R() * 0.3, { timing: 'ease-in-out' }) }));
       }
@@ -785,7 +787,7 @@ export const FEATURES = {
       g += E('ellipse', { cx: 0, cy: 66, rx: 32, ry: 12, fill }) + E('rect', { x: -8, y: 77, width: 16, height: 6, rx: 2, fill: '#6b4a2c' }) +
         (st ? E('rect', { x: -27, y: 61.5, width: 54, height: 9, rx: 2, fill: stripe }) + E('text', { x: 0, y: 68.2, 'text-anchor': 'middle', 'font-family': MONO, 'font-size': 5.4, fill: '#ffffff' }, esc(st.text))
           : E('path', { d: 'M-24 66h48', stroke: stripe, 'stroke-width': 1.5 }));
-      return E('g', { class: st ? 'blimp' : undefined, 'data-streak': st?.now, 'data-best': st?.best, style: anim('drift', 36, { delay: 12 }) }, g);
+      return E('g', { class: st ? 'blimp' : undefined, 'data-streak': st?.now, 'data-best': st?.best, style: anim('drift', 36, { delay: 12 }) }, E('g', { transform: `translate(0 ${TOP})` }, g));
     },
   },
   bubbles: {
@@ -839,7 +841,7 @@ export const FEATURES = {
       const R = ctx.R;
       let s = '';
       for (let k = 0; k < count; k++) {
-        const y = 40 + R() * 90, d = 14 + R() * 10;
+        const y = TOP + 50 + R() * 140, d = 14 + R() * 10;
         s += E('g', { style: anim(k % 2 ? 'carR' : 'carL', d, { delay: R() * d }) },
           E('path', { d: `M0 ${r1(y)}q-5-6-11-2q4 1 3 5q4-3 8-3zM0 ${r1(y)}q5-6 11-2q-4 1-3 5q-4-3-8-3z`, fill: color, class: 'fb', style: anim('flap', 0.35, { timing: 'ease-in-out' }) }) +
           E('circle', { cx: 0, cy: y, r: 2.2, fill: color }));
@@ -854,7 +856,7 @@ export const FEATURES = {
       const R = ctx.R;
       let s = '';
       for (let i = 0; i < 6; i++) {
-        const cx = 80 + i * 150 + R() * 40, cy = 60 + R() * 80, c = colors[i % colors.length];
+        const cx = 80 + i * 150 + R() * 40, cy = TOP + 70 + R() * 130, c = colors[i % colors.length];
         let g = '';
         for (let k = 0; k < 14; k++) g += E('circle', { cx: cx + (R() - 0.5) * 50, cy: cy + (R() - 0.5) * 34, r: 3 + R() * 7, fill: c, opacity: 0.45 });
         s += E('g', { class: 'fb', style: anim('burst', 4, { timing: 'ease-out', delay: i * 0.66 }) }, g);
@@ -1085,7 +1087,7 @@ export const FEATURES = {
       const v = weeks.map((w) => Math.sqrt(w / max)), K = [1, 2, 3, 2, 1];
       const sm = v.map((_, i) => K.reduce((a, k, j) => a + k * v[clamp(i + j - 2, 0, n - 1)], 0) / 9);
       const top = Math.max(1e-6, ...sm);
-      const pts = sm.map((x, i) => [r1(-10 + (i * (view.W + 20)) / (n - 1)), r1(210 - 40 - 100 * (x / top))]);
+      const pts = sm.map((x, i) => [r1(-10 + (i * (view.W + 20)) / (n - 1)), r1(210 - 44 - 146 * (x / top))]);
       let d = `M-10 211L${pts[0][0]} ${pts[0][1]}`;
       for (let i = 1; i < n; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; d += `Q${x0} ${y0} ${r1((x0 + x1) / 2)} ${r1((y0 + y1) / 2)}`; }
       d += `L${pts[n - 1][0]} ${pts[n - 1][1]}L910 211Z`;
@@ -1105,7 +1107,7 @@ export const FEATURES = {
       const d = `M${X - 38} 210L${X - 34} 150Q${X - 32} 122 ${X - 14} 114L${X - 20} 92Q${X - 26} 72 ${X - 8} 66L${X + 8} 68Q${X + 15} 74 ${X + 11} 84L${X + 2} 92L${X + 6} 100Q${X + 30} 108 ${X + 40} 140L${X + 44} 186Q${X + 80} 196 ${X + 118} 204L${X + 46} 210Z`;
       const spikes = [0, 1, 2, 3, 4].map((k) => { const sx = X + 8 + k * 8, sy = 104 + k * 9; return `M${sx} ${sy}l7 -9l2 11z`; }).join('');
       const arm = `M${X - 18} 128l-14 10l3 3l14 -8z`;
-      return E('g', { transform: `translate(${X} 210) scale(1.3) translate(${-X} -210)` }, E('g', { style: anim('stomp', 5, { timing: 'ease-in-out', dir: 'alternate' }) },
+      return E('g', { transform: `translate(${X} 210) scale(1.7) translate(${-X} -210)` }, E('g', { style: anim('stomp', 5, { timing: 'ease-in-out', dir: 'alternate' }) },
         E('path', { d: d + spikes + arm, fill: col }) +
         E('circle', { cx: X - 6, cy: 75, r: 2.2, fill: t.beacon, class: 'tw', style: 'animation-duration:2.4s' })));
     },
@@ -1115,7 +1117,7 @@ export const FEATURES = {
     // A dragon flies over the city while you keep a streak of 7 days or more.
     draw(ctx, o = {}) {
       if ((ctx.data.streak || 0) < 7) return '';
-      const { t } = ctx, col = o.color || t.dragon || t.beacon, y = 44;
+      const { t } = ctx, col = o.color || t.dragon || t.beacon, y = TOP + 48;
       let body = '';
       for (let k = 0; k < 9; k++) body += E('circle', { cx: -k * 6, cy: y + Math.sin(k * 0.9) * 3, r: 3.4 - k * 0.3, fill: col });
       const head = E('path', { d: `M2 ${y - 3}l10 2l-2 3l-8 1z`, fill: col }) + E('circle', { cx: 4, cy: y - 2, r: 0.9, fill: t.pill.bg });
@@ -1134,7 +1136,7 @@ export const FEATURES = {
     place(ctx, o = {}) {
       const { text = `hello ${ctx.data.year}` } = o;
       const w = String(text).length * 12, r = ctx.topRow;
-      const at = r && r.right - r.left >= w + 24 ? { x: (r.left + r.right) / 2, y: 24, size: 20 } : { x: view.W / 2, y: 58, size: 26 };
+      const at = r && r.right - r.left >= w + 24 ? { x: (r.left + r.right) / 2, y: TOP + 24, size: 20 } : { x: view.W / 2, y: TOP + 58, size: 26 };
       const half = (String(text).length * at.size * 0.6) / 2;
       return { text, ...at, box: { x0: at.x - half, x1: at.x + half, y0: at.y - at.size, y1: at.y + 5 } };
     },
@@ -1154,10 +1156,10 @@ export const FEATURES = {
       const sum = (items) => items.reduce((s, i) => s + i.w, 0) + 6;
       for (let n = all.length; n > 0; n--) {
         const items = all.slice(0, n), total = sum(items), row = topRow(ctx, total + 4);
-        if (row != null) return { items, total, x: row + 4, y: o.y ?? 19 };
+        if (row != null) return { items, total, x: row + 4, y: TOP + (o.y ?? 19) };
       }
       const total = sum(all);
-      return { items: all, total, x: view.W - 10 - total, y: o.y ?? 46 };
+      return { items: all, total, x: view.W - 10 - total, y: TOP + (o.y ?? 46) };
     },
     reserve(ctx, o) {
       const p = this.place(ctx, o);
@@ -1182,7 +1184,7 @@ export const FEATURES = {
     // 'less' starts 34px left of x; 'more' ends about 95px right of x.
     place(ctx, o = {}) {
       const row = topRow(ctx, 129);
-      return { x: o.x ?? (row != null ? row + 34 : view.W - 186), y: o.y ?? (row != null ? 12 : 44) };
+      return { x: o.x ?? (row != null ? row + 34 : view.W - 186), y: TOP + (o.y ?? (row != null ? 12 : 44)) };
     },
     reserve(ctx, o) { const { x, y } = this.place(ctx, o); return [{ x0: x - 34, x1: x + 95, y0: y - 2, y1: y + 12 }]; },
     draw(ctx, o = {}) {
@@ -1221,11 +1223,14 @@ export const GROUNDS = {
     let s = E('rect', { x: 0, y: 210, width: 900, height: 50, fill: base });
     const wob = (i) => (shimmer ? { style: anim('wob', 1.6 + (i % 5) * 0.35, { timing: 'ease-in-out', dir: 'alternate', delay: (i % 7) * 0.3 }) } : {});
     for (const b of ctx.city) s += E('rect', { x: b.x, y: 211, width: b.w, height: Math.min(48, b.h * 0.32), fill: b.fill, opacity });
+    // (windows that share a colour and a wobble are one path)
+    const groups = new Map();
     ctx.windows.forEach((w, i) => {
       if (i % 2) return;
-      const y = 211 + (210 - w.y) * 0.32;
-      if (y < 257) s += E('rect', { x: w.x, y, width: w.s, height: 2.5, fill: w.c, opacity: ctx.asleep ? 0.2 : 0.4, ...wob(i) });
+      const y = 211 + (210 - w.y) * 0.32, k = shimmer ? i % 35 : 0, key = w.c + '|' + k;
+      if (y < 257) groups.set(key, { c: w.c, k, d: (groups.get(key)?.d || '') + `M${r1(w.x)} ${r1(y)}h${r1(w.s)}v2.5h-${r1(w.s)}z` });
     });
+    for (const g of groups.values()) s += E('path', { d: g.d, fill: g.c, opacity: ctx.asleep ? 0.2 : 0.4, ...wob(g.k) });
     return s;
   },
   sand(ctx, { base = '#c2a36b', edge = '#a88a55' }) {

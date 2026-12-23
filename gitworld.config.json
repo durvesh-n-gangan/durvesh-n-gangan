@@ -4,7 +4,9 @@
   "light_theme": "same",
   "auto": {
     "festivals": true,
-    "seasons": false
+    "seasons": true,
+    "between": "pastel-day",
+    "daynight": true
   },
   "rotate_list": [],
   "timezone": "Asia/Kolkata",

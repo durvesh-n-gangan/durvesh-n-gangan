@@ -45,7 +45,7 @@
 .drawer p { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
 
 .cinema { position: fixed; inset: 0; z-index: 30; background: #05070c; overflow: hidden; display: flex; align-items: center; }
-.cinema img { height: 100vh; height: 100dvh; width: auto; max-width: none; aspect-ratio: 900 / 260; display: block; }
+.cinema img { height: 100vh; height: 100dvh; width: auto; max-width: none; aspect-ratio: 900 / var(--tall, 340); display: block; }
 .cinema.fits { justify-content: center; } .cinema.fits img { width: 100vw; height: auto; }
 .cinema.pans img { animation: cinema 80s ease-in-out infinite alternate; }
 @keyframes cinema { from { transform: translateX(0); } to { transform: translateX(var(--far, 0)); } }

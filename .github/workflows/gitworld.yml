@@ -9,11 +9,12 @@ on:
   workflow_dispatch:
     inputs:
       theme:
-        description: "Pick a theme. It stays until you pick another (Diwali, Holi, Halloween and New Year still get their festival theme for a few days)."
+        description: "Pick a theme. It stays until you pick another, or pick seasons to follow the time of year again (festivals still get their theme for a few days)."
         type: choice
         default: keep-current
         options:
           - keep-current
+          - seasons
           - rotate
           - random
           - classic-blue
@@ -77,7 +78,10 @@ jobs:
           node -e '
             const fs = require("fs"), f = "gitworld.config.json";
             const c = JSON.parse(fs.readFileSync(f, "utf8"));
-            c.theme = process.env.THEME; c.light_theme = "same";
+            // a theme you pick stays all year; "seasons" goes back to following it
+            const seasons = process.env.THEME === "seasons";
+            if (!seasons) c.theme = process.env.THEME;
+            c.auto = { ...c.auto, seasons }; c.light_theme = "same";
             fs.writeFileSync(f, JSON.stringify(c, null, 2) + "\n");
           '
       - name: Draw the city

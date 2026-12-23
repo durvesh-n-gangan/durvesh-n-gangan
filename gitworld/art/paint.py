@@ -3,9 +3,10 @@
 
     python3 gitworld/art/paint.py        (needs numpy and Pillow)
 
-Writes gitworld/art/<theme>.jpg (all of them, or only the themes named on
-the command line). It paints at twice the city's size (1800 x 422) and
-saves at 1.5 times (1350 x 317) to keep the SVGs small; the pixel-art
+Writes gitworld/art/<theme>.jpg, and the season themes at other times of day
+as <theme>-<dawn|day|dusk|night>.jpg (all of them, or only those named on
+the command line). It paints at twice the city's size (1800 x 582) and
+saves at 1.5 times (1350 x 437) to keep the SVGs small; the pixel-art
 Game Boy picture stays at full size so its pixels stay square. The
 pictures are procedural paintings (layered noise, gradients and glow), not
 photos or AI images. Every random choice is seeded, and the JPEGs are
@@ -17,9 +18,17 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 W, H = 1800, 422
-SAVE_W, SAVE_H = 1350, 317
+PAD = 160  # rows of sky above y = 0 (the city's own sky starts there too)
+FULL = H + PAD  # the whole painting: y runs from -PAD to H
+SAVE_W, SAVE_H = 1350, 437
 HERE = os.path.dirname(os.path.abspath(__file__))
-YY, XX = np.mgrid[0:H, 0:W].astype(np.float32)
+YY, XX = np.mgrid[0:FULL, 0:W].astype(np.float32)
+YY = YY - PAD
+
+
+def at(y):
+    """The array row for a height y in the painting."""
+    return int(min(FULL, max(0, y + PAD)))
 
 
 def hexrgb(h):
@@ -31,7 +40,7 @@ def gradient(stops):
     """Vertical gradient through (position 0..1, colour) stops."""
     pos = np.array([p for p, _ in stops], np.float32)
     cols = np.stack([hexrgb(c) for _, c in stops])
-    t = np.arange(H, dtype=np.float32) / (H - 1)
+    t = np.arange(FULL, dtype=np.float32) / (FULL - 1)
     out = np.stack([np.interp(t, pos, cols[:, ch]) for ch in range(3)], axis=-1).astype(np.float32)
     return np.repeat(out[:, None, :], W, axis=1)
 
@@ -42,11 +51,11 @@ def upsample(a, w, h):
 
 def fbm2(rng, sx, sy, octaves=5, gain=0.5):
     """2-D fractal noise in 0..1; sx, sy = feature size in pixels."""
-    out = np.zeros((H, W), np.float32)
+    out = np.zeros((FULL, W), np.float32)
     amp, total = 1.0, 0.0
     for _ in range(octaves):
-        gw, gh = max(2, int(W / sx) + 3), max(2, int(H / sy) + 3)
-        out += amp * upsample(rng.random((gh, gw)), W, H)
+        gw, gh = max(2, int(W / sx) + 3), max(2, int(FULL / sy) + 3)
+        out += amp * upsample(rng.random((gh, gw)), W, FULL)
         total += amp
         amp *= gain
         sx, sy = sx / 2, sy / 2
@@ -138,12 +147,12 @@ def aurora():
     # faint galaxy band and stars
     gal = fbm2(rng, 220, 220, 5) * np.exp(-((YY - (0.55 * XX * H / W + 20)) / 70) ** 2)
     img = mix(img, hexrgb('#5a7aa8'), gal * 0.35)
-    s = rng.random((H, W))
+    s = rng.random((FULL, W))
     star = (s > 0.9985) & (YY < H * 0.75)
     k = (rng.random(int(star.sum())) * 0.7 + 0.3)[:, None]
     img[star] = img[star] + (hexrgb('#e8f4ff') - img[star]) * k
     for _ in range(26):
-        x, y = rng.random() * W, rng.random() * H * 0.6
+        x, y = rng.random() * W, rng.random() * (H * 0.6 + PAD) - PAD
         img = glow(img, x, y, 4, '#d8ecff', 0.5)
     # green glow low in the sky, under the theme's aurora curtains
     img = mix(img, hexrgb('#2ee6a0'), np.exp(-((YY - 150) / 70) ** 2) * (0.25 + 0.25 * fbm2(rng, 300, 400, 3)))
@@ -194,12 +203,12 @@ def mars():
 # ---- helpers for the other themes -------------------------------------------
 
 def stars(img, rng, density=0.0012, ymax=0.7, col='#ffffff', big=20):
-    s = rng.random((H, W))
+    s = rng.random((FULL, W))
     star = (s > 1 - density) & (YY < H * ymax)
     k = (rng.random(int(star.sum())) * 0.7 + 0.3)[:, None]
     img[star] = img[star] + (hexrgb(col) - img[star]) * k
     for _ in range(big):
-        img = glow(img, rng.random() * W, rng.random() * H * ymax * 0.9, 3.5, col, 0.55)
+        img = glow(img, rng.random() * W, rng.random() * (H * ymax * 0.9 + PAD) - PAD, 3.5, col, 0.55)
     return img
 
 
@@ -213,6 +222,8 @@ def ridges(img, rng, specs, haze, light_col=None, tex_size=(70, 30), ridged=True
 
 
 def clouds(img, rng, col, y0, y1, amount=0.7, sx=420, sy=60, cut=0.5, under=None):
+    if y0 < 150:
+        y0 -= 110  # high clouds fill the top of the sky too
     n = fbm2(rng, sx, sy, octaves=5)
     band = np.clip(1 - np.abs(YY - (y0 + y1) / 2) / ((y1 - y0) / 2), 0, 1) ** 0.7
     c = np.clip((n - cut) * 4, 0, 1) * band
@@ -226,7 +237,7 @@ def clouds(img, rng, col, y0, y1, amount=0.7, sx=420, sy=60, cut=0.5, under=None
 def skyline(img, rng, base, hmin, hmax, wmin, wmax, col, lights=None, light_k=0.0, spires=0.2, domes=0.0):
     """Distant towers (and domes) standing on y = base."""
     x = -10.0
-    mask = np.zeros((H, W), np.float32)
+    mask = np.zeros((FULL, W), np.float32)
     dots = []
     while x < W:
         w = wmin + rng.random() * (wmax - wmin)
@@ -235,12 +246,12 @@ def skyline(img, rng, base, hmin, hmax, wmin, wmax, col, lights=None, light_k=0.
         if rng.random() < domes:
             cx, r = (x0 + x1) / 2, w / 2
             mask = np.maximum(mask, (((XX - cx) / r) ** 2 + ((YY - (base - h)) / (r * 1.1)) ** 2 <= 1) & (YY <= base - h))
-            mask[int(base - h - r * 1.1 - 26):int(base - h), int(cx - 1):int(cx + 2)] = 1
+            mask[at(base - h - r * 1.1 - 26):at(base - h), int(cx - 1):int(cx + 2)] = 1
         if x1 > x0:
-            mask[int(base - h):int(base), x0:x1] = 1
+            mask[at(base - h):at(base), x0:x1] = 1
             if rng.random() < spires:
                 cx = (x0 + x1) // 2
-                mask[int(base - h - 30 - rng.random() * 40):int(base - h), cx - 1:cx + 2] = 1
+                mask[at(base - h - 30 - rng.random() * 40):at(base - h), cx - 1:cx + 2] = 1
             if lights is not None:
                 win = (rng.random((int(h) // 8 + 1, int(w) // 6 + 1)) < light_k)
                 for j, i in zip(*np.nonzero(win)):
@@ -250,13 +261,13 @@ def skyline(img, rng, base, hmin, hmax, wmin, wmax, col, lights=None, light_k=0.
         x += w + rng.random() * 6
     img = mix(img, hexrgb(col), mask)
     for yy, xx, c in dots:
-        img[yy:yy + 3, xx:xx + 2] = hexrgb(c)
+        img[at(yy):at(yy) + 3, xx:xx + 2] = hexrgb(c)
     return img
 
 
 def lights_on(img, rng, base, top, cols, k):
     """Scatter tiny lit windows over a band (for distant cities)."""
-    m = (rng.random((H, W)) < k) & (YY > top) & (YY < base)
+    m = (rng.random((FULL, W)) < k) & (YY > top) & (YY < base)
     idx = np.nonzero(m)
     for y, x in zip(*idx):
         img[y:y + 2, x:x + 2] = hexrgb(cols[(x * 7 + y) % len(cols)])
@@ -307,19 +318,22 @@ def neon_rain():
     finish(img, rng, 'neon-rain')
 
 
-def winter_night():
+def winter_night(name='winter-night', sky=((0, '#08112a'), (0.5, '#13244b'), (0.85, '#22396b'), (1, '#34507e')), star=1, air='#7fb0ff', haze='#2b4472',
+                 hills=('#22365f', '#16284c', '#0f1d3a'), snow=('#8aa2c4', '#f2f6ff'), pine='#0c1a33', cloud=None):
     rng = np.random.default_rng(43)
-    img = gradient([(0, '#08112a'), (0.5, '#13244b'), (0.85, '#22396b'), (1, '#34507e')])
-    img = stars(img, rng, 0.0016, 0.7, '#e6eeff', 26)
-    img = mix(img, hexrgb('#7fb0ff'), np.exp(-((YY - 280) / 80) ** 2) * 0.18)
-    haze = '#2b4472'
-    for k, (base, amp, col, hk) in enumerate([(240, 120, '#22365f', 0.35), (290, 80, '#16284c', 0.15), (336, 50, '#0f1d3a', 0.0)]):
+    img = gradient(sky)
+    clear, img = img, stars(img.copy(), rng, 0.0016, 0.7, '#e6eeff', 26)
+    img = mix(clear, img, star)
+    img = mix(img, hexrgb(air), np.exp(-((YY - 280) / 80) ** 2) * 0.18)
+    if cloud:
+        img = clouds(img, np.random.default_rng(7), cloud[0], 20, 210, cloud[2], 420, 60, 0.52, under=cloud[1])
+    for k, (base, amp, hk) in enumerate([(224, 190, 0.35), (286, 110, 0.15), (336, 60, 0.0)]):
         ridge = base - amp * (0.45 + 0.55 * fbm1(rng, 560 - k * 120, ridged=True))
-        img = layer(img, ridge, col, haze, hk, tex=fbm2(rng, 80, 80, 3))
+        img = layer(img, ridge, hills[k], haze, hk, tex=fbm2(rng, 80, 80, 3))
         depth = YY - ridge[None, :]
         cap = (34 * np.clip((base - ridge) / amp - 0.3, 0, 1))[None, :] + 6 * (fbm2(rng, 26, 18, 3) - 0.5)
         lit = np.clip(smooth(np.gradient(ridge)) * 0.9 + 0.55, 0.25, 1)[None, :]  # moon on the right
-        img = mix(img, mix(hexrgb('#8aa2c4'), hexrgb('#f2f6ff'), lit) * (1 - 0.2 * k), np.clip(cap - depth, 0, 1) * (depth >= 0) * (1 - hk * 0.6))
+        img = mix(img, mix(hexrgb(snow[0]), hexrgb(snow[1]), lit) * (1 - 0.2 * k * star), np.clip(cap - depth, 0, 1) * (depth >= 0) * (1 - hk * 0.6))
         # pines on the nearest slopes
         if k == 2:
             for _ in range(160):
@@ -327,8 +341,8 @@ def winter_night():
                 y = ridge[int(x)] + 4 + rng.random() * 10
                 h = 18 + rng.random() * 22
                 tri = (np.abs(XX - x) < (YY - (y - h)) * 0.32) & (YY > y - h) & (YY < y + 4)
-                img = mix(img, hexrgb('#0c1a33'), tri * 1.0)
-    finish(img, rng, 'winter-night')
+                img = mix(img, hexrgb(pine), tri * 1.0)
+    finish(img, rng, name)
 
 
 def diwali():
@@ -347,12 +361,14 @@ def diwali():
     finish(img, rng, 'diwali')
 
 
-def pastel_day():
+def pastel_day(name='pastel-day', sky=((0, '#8ccbff'), (0.6, '#b6dfff'), (1, '#e3f3ff')), cloud=('#ffffff', '#e8eefc', 0.85), hills=('#b9d9c8', '#a3d1b0', '#8cc79a'), haze='#dcefff', star=0):
     rng = np.random.default_rng(53)
-    img = gradient([(0, '#8ccbff'), (0.6, '#b6dfff'), (1, '#e3f3ff')])
-    img = clouds(img, rng, '#ffffff', 20, 200, 0.85, 320, 110, 0.55, under='#e8eefc')
-    img = ridges(img, rng, [(300, 90, '#b9d9c8', 0.5, 700), (340, 70, '#a3d1b0', 0.25, 500), (380, 50, '#8cc79a', 0.05, 380)], '#dcefff', ridged=False, tex_size=(120, 40))
-    finish(img, rng, 'pastel-day')
+    img = gradient(sky)
+    if star:
+        img = mix(img, stars(img.copy(), np.random.default_rng(54), 0.0012, 0.6, '#ffffff', 22), star)
+    img = clouds(img, rng, cloud[0], 20, 200, cloud[2], 320, 110, 0.55, under=cloud[1])
+    img = ridges(img, rng, [(300, 90, hills[0], 0.5, 700), (340, 70, hills[1], 0.25, 500), (380, 50, hills[2], 0.05, 380)], haze, ridged=False, tex_size=(120, 40))
+    finish(img, rng, name)
 
 
 def github_light():
@@ -363,46 +379,48 @@ def github_light():
     finish(img, rng, 'github-light')
 
 
-def sakura_dusk():
+def sakura_dusk(name='sakura-dusk', sky=((0, '#241d48'), (0.35, '#4a3372'), (0.65, '#93508b'), (0.85, '#d6789b'), (1, '#f6a8b0')), star=1, cloud=('#7a4a8a', '#ffb0c0'),
+                rock='#5a3c78', snow=('#f6e8f4', '#c9a6d4'), hills=('#4a2e66', '#35214f'), haze='#a35a8f'):
     rng = np.random.default_rng(61)
-    img = gradient([(0, '#241d48'), (0.35, '#4a3372'), (0.65, '#93508b'), (0.85, '#d6789b'), (1, '#f6a8b0')])
-    img = stars(img, rng, 0.0009, 0.35, '#ffe1ec', 12)
-    img = clouds(img, rng, '#7a4a8a', 120, 260, 0.6, 520, 26, 0.55, under='#ffb0c0')
+    img = gradient(sky)
+    img = mix(img, stars(img.copy(), rng, 0.0009, 0.35, '#ffe1ec', 12), star)
+    img = clouds(img, rng, cloud[0], 120, 260, 0.6, 520, 26, 0.55, under=cloud[1])
     # a tall snow-capped peak, away from the moon (x 1400)
-    px, top, base = 560, 120, 380
+    px, top, base = 560, 40, 380
     half = (YY - top) * 1.55 + 6 * fbm1(rng, 40, 3)[None, :]
     peak = (np.abs(XX - px) < half) & (YY > top)
-    img = mix(img, hexrgb('#5a3c78'), peak * 0.95)
-    snow = peak & (YY < top + 60 + 14 * fbm2(rng, 30, 20, 3))
-    img = mix(img, mix(hexrgb('#f6e8f4'), hexrgb('#c9a6d4'), (XX > px).astype(np.float32)), snow * 0.9)
-    img = ridges(img, rng, [(330, 60, '#4a2e66', 0.2, 500), (370, 40, '#35214f', 0.0, 380)], '#a35a8f', ridged=False)
-    finish(img, rng, 'sakura-dusk')
+    img = mix(img, hexrgb(rock), peak * 0.95)
+    cap = peak & (YY < top + 80 + 18 * fbm2(rng, 30, 20, 3))
+    img = mix(img, mix(hexrgb(snow[0]), hexrgb(snow[1]), (XX > px).astype(np.float32)), cap * 0.9)
+    img = ridges(img, rng, [(330, 60, hills[0], 0.2, 500), (370, 40, hills[1], 0.0, 380)], haze, ridged=False)
+    finish(img, rng, name)
 
 
 def gameboy():
     """Pixel art in the Game Boy's four greens, scaled up without smoothing."""
     rng = np.random.default_rng(67)
     pal = np.stack([hexrgb(c) for c in ['#9bbc0f', '#8bac0f', '#306230', '#0f380f']])
-    w, h = W // 6, H // 6
+    w, h = W // 6, FULL // 6
     yy, xx = np.mgrid[0:h, 0:w]
+    pad = PAD // 6
     idx = np.zeros((h, w), int)
     # hills: far (light), near (dark)
     def hill(base, amp, scale, seed):
         r = np.random.default_rng(seed)
         n = np.interp(np.arange(w), np.linspace(0, w, w // scale + 2), r.random(w // scale + 2))
         return (base - amp * n).astype(int)
-    for v, (b, a, sc, sd) in enumerate([(48, 22, 12, 1), (60, 14, 7, 2)], start=1):
+    for v, (b, a, sc, sd) in enumerate([(48 + pad, 30, 12, 1), (60 + pad, 18, 7, 2)], start=1):
         ridge = hill(b, a, sc, sd)
         idx = np.where(yy >= ridge[None, :], v, idx)
     # dithered band between sky and far hills
-    idx = np.where((idx == 0) & (yy > 30) & ((xx + yy) % 2 == 0), 1, idx)
+    idx = np.where((idx == 0) & (yy > 26 + pad) & ((xx + yy) % 2 == 0), 1, idx)
     # blocky clouds
     for _ in range(7):
-        cx, cy = rng.integers(0, w), rng.integers(3, 18)
+        cx, cy = rng.integers(0, w), rng.integers(3, 18 + pad)
         for dx, dy, ww in [(0, 0, 10), (2, -2, 6), (-3, 1, 5)]:
             idx[max(cy + dy, 0):cy + dy + 2, max(cx + dx, 0):cx + dx + ww] = np.where(idx[max(cy + dy, 0):cy + dy + 2, max(cx + dx, 0):cx + dx + ww] == 0, 1, idx[max(cy + dy, 0):cy + dy + 2, max(cx + dx, 0):cx + dx + ww])
     small = pal[idx].astype(np.uint8)
-    im = Image.fromarray(small, 'RGB').resize((W, H), Image.NEAREST)
+    im = Image.fromarray(small, 'RGB').resize((W, FULL), Image.NEAREST)
     path = os.path.join(HERE, 'gameboy.jpg')
     im.save(path, quality=90, optimize=True)
     print(f'gameboy.jpg  {os.path.getsize(path) // 1024} KB')
@@ -413,12 +431,12 @@ def underwater():
     img = gradient([(0, '#04456e'), (0.35, '#043252'), (0.75, '#03263f'), (1, '#021b2e')])
     # caustic ripples near the surface
     c = fbm2(rng, 90, 40, 4)
-    caus = np.clip(1 - np.abs(c - 0.5) * 9, 0, 1) * np.exp(-YY / 70)
+    caus = np.clip(1 - np.abs(c - 0.5) * 9, 0, 1) * np.exp(-(YY + PAD) / 90)
     img = mix(img, hexrgb('#7fdbff'), caus * 0.22)
     # far reef and rock arches
     img = ridges(img, rng, [(300, 120, '#064063', 0.4, 300), (350, 80, '#04304d', 0.15, 220)], '#06507a', ridged=True, tex_size=(30, 30))
     # drifting specks
-    m = (rng.random((H, W)) > 0.9992)
+    m = (rng.random((FULL, W)) > 0.9992)
     img[m] = img[m] * 0.4 + hexrgb('#b3f0ff') * 0.6
     finish(img, rng, 'underwater')
 
@@ -432,14 +450,14 @@ def matrix():
         if v < 0.35:
             continue
         x = i * 12 + 4
-        y0 = rng.random() * H * 0.6
+        y0 = rng.random() * (H * 0.6 + PAD) - PAD
         ln = 60 + rng.random() * 180
         t = np.clip(1 - (YY[:, 0] - y0) / ln, 0, 1) * (YY[:, 0] >= y0)
         for gy in range(int(y0), int(min(H, y0 + ln)), 9):
             if rng.random() < 0.8:
-                k = t[gy] * (0.15 + 0.35 * v)
-                blk = img[gy:gy + 6, x:x + 5]
-                img[gy:gy + 6, x:x + 5] = mix(blk, hexrgb('#00ff66'), k * (rng.random(blk.shape[:2]) > 0.4))
+                k = t[at(gy)] * (0.15 + 0.35 * v)
+                blk = img[at(gy):at(gy) + 6, x:x + 5]
+                img[at(gy):at(gy) + 6, x:x + 5] = mix(blk, hexrgb('#00ff66'), k * (rng.random(blk.shape[:2]) > 0.4))
     # a glowing perspective grid floor
     horizon = 300
     floor = YY > horizon
@@ -463,22 +481,24 @@ def cyberpunk():
     finish(img, rng, 'cyberpunk')
 
 
-def autumn():
+def autumn(name='autumn', sky=((0, '#33264a'), (0.35, '#6a3a5a'), (0.65, '#b0585a'), (0.85, '#e8885a'), (1, '#f6b46a')), sun=('#ffcf7a', 0.35), cloud=('#7a3e5c', '#ffb070', 0.7), haze='#d88060',
+           hills=('#9a4a4a', '#7a3236', '#5a2228'), leaves=('#c8452c', '#f2a541'), dim=0, star=0):
     rng = np.random.default_rng(83)
-    img = gradient([(0, '#33264a'), (0.35, '#6a3a5a'), (0.65, '#b0585a'), (0.85, '#e8885a'), (1, '#f6b46a')])
+    img = gradient(sky)
+    if star:
+        img = mix(img, stars(img.copy(), np.random.default_rng(84), 0.0012, 0.6, '#ffe9d6', 20), star)
     sx, sy = 1520, 300  # the theme's sun sits at (760, 150)
-    img = glow(img, sx, sy, 380, '#ffcf7a', 0.35)
-    img = clouds(img, rng, '#7a3e5c', 60, 240, 0.7, 520, 28, 0.52, under='#ffb070')
-    haze = '#d88060'
-    for k, (base, amp, col, hk) in enumerate([(300, 70, '#9a4a4a', 0.45), (340, 60, '#7a3236', 0.2), (380, 40, '#5a2228', 0.0)]):
+    img = glow(img, sx, sy, 380, *sun)
+    img = clouds(img, rng, cloud[0], 60, 240, cloud[2], 520, 28, 0.52, under=cloud[1])
+    for k, (base, amp, hk) in enumerate([(290, 90, 0.45), (336, 70, 0.2), (380, 40, 0.0)]):
         ridge = base - amp * (0.5 + 0.5 * fbm1(rng, 600 - k * 150))
         # tree-crowned ridge line: bumpy, in fall colours
         ridge = ridge - 10 * np.clip(fbm1(rng, 14, octaves=2), 0, 1)
         trees = fbm2(rng, 16, 16, 3)
-        tint = mix(mix(hexrgb('#c8452c'), hexrgb('#f2a541'), trees), hexrgb(col), 0.55)
+        tint = mix(mix(hexrgb(leaves[0]), hexrgb(leaves[1]), trees), hexrgb(hills[k]), 0.55 + 0.45 * dim)
         depth = YY - ridge[None, :]
         img = mix(img, mix(tint, hexrgb(haze), hk), np.clip(depth + 0.5, 0, 1))
-    finish(img, rng, 'autumn')
+    finish(img, rng, name)
 
 
 def halloween():
@@ -495,7 +515,7 @@ def halloween():
     img = mix(img, hexrgb('#140a1e'), roof * 1.0)
     img = mix(img, hexrgb('#140a1e'), ((XX > hx + 50) & (XX < hx + 60) & (YY > hy - 52) & (YY < hy - 20)) * 1.0)
     for wx, wy in [(hx + 12, hy + 14), (hx + 44, hy + 14)]:
-        img[wy:wy + 10, wx:wx + 9] = hexrgb('#ffb347')
+        img[at(wy):at(wy) + 10, wx:wx + 9] = hexrgb('#ffb347')
     for tx in [140, 980, 1180, 1660]:
         ty = 300
         for b in range(9):
@@ -503,8 +523,8 @@ def halloween():
             ln = 20 + rng.random() * 30
             for t in np.linspace(0, 1, 30):
                 x, y = int(tx + np.cos(ang) * ln * t), int(ty - 40 + np.sin(ang) * ln * t)
-                img[y:y + 2, x:x + 2] = hexrgb('#120818')
-        img[ty - 40:ty + 30, tx - 2:tx + 3] = hexrgb('#120818')
+                img[at(y):at(y) + 2, x:x + 2] = hexrgb('#120818')
+        img[at(ty) - 40:at(ty) + 30, tx - 2:tx + 3] = hexrgb('#120818')
     finish(img, rng, 'halloween')
 
 
@@ -552,7 +572,7 @@ def noir():
         img = mix(img, hexrgb('#1c1c20'), ((np.abs(YY - line) < 1.6) & (t >= 0) & (t <= 1)) * 1.0)
     for x in range(520, 1300, 24):
         y = 330 - 160 + 150 * (1 - ((x - 900) / 400) ** 2)
-        img[int(y):deck, x:x + 1] = hexrgb('#1c1c20')
+        img[at(y):at(deck), x:x + 1] = hexrgb('#1c1c20')
     img = mix(img, hexrgb('#55555c'), fbm2(rng, 500, 60, 4) * np.clip((YY - 200) / 200, 0, 1) * 0.45)  # fog
     img = img.mean(-1, keepdims=True).repeat(3, -1)
     img = img + (rng.random(img.shape[:2])[..., None] - 0.5) * 12  # film grain
@@ -601,7 +621,7 @@ def sketch_line(img, ys, col, k=0.9, width=2.0, gaps=None):
 
 
 def box(img, x0, y0, x1, y1, col, k=1.0):
-    x0, x1, y0, y1 = [int(v) for v in (max(0, x0), min(W, x1), max(0, y0), min(H, y1))]
+    x0, x1, y0, y1 = [int(v) for v in (max(0, x0), min(W, x1), max(0, y0 + PAD), min(FULL, y1 + PAD))]
     if x1 > x0 and y1 > y0:
         img[y0:y1, x0:x1] = mix(img[y0:y1, x0:x1], hexrgb(col), np.float32(k))
     return img
@@ -649,7 +669,7 @@ def chalkboard():
     rng = np.random.default_rng(131)
     img = gradient([(0, '#22352f'), (1, '#2b4239')])
     img = mix(img, hexrgb('#5f7a70'), np.clip(fbm2(rng, 500, 70, 5) - 0.42, 0, 1) * 0.55)  # wiped chalk
-    dust = 0.35 + 0.65 * (rng.random((H, W)) > 0.35)
+    dust = 0.35 + 0.65 * (rng.random((FULL, W)) > 0.35)
     for base, amp, col, sd in [(290, 110, '#e9f1ec', 700), (345, 70, '#ffe08a', 460), (385, 40, '#9fd8ff', 320)]:
         ridge = base - amp * (0.5 + 0.5 * fbm1(rng, sd, octaves=3))
         img = sketch_line(img, ridge, col, 0.6, 3.2, dust)
@@ -691,8 +711,8 @@ def comic():
     img = mix(img, hexrgb('#ff7043'), (dot < 5 * np.clip((YY - 270) / 150, 0, 1)) * 0.5)
     for cx, cy, r in [(500, 100, 44), (1330, 80, 50), (980, 140, 30)]:  # inked clouds
         parts = [(0, 0, r), (r * 1.1, 8, r * 0.8), (-r * 1.1, 10, r * 0.75)]
-        ink = np.zeros((H, W), bool)
-        fill = np.zeros((H, W), bool)
+        ink = np.zeros((FULL, W), bool)
+        fill = np.zeros((FULL, W), bool)
         for dx, dy, rr in parts:
             ink |= disc(cx + dx, cy + dy, rr + 4)
             fill |= disc(cx + dx, cy + dy, rr)
@@ -708,26 +728,28 @@ def comic():
     finish(img, rng, 'comic', blur=0.4, quality=62)
 
 
-def monsoon():
+def monsoon(name='monsoon', sky=((0, '#1d2b36'), (0.5, '#30454f'), (0.85, '#4c666a'), (1, '#6c8480')), cloud=('#141f29', '#5c7478'), city='#2a3d47', lamps=0.05,
+            water=('#35525c', '#9fbcc0'), deck='#9fb0b0', cable='#c3d0ce', drops='#cfe0e4'):
     rng = np.random.default_rng(149)
-    img = gradient([(0, '#1d2b36'), (0.5, '#30454f'), (0.85, '#4c666a'), (1, '#6c8480')])
-    img = clouds(img, rng, '#141f29', 0, 250, 0.95, 460, 90, 0.36, under='#5c7478')
-    img = skyline(img, rng, 400, 40, 150, 26, 60, '#2a3d47', lights=['#ffd27a', '#ffe9b0'], light_k=0.05, spires=0.2)
+    img = gradient(sky)
+    img = clouds(img, rng, cloud[0], 0, 250, 0.95, 460, 90, 0.36, under=cloud[1])
+    img = skyline(img, rng, 400, 40, 150, 26, 60, city, lights=['#ffd27a', '#ffe9b0'], light_k=lamps, spires=0.2)
     sea = YY > 372
-    img = mix(img, hexrgb('#35525c'), sea * 0.95)
-    img = mix(img, hexrgb('#9fbcc0'), (np.abs(fbm2(rng, 90, 6, 3) - 0.5) < 0.02) * sea * 0.5)
-    img = box(img, 0, 366, W, 372, '#9fb0b0', 0.85)  # the sea link
+    img = mix(img, hexrgb(water[0]), sea * 0.95)
+    img = mix(img, hexrgb(water[1]), (np.abs(fbm2(rng, 90, 6, 3) - 0.5) < 0.02) * sea * 0.5)
+    img = box(img, 0, 366, W, 372, deck, 0.85)  # the sea link
+    top = 60  # how high its towers reach
     for cx in (520, 1240):
         for k in (-1, 1):
-            leg = np.abs(XX - cx - k * (372 - YY) * -0.09 - k * 18) < 4
-            img = mix(img, hexrgb('#c3d0ce'), (leg & (YY > 190) & (YY < 384)) * 0.9)
+            leg = np.abs(XX - cx - k * (372 - YY) * -0.054 - k * 18) < 4
+            img = mix(img, hexrgb(cable), (leg & (YY > top) & (YY < 384)) * 0.9)
             for i in range(1, 12):
                 x1 = cx + k * i * 21
-                yl = 200 + (XX - cx) / (x1 - cx) * 166
-                img = mix(img, hexrgb('#c3d0ce'), ((np.abs(YY - yl) < 0.9 + i * 0.05) & ((XX - cx) * k > 0) & ((XX - x1) * k < 0)) * 0.55)
+                yl = top + 12 + (XX - cx) / (x1 - cx) * (354 - top)
+                img = mix(img, hexrgb(cable), ((np.abs(YY - yl) < 0.9 + i * 0.05) & ((XX - cx) * k > 0) & ((XX - x1) * k < 0)) * 0.55)
     r = fbm2(rng, 3, 130, 2)
-    img = mix(img, hexrgb('#cfe0e4'), np.clip((r - 0.68) * 3, 0, 1) * 0.2)
-    finish(img, rng, 'monsoon', blur=0.5)
+    img = mix(img, hexrgb(drops), np.clip((r - 0.68) * 3, 0, 1) * 0.2)
+    finish(img, rng, name, blur=0.5)
 
 
 def candy_town():
@@ -754,8 +776,8 @@ def snow_globe():
     rng = np.random.default_rng(157)
     img = gradient([(0, '#2b1a14'), (1, '#4a2c20')])  # a warm room round the glass
     for _ in range(46):
-        img = glow(img, rng.random() * W, rng.random() * 300, 10 + rng.random() * 26, ['#ffb347', '#ff7f50', '#ffe08a', '#ff5c5c'][int(rng.random() * 4)], 0.35)
-    glass = disc(900, 330, 884, 322)
+        img = glow(img, rng.random() * W, rng.random() * (300 + PAD) - PAD, 10 + rng.random() * 26, ['#ffb347', '#ff7f50', '#ffe08a', '#ff5c5c'][int(rng.random() * 4)], 0.35)
+    glass = disc(900, 330, 884, 462)
     sky = gradient([(0, '#7fb8e8'), (0.6, '#b9dcf5'), (1, '#e8f5ff')])
     sky = ridges(sky, rng, [(300, 90, '#a9cbe4', 0.4, 520), (350, 60, '#dcecf7', 0.1, 420)], '#e8f5ff', ridged=False)
     for _ in range(70):
@@ -763,7 +785,7 @@ def snow_globe():
         for k in range(3):
             sky = mix(sky, hexrgb('#4f7f78'), tri(x, 400 - h + k * h * 0.22, 400 - h * 0.45 + k * h * 0.24, h * (0.2 + 0.07 * k)) * 0.8)
     img = mix(img, sky, glass.astype(np.float32))
-    e = ((XX - 900) / 884) ** 2 + ((YY - 330) / 322) ** 2
+    e = ((XX - 900) / 884) ** 2 + ((YY - 330) / 462) ** 2
     img = mix(img, hexrgb('#ffffff'), np.clip(1 - np.abs(e - 0.985) * 60, 0, 1) * 0.75)
     img = mix(img, hexrgb('#ffffff'), np.clip(1 - np.abs(e - 0.86) * 28, 0, 1) * (XX < 520) * (XX > 170) * (YY < 250) * 0.5)
     finish(img, rng, 'snow-globe')
@@ -893,6 +915,30 @@ def pirate_port():
     finish(img, rng, 'pirate-port')
 
 
+# The season themes at the other times of day (see src/daynight.mjs): the
+# same painting, stroke for stroke, in another light.
+SKIES = {
+    'winter-night-dawn': lambda n: winter_night(n, ((0, '#5269b0'), (0.25, '#8f8fc6'), (0.45, '#e0aebf'), (0.62, '#ffc9ad'), (1, '#ffe4bd')), 0.12, '#ffc4b0', '#b793b4',
+                                                ('#8f8db8', '#6b719e', '#4d5682'), ('#a49cc8', '#ffe3d6'), '#3a4470', ('#b7a4c6', '#ffdcc4', 0.7)),
+    'winter-night-day': lambda n: winter_night(n, ((0, '#5e9fdc'), (0.5, '#96c6ee'), (0.85, '#cfe5f8'), (1, '#eef6fd')), 0, '#ffffff', '#cfe2f4',
+                                               ('#9db9d8', '#86a5c8', '#7393b6'), ('#dbe8f6', '#ffffff'), '#54779a', ('#ffffff', '#e6f0fb', 0.8)),
+    'winter-night-dusk': lambda n: winter_night(n, ((0, '#1a1d4c'), (0.35, '#443474'), (0.62, '#93508a'), (0.84, '#e97e76'), (1, '#ffb774')), 0.45, '#ff9d86', '#8d5688',
+                                                ('#55447c', '#3b3364', '#272650'), ('#9c7fb0', '#ffd0c0'), '#1e1e44', ('#5c3f7c', '#ff9f88', 0.7)),
+    'autumn-dawn': lambda n: autumn(n, ((0, '#43508a'), (0.35, '#8f78a6'), (0.65, '#e3a19c'), (0.85, '#ffc594'), (1, '#ffe2b4')), ('#ffe0a8', 0.2), ('#9a82a8', '#ffcfa4', 0.6), '#dba590', ('#a8675e', '#8f524c', '#73403c')),
+    'autumn-day': lambda n: autumn(n, ((0, '#5fa8e0'), (0.5, '#9ccdee'), (0.85, '#d9ebf0'), (1, '#f8efd6')), ('#fff3cc', 0.25), ('#ffffff', '#f4ead8', 0.75), '#e9cfae', ('#d08a4c', '#c06f3a', '#a4562c'), ('#d4552f', '#f7b84a')),
+    'autumn-night': lambda n: autumn(n, ((0, '#0c0b22'), (0.45, '#1a1636'), (0.8, '#2f2348'), (1, '#4a3254')), ('#4a3254', 0.1), ('#2a2244', '#4a3658', 0.6), '#3c2c48', ('#33243a', '#281b2e', '#1c1322'), dim=0.55, star=1),
+    'sakura-dusk-dawn': lambda n: sakura_dusk(n, ((0, '#4c5596'), (0.35, '#957fb4'), (0.65, '#e2a3b6'), (0.85, '#fcc8b4'), (1, '#ffe8c6')), 0.15, ('#a990bc', '#ffd8c8'), '#7d6a9c', ('#fff0ec', '#d8b8d4'), ('#7b6394', '#5c4a78'), '#d9a2b8'),
+    'sakura-dusk-day': lambda n: sakura_dusk(n, ((0, '#6db3ea'), (0.45, '#a6d3f4'), (0.8, '#dfeaf6'), (1, '#fde6ee')), 0, ('#ffffff', '#ffeaf0'), '#8fa3cc', ('#ffffff', '#dfe8f8'), ('#d5b4d2', '#a8cc9c'), '#f3d8e6'),
+    'sakura-dusk-night': lambda n: sakura_dusk(n, ((0, '#0b0a22'), (0.4, '#17133a'), (0.75, '#2a2056'), (1, '#4a3270')), 1, ('#2c2352', '#4e3a72'), '#2e2452', ('#a99fce', '#6f6498'), ('#221a42', '#171130'), '#3a2c60'),
+    'monsoon-dawn': lambda n: monsoon(n, ((0, '#46586a'), (0.5, '#74848c'), (0.85, '#b3a99c'), (1, '#dcc3a0')), ('#3c4c5a', '#a8a49c'), '#5a6c76', 0.03, ('#6d8288', '#d8cdb8'), '#a8b0ac', '#dcdcd2', '#e8ece8'),
+    'monsoon-day': lambda n: monsoon(n, ((0, '#7f96a4'), (0.5, '#a0b4bc'), (0.85, '#c3cfce'), (1, '#d9e0da')), ('#6b808e', '#b9c7c8'), '#8ea2a9', 0, ('#86a0a6', '#e2ecea'), '#c2cdca', '#eef3f0', '#ffffff'),
+    'monsoon-night': lambda n: monsoon(n, ((0, '#080f16'), (0.5, '#121e27'), (0.85, '#1d2f38'), (1, '#2b4048')), ('#050b11', '#22343d'), '#121d25', 0.09, ('#14252d', '#4b666c'), '#56676a', '#7d9090', '#8fa6ac'),
+    'pastel-day-dawn': lambda n: pastel_day(n, ((0, '#7e97de'), (0.4, '#c0b2e6'), (0.7, '#f8c4d0'), (1, '#ffe6bf')), ('#fff0f0', '#ffd0c4', 0.75), ('#c9c4d0', '#b7c9b4', '#9dc09c'), '#ffe0d0'),
+    'pastel-day-dusk': lambda n: pastel_day(n, ((0, '#34327a'), (0.35, '#7a56a0'), (0.65, '#d8749a'), (0.85, '#ff9d7c'), (1, '#ffd095')), ('#6c4c94', '#ffa58c', 0.75), ('#8a5c88', '#6a4c78', '#4e3e64'), '#d67c8c', 0.3),
+    'pastel-day-night': lambda n: pastel_day(n, ((0, '#080d2a'), (0.5, '#141c48'), (1, '#2f3c70')), ('#1e2750', '#38447a', 0.6), ('#253460', '#1e2c50', '#172340'), '#2c3a68', 1),
+}
+
+
 ALL = {
     'golden-hour': golden_hour, 'aurora': aurora, 'mars-colony': mars,
     'classic-blue': classic_blue, 'synthwave': synthwave, 'neon-rain': neon_rain, 'winter-night': winter_night,
@@ -907,5 +953,5 @@ ALL = {
 
 if __name__ == '__main__':
     import sys
-    for name in sys.argv[1:] or ALL:
-        ALL[name]()
+    for name in sys.argv[1:] or [*ALL, *SKIES]:
+        ALL[name]() if name in ALL else SKIES[name](name)

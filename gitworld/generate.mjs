@@ -5,11 +5,13 @@
 //   node gitworld/generate.mjs --demo          sample data, no token needed
 //   node gitworld/generate.mjs --theme noir    force a theme (or rotate / random)
 //   node gitworld/generate.mjs --date 2026-11-08   pretend it's that date (test auto themes)
+//   node gitworld/generate.mjs --phase dusk    pretend it's that time of day (dawn, day, dusk, night)
 //
 // Writes:
 //   <output_dir>/gitworld-dark.svg    the live city for dark-mode visitors
 //   <output_dir>/gitworld-light.svg   the live city for light-mode visitors
 //   <output_dir>/themes/<name>.svg    every theme, for browsing and switching
+//   <output_dir>/themes/sky/<phase>.svg   the live theme at every time of day, for the city page
 //   <output_dir>/themes/phone/<name>.svg  the narrow phone version of each theme
 //   <output_dir>/preview.png          the link preview picture (needs Chrome; once a week)
 //   <output_dir>/live/gitworld-<mode>-<hash>.svg  the same live city under a
@@ -27,7 +29,8 @@ import { THEMES } from './src/themes.mjs';
 import { render, describe, layoutCity, streetStrip, PHONE } from './src/render.mjs';
 import { fetchRaw, derive, privateCode, rawAsOf } from './src/data.mjs';
 import { demoRaw } from './src/demo.mjs';
-import { selectThemes, localDate, localHour } from './src/select.mjs';
+import { selectThemes, localDate, localHour, localMinutes } from './src/select.mjs';
+import { PHASES, phaseAt, hasSky, atPhase } from './src/daynight.mjs';
 import { checkSvg } from './src/check.mjs';
 import { cityState, commitMessage, cityMap } from './src/summary.mjs';
 import { writePreview } from './src/preview.mjs';
@@ -90,9 +93,15 @@ mkdirSync(join(out, 'themes', 'phone'), { recursive: true });
 // The phone version shows your most recently pushed few repos.
 const phoneData = { ...data, city_size: cfg.phone_buildings || Math.min(PHONE.buildings, data.city_size || PHONE.buildings), width: PHONE.width };
 
+const pick = selectThemes(cfg, today, override);
+// The time of day over the live city ("daynight" in the config). GitHub runs
+// timed jobs late, so look a little ahead of the clock.
+const phase = !cfg.auto?.daynight ? null : PHASES.includes(opt('--phase')) ? opt('--phase') : opt('--date') ? null : phaseAt(localMinutes(data.timezone), 45);
+const lit = (t) => (phase && (t.name === pick.dark || t.name === pick.light) ? atPhase(t, phase) : t);
+const themes = THEMES.map(lit);
 const rendered = {};
 const failures = [];
-for (const t of THEMES) {
+for (const t of themes) {
   try {
     const svg = render(t, data);
     checkSvg(t.name, svg);
@@ -107,7 +116,21 @@ for (const t of THEMES) {
   }
 }
 
-const pick = selectThemes(cfg, today, override);
+// The live theme at the other times of day, so the city page can show the
+// right sky by its own clock, however long ago this ran.
+const skyDir = join(out, 'themes', 'sky');
+mkdirSync(join(skyDir, 'phone'), { recursive: true });
+const skies = phase && hasSky(pick.dark) ? {} : null;
+for (const p of PHASES) {
+  const files = [join(skyDir, `${p}.svg`), join(skyDir, 'phone', `${p}.svg`)];
+  if (!skies) { for (const f of files) if (existsSync(f)) unlinkSync(f); continue; }
+  const t = atPhase(THEMES.find((x) => x.name === pick.dark), p);
+  try {
+    const pair = p === phase ? [rendered[t.name], rendered[t.name + ':phone']] : [render(t, data), render(t, phoneData, { width: PHONE.width })];
+    pair.forEach((svg, i) => { checkSvg(`${t.name} at ${p}`, svg); writeFileSync(files[i], svg); });
+    skies[p] = { label: t.label, mode: t.mode || 'dark' };
+  } catch (e) { failures.push(`${pick.dark} at ${p}: ${e.message}`); }
+}
 const liveDir = join(out, 'live');
 mkdirSync(liveDir, { recursive: true });
 const liveFiles = {};
@@ -124,7 +147,7 @@ for (const [mode, name] of [['dark', pick.dark], ['light', pick.light]]) {
 // public repo, a weekly card, a weather badge and the street on its own.
 // The badge and the strip can sit in README.md too, so they also get a name
 // that changes with the picture.
-const liveTheme = THEMES.find((t) => t.name === pick.dark);
+const liveTheme = themes.find((t) => t.name === pick.dark);
 const cardDir = join(out, 'cards');
 mkdirSync(cardDir, { recursive: true });
 const cards = [], extra = (file, draw) => {
@@ -184,10 +207,10 @@ let preview = prevInfo.preview || null;
 const previewFile = join(out, 'preview.png');
 const weekOld = !preview?.date || Date.parse(today) - Date.parse(preview.date) >= 7 * 864e5;
 if (rendered[pick.dark] && (!existsSync(previewFile) || weekOld || preview?.theme !== pick.dark)) {
-  if (writePreview(previewFile, rendered[pick.dark], THEMES.find((t) => t.name === pick.dark), data)) preview = { date: today, theme: pick.dark };
+  if (writePreview(previewFile, rendered[pick.dark], liveTheme, data)) preview = { date: today, theme: pick.dark };
   else console.log(inCI ? '::warning title=GitWorld::Could not draw the link preview picture (Chrome not found).' : 'link preview skipped: Chrome not found');
 }
-writeFileSync(statePath, JSON.stringify({ user: data.username, date: today, live: pick, themes: THEMES.map((t) => ({ name: t.name, label: t.label, mode: t.mode || 'dark' })), ...(state ? { state } : {}), ...(preview ? { preview } : {}) }, null, 2));
+writeFileSync(statePath, JSON.stringify({ user: data.username, date: today, live: pick, ...(skies ? { sky: { theme: pick.dark, now: phase, timezone: data.timezone, lights: skies } } : {}), themes: themes.map((t) => ({ name: t.name, label: t.label, mode: t.mode || 'dark' })), ...(state ? { state } : {}), ...(preview ? { preview } : {}) }, null, 2));
 
 // The city page's link preview tags: crawlers need full addresses, so fill
 // in the GitHub Pages address of this repo (your profile repo by default).
@@ -199,7 +222,7 @@ if (existsSync(pagePath) && slug && preview && !useDemo) {
   const attr = (v) => String(v).replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c]));
   const tags = {
     'og:title': `${data.username}'s GitWorld city`,
-    'og:description': describe(data, THEMES.find((t) => t.name === pick.dark)?.label),
+    'og:description': describe(data, liveTheme?.label),
     'og:url': site,
     'og:image': `${site}${rel}/preview.png?v=${preview.date}`,
   };
@@ -224,7 +247,7 @@ if (existsSync(readmePath) && liveFiles.dark && liveFiles.light && liveFiles['da
     (_, mode, kind) => `./${rel}/live/${liveFiles[mode + (kind || '')]}`)
     .replace(new RegExp(`\\./${esc}/(?:live/)?(badge|strip)(?:-[0-9a-f]{10})?\\.svg`, 'g'), (all, name) => (liveFiles[name] ? `./${rel}/live/${liveFiles[name]}` : all));
   // The image's alt text describes the live city in words.
-  const alt = describe(data, THEMES.find((t) => t.name === pick.dark)?.label) + ' Click to explore it and try other themes.';
+  const alt = describe(data, liveTheme?.label) + ' Click to explore it and try other themes.';
   const next2 = next.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/gitworld-dark)`), (_, a, b) => a + alt.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
   if (next2 !== readme) writeFileSync(readmePath, next2);
 }

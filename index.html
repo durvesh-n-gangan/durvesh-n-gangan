@@ -32,10 +32,10 @@
   header a.back { margin-left: auto; color: var(--muted); text-decoration: none; font-size: 13px; }
   header a.back:hover { color: var(--accent); }
 
-  .stage { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); aspect-ratio: 900 / 260; }
+  .stage { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); aspect-ratio: 900 / var(--tall, 340); }
   .stage img { width: 100%; height: 100%; display: block; }
   /* phones get the narrow city, which keeps its names readable */
-  .stage.phone { aspect-ratio: 420 / 260; }
+  .stage.phone { aspect-ratio: 420 / var(--tall, 340); }
   .navs { display: flex; gap: 6px; }
   button.nav { width: 32px; height: 32px; padding: 0 0 2px; border-radius: 50%; border: 1px solid var(--line); background: var(--raised); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; }
   button.nav:hover { border-color: var(--accent); }
@@ -56,7 +56,7 @@
     border: 1px solid var(--line); border-radius: 10px; padding: 6px; cursor: pointer; }
   .card:hover { border-color: var(--muted); }
   .card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .card img { width: 100%; aspect-ratio: 900 / 260; display: block; border-radius: 6px; background: var(--bg); }
+  .card img { width: 100%; aspect-ratio: 900 / var(--tall, 340); display: block; border-radius: 6px; background: var(--bg); }
   .card span { display: block; padding: 6px 2px 2px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .empty { color: var(--muted); padding: 18px 2px; }
   .note { color: var(--muted); font-size: 12px; margin-top: 4px; }
@@ -200,13 +200,25 @@
   for (const id of ['find', 'q']) { $(id).placeholder = T($(id).placeholder); }
   fetch('assets/gitworld/themes.json', { cache: 'no-store' }).then((r) => r.json()).then((info) => {
     const themes = info.themes;
+    // The live theme has a dawn, a day, a dusk and a night. The page goes by
+    // the clock where the city is, not by when the picture was last drawn.
+    const sky = info.sky;
+    const phaseNow = () => {
+      const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: sky.timezone, hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+      const p = h >= 19 || h < 6 ? 'night' : h >= 17 ? 'dusk' : h >= 8 ? 'day' : 'dawn';
+      return sky.lights[p] ? p : sky.now;
+    };
+    const lightUp = () => { info.phase = phaseNow(); Object.assign(themes.find((t) => t.name === sky.theme) || {}, sky.lights[info.phase]); };
+    if (sky) { try { lightUp(); } catch { info.phase = sky.now; } }
+    // a theme's picture file, in the light of the hour if it's the live one
+    const fileOf = (n, phone) => { const p = sky && n === sky.theme ? 'sky/' : ''; return 'assets/gitworld/themes/' + p + (phone ? 'phone/' : '') + (p ? info.phase : n) + '.svg'; };
     let owner = (info.live && info.live.dark) || themes[0].name;
     const bust = '?d=' + encodeURIComponent(info.date || '');
     // Small screens show the phone version: fewer buildings, bigger signs.
     const narrow = matchMedia('(max-width: 600px)');
     // In the high-contrast mode the pictures stand still (see #still in the SVGs).
     const still = (url) => url + (document.documentElement.classList.contains('hc') ? '#still' : '');
-    const src = (n, wide) => still('assets/gitworld/themes/' + (narrow.matches && !wide ? 'phone/' : '') + n + '.svg' + bust);
+    const src = (n, wide) => still(fileOf(n, narrow.matches && !wide) + bust);
     const setPhone = (on) => document.querySelector('.stage').classList.toggle('phone', on);
     if (info.user) {
       $('who').textContent = info.user + "'s city";
@@ -369,14 +381,14 @@
       $('hint').textContent = matchMedia('(hover: none)').matches ? T('Tap a building with a name to see its details.') : T('Click a building with a name to see its details.');
       $('hint').hidden = !city.buildings.some((b) => !b.private);
       $('hot').replaceChildren();
-      const map = narrow.matches && city.phone ? city.phone : { width: 900, buildings: city.buildings }, k = map.width / 100;
+      const map = narrow.matches && city.phone ? city.phone : { width: 900, buildings: city.buildings }, k = map.width / 100, v = (city.height || 260) / 100;
       spots = map.buildings.map((b, i, all) => {
         const el = document.createElement(b.private ? 'span' : 'a');
         if (!b.private) { el.href = b.url; el.target = '_blank'; el.rel = 'noopener'; }
         el.setAttribute('aria-label', said(b, i, all.length));
         // One stop for the Tab key; the arrow keys walk along the street.
         el.tabIndex = i === 0 ? 0 : -1;
-        Object.assign(el.style, { left: (b.x / k) + '%', top: (b.y / 2.6) + '%', width: (b.w / k) + '%', height: (b.h / 2.6) + '%' });
+        Object.assign(el.style, { left: (b.x / k) + '%', top: (b.y / v) + '%', width: (b.w / k) + '%', height: (b.h / v) + '%' });
         // A click shows the repo's details; with Ctrl, Cmd or Shift (or
         // without the tools) it goes straight to GitHub.
         if (!b.private) el.addEventListener('click', (e) => { if (!tools || !tools.onPick || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); tools.onPick(b, el); });
@@ -491,12 +503,13 @@
     };
     fetch('assets/gitworld/city.json' + bust, { cache: 'no-store' }).then((r) => r.json()).then((c) => {
       city = c;
+      document.documentElement.style.setProperty('--tall', c.height || 260); // the picture's own height
       hotspots();
       for (const n of [...c.buildings.filter((b) => !b.private).map((b) => b.name), ...(c.others || []).map((o) => o.name)]) {
         const o = document.createElement('option'); o.value = n; $('repoNames').appendChild(o);
       }
       // Everything in the tools row (gitworld/page/extras.js).
-      tools = { T, lang, locale, info, city, bust, src, still, narrow, ago, monthName, frames, hideTip, step, current: () => current, owner: () => owner, spots: () => spots, toNow: () => { if (!$('when').hidden) backToNow(); },
+      tools = { T, lang, locale, info, city, bust, src, fileOf, still, narrow, ago, monthName, frames, hideTip, step, current: () => current, owner: () => owner, spots: () => spots, toNow: () => { if (!$('when').hidden) backToNow(); },
         refresh: () => { for (const x of cards) x.querySelector('img').src = src(x.dataset.name, true); show(current, true); } };
       if (window.GitWorldTools) window.GitWorldTools(tools);
       ready = true;
@@ -511,6 +524,14 @@
     }).catch(() => { ready = true; updateHash(); });
 
     show(themes.some((t) => t.name === want.get('theme')) ? want.get('theme') : owner);
+    // Someone watching at sunset sees the light change.
+    if (sky) setInterval(() => {
+      if (phaseNow() === info.phase || !$('when').hidden || (tools && tools.quiet)) return;
+      lightUp();
+      const card = cards.find((c) => c.dataset.name === sky.theme), t = themes.find((x) => x.name === sky.theme);
+      if (card) { card.querySelector('img').src = src(sky.theme, true); card.querySelector('span').textContent = t.label; }
+      if (current === sky.theme) show(current, true);
+    }, 60000);
   }).catch(() => { $('now').textContent = 'Could not load the themes. Try refreshing.'; });
 </script>
 </body>

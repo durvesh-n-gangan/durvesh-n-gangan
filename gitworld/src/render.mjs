@@ -1,10 +1,10 @@
 // Scene renderer: turns (theme, data) into one standalone animated SVG.
-import { E, anim, pick, rng, hash, textW, twinkle, clamp, esc, r1, view, sx } from './svg.mjs';
+import { E, anim, pick, rng, hash, textW, twinkle, clamp, esc, r1, view, sx, TOP, HEIGHT } from './svg.mjs';
 import { FEATURES, GROUNDS, SIGN, roofTaken, CRANE_SLOT, heatParts, billboardSpot } from './features.mjs';
 import { backdrop } from './backdrops.mjs';
 import { PIECES } from './pieces.mjs';
 
-export const H = 260, GY = 210;
+export const H = HEIGHT, GY = 210;
 let W = 900; // the picture's width while render() runs (see view in svg.mjs)
 // Where each placed piece landed (its kind and box), kept from the last
 // render for the overlap check in the tests: pieces placed in free space
@@ -47,14 +47,14 @@ const CSS = `
 @keyframes wag{from{transform:rotate(-30deg)}to{transform:rotate(20deg)}}
 @keyframes wave{0%,100%{transform:skewY(0) scaleX(1)}25%{transform:skewY(7deg) scaleX(.92)}50%{transform:skewY(-2deg) scaleX(1)}75%{transform:skewY(-6deg) scaleX(.95)}}
 @keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(1160px)}}
-@keyframes rain{from{transform:translate(0,0)}to{transform:translate(-56px,280px)}}
+@keyframes rain{from{transform:translate(0,0)}to{transform:translate(-72px,360px)}}
 @keyframes ripple{0%{transform:scale(.15);opacity:0}8%{opacity:1}100%{transform:scale(1.5);opacity:0}}
 @keyframes crown{0%{transform:scaleY(.2);opacity:0}6%{opacity:1}22%{transform:scaleY(1);opacity:0}100%{opacity:0}}
 @keyframes flash{0%,86%,100%{opacity:0}87%{opacity:.32}88%{opacity:.04}89.5%{opacity:.24}92%{opacity:0}}
 @keyframes wob{from{transform:translateX(-1.5px)}to{transform:translateX(1.5px)}}
-@keyframes snow{from{transform:translate(0,-10px)}to{transform:translate(20px,270px)}}
-@keyframes drop{from{transform:translate(0,-10px) rotate(0deg)}to{transform:translate(-70px,270px) rotate(540deg)}}
-@keyframes crain{from{transform:translateY(0)}to{transform:translateY(420px)}}
+@keyframes snow{from{transform:translate(0,-10px)}to{transform:translate(24px,350px)}}
+@keyframes drop{from{transform:translate(0,-10px) rotate(0deg)}to{transform:translate(-86px,350px) rotate(640deg)}}
+@keyframes crain{from{transform:translateY(0)}to{transform:translateY(500px)}}
 @keyframes rise{from{transform:translateY(0);opacity:.9}to{transform:translateY(-220px);opacity:0}}
 @keyframes burst{0%{transform:scale(.1);opacity:0}10%{opacity:1}60%{opacity:1}100%{transform:scale(1);opacity:0}}
 @keyframes flick{50%{transform:scaleY(.7);opacity:.75}}
@@ -62,7 +62,7 @@ const CSS = `
 @keyframes grid{to{transform:translateY(12px)}}
 @keyframes puff{0%{transform:translate(0,0) scale(.5);opacity:.8}100%{transform:translate(-14px,-30px) scale(1.6);opacity:0}}
 @keyframes coin{0%,70%{transform:translateY(0);opacity:0}75%{opacity:1}100%{transform:translateY(-22px);opacity:0}}
-@keyframes launch{0%,45%{transform:translateY(0)}100%{transform:translateY(-280px)}}
+@keyframes launch{0%,45%{transform:translateY(0)}100%{transform:translateY(-360px)}}
 @keyframes flame{50%{transform:scaleY(1.5)}}
 @keyframes sway{50%{transform:rotate(7deg)}}
 @keyframes ray{50%{opacity:.02}}
@@ -169,7 +169,7 @@ export function layoutCity(data) {
   let x = 12 + (span - used) / 2;
   // The phone city's towers are a little shorter, leaving room above the
   // tallest one for a two-line name sign under the top labels.
-  const [lo, rise] = span < 876 ? [56, 56] : [70, 70];
+  const [lo, rise] = span < 876 ? [74, 86] : [86, 104];
   const slots = shown.map((it, i) => {
     const w = weights[i] * unit;
     const s = { x, w, h: lo + rise * clamp(repoScore(it.repo) / 10, 0, 1), small: false, repo: it.repo, seed: frac('s:' + it.key) };
@@ -492,6 +492,7 @@ const discs = (ctx) => Object.entries(ctx.spots || {}).filter(([, q]) => q && !q
 function lowSpot(t, ctx, half, up) {
   const ds = discs(ctx), hb = billboardSpot(ctx);
   const board = hb ? [{ x0: hb.x, x1: hb.x + hb.pw, y0: hb.y, y1: GY }] : [];
+  const cup = (ctx.placed || []).filter((q) => q.kind === 'trophy');
   // only where buildings stand in front of it, never out on the street
   const left = Math.min(...ctx.city.map((b) => b.x)), right = Math.max(...ctx.city.map((b) => b.x + b.w));
   let best = null;
@@ -499,7 +500,7 @@ function lowSpot(t, ctx, half, up) {
     if (ds.some((q) => Math.abs(cx - q.x) < half + q.r)) continue;
     if ((ctx.backSpots || []).some(([a, b]) => cx + half > a - 8 && cx - half < b + 8)) continue;
     const top = Math.min(...ctx.city.filter((b) => b.x < cx + half && b.x + b.w > cx - half).map((b) => b.y), GY);
-    if ([...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...board].some((q) => q.x1 > cx - half - 2 && q.x0 < cx + half + 2 && q.y1 > top - up - 2 && q.y0 < top)) continue;
+    if ([...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...board, ...cup].some((q) => q.x1 > cx - half - 2 && q.x0 < cx + half + 2 && q.y1 > top - up - 2 && q.y0 < top)) continue;
     if (top >= GY) continue;
     if (!best || top > best.top) best = { cx, top };
   }
@@ -518,7 +519,7 @@ export function quietGap(data) {
 function drawRainbow(t, ctx) {
   const gap = quietGap(ctx.data);
   if (gap < 3) return '';
-  const night = t.mode !== 'light', cx = r1(W * 0.6), cy = GY + 50, r0 = W < 900 ? 150 : 200, bw = W < 900 ? 2.6 : 3.2;
+  const night = t.mode !== 'light', cx = r1(W * 0.6), cy = GY + 50, r0 = W < 900 ? 196 : 272, bw = W < 900 ? 2.6 : 3.2;
   const bands = t.crisp ? t.win.slice(0, 4) : ['#ff5a5a', '#ffa64d', '#ffe066', '#6fdc6f', '#5aa9ff', '#9b7bff'].map((c) => (night ? mixHex(c, '#ffffff', 0.6) : c));
   let s = '';
   bands.forEach((c, k) => { const r = r0 - k * bw; s += E('path', { d: `M${r1(cx - r)} ${cy}A${r} ${r} 0 0 1 ${r1(cx + r)} ${cy}`, stroke: c, 'stroke-width': bw + 0.2, fill: 'none' }); });
@@ -678,15 +679,15 @@ function drawBlimp(t, ctx) {
   // keeps below the top labels and clear of anything else in the top row
   // (like the colour legend). With no such lane it bobs in the open patch of
   // sky that suits it best, in front, instead.
-  const top = (ctx.placed || []).filter((q) => q.kind === 'label').concat((ctx.keepOut || []).filter((q) => q.y0 < 60 && q.y1 - q.y0 < 20));
+  const top = (ctx.placed || []).filter((q) => q.kind === 'label').concat((ctx.keepOut || []).filter((q) => q.y0 < TOP + 60 && q.y1 - q.y0 < 20));
   let lane = null;
-  for (let cy = 44; cy <= 70; cy += 2) {
+  for (let cy = TOP + 44; cy <= TOP + 80; cy += 2) {
     const y0 = cy - ry - 2, y1 = cy + ry + 3.2 * k + 2;
     if (!top.some((q) => q.y1 > y0 && q.y0 < y1)) { lane = cy; break; }
   }
   let best0 = null;
   if (lane != null) best0 = { cx: r1(W / 2), cy: lane, fly: true };
-  else for (let cy = 44; cy <= 64; cy += 4) for (let cx = rx + 30; cx <= W - rx - 30; cx += 6) {
+  else for (let cy = TOP + 44; cy <= TOP + 120; cy += 4) for (let cx = rx + 30; cx <= W - rx - 30; cx += 6) {
     const x0 = cx - rx - 14, x1 = cx + rx + 14, y0 = cy - ry - 4, y1 = cy + ry + 7;
     if (ds.some((q) => Math.max(x0 - q.x, 0, q.x - x1) ** 2 + Math.max(y0 - q.y, 0, q.y - y1) ** 2 < q.r ** 2)) continue;
     if (keep.some((q) => q.x1 > x0 && q.x0 < x1 && q.y1 > y0 && q.y0 < y1)) continue;
@@ -770,7 +771,7 @@ function overSign(ctx, bw, bh) {
   let best = null;
   for (const sp of ctx.signs || []) {
     const cx = (sp.box.x0 + sp.box.x1) / 2, x0 = cx - bw / 2, x1 = cx + bw / 2, y1 = sp.box.y0 - 3, y0 = y1 - bh;
-    if (y0 < 32 || x0 < 8 || x1 > W - 8) continue;
+    if (y0 < TOP + 32 || x0 < 8 || x1 > W - 8) continue;
     if (keep.some((q) => q !== sp.box && q !== sp.pole && q.x1 > x0 - 2 && q.x0 < x1 + 2 && q.y1 > y0 - 2 && q.y0 < y1 + 1)) continue;
     if (ds.some((q) => Math.max(x0 - q.x, 0, q.x - x1) ** 2 + Math.max(y0 - q.y, 0, q.y - y1) ** 2 < q.r ** 2)) continue;
     if (!best || y1 > best.y1) best = { sp, cx, x0, x1, y0, y1, roof: sp.b.y };
@@ -1174,7 +1175,7 @@ function drawKite(t, ctx) {
     const ax = r1(side > 0 ? b.x + b.w - 2 : b.x + 2), ay = b.y;
     for (let dy = 26; dy <= 80 && !best; dy += 4) for (let dx = 10; dx <= 64 && !best; dx += 4) {
       const kx = r1(ax + side * dx), ky = r1(ay - dy);
-      if (kx < 10 || kx > W - 10 || ky < 34) continue;
+      if (kx < 10 || kx > W - 10 || ky < TOP + 34) continue;
       if (hit(kx - 5.5, ky - 6.5, kx + 5.5, ky + 17.5)) continue;
       best = { ax, ay, kx, ky, side };
     }
@@ -1227,10 +1228,10 @@ function drawWeatherClouds(t, ctx, own) {
   if (!n) return '';
   const rain = n === 5, o = own || {}, sky = ctx.skyAt(50);
   const color = o.color && !rain ? o.color : t.crisp ? (rain ? mixHex(t.dwin || t.win[0], sky, 0.35) : t.win[t.win.length - 1]) : t.mode === 'light' ? mixHex(sky, rain ? '#7d8796' : '#ffffff', rain ? 0.6 : 0.75) : mixHex(sky, rain ? '#8a93a6' : '#b9c2d6', rain ? 0.4 : 0.3);
-  const R = rng(hash('clouds:' + ctx.data.username + ':' + t.name)), speed = o.speed || 80, y = Math.max(38, o.y ?? 44);
+  const R = rng(hash('clouds:' + ctx.data.username + ':' + t.name)), speed = o.speed || 80, y = TOP + Math.max(38, o.y ?? 44);
   let s = '';
   for (let i = 0; i < n; i++) {
-    const cy = r1(y + R() * 28), cx = r1(R() * 200), k = 0.85 + R() * 0.4;
+    const cy = r1(y + R() * 62), cx = r1(R() * 200), k = 0.85 + R() * 0.4;
     const c = o.pixel || t.crisp
       ? E('rect', { x: cx, y: cy, width: 40, height: 9, fill: color }) + E('rect', { x: cx + 9, y: cy - 8, width: 20, height: 9, fill: color })
       : E('g', { transform: `translate(${cx} ${cy}) scale(${r1(k)})`, fill: color, stroke: o.stroke || undefined, 'stroke-width': o.stroke ? 1 : undefined },
@@ -1579,7 +1580,7 @@ function drawGusts(t, ctx) {
   ctx.css.push(`@keyframes gust{0%{transform:translateX(-110px);opacity:0}12%,80%{opacity:1}100%{transform:translateX(${W + 40}px);opacity:0}}`);
   let s = '';
   for (let i = 0; i < n; i++) {
-    const y = r1(40 + ((i + R() * 0.8) / n) * 78), len = r1(34 + R() * 26), up = i % 2 ? 1 : -1;
+    const y = r1(TOP + 50 + ((i + R() * 0.8) / n) * 130), len = r1(34 + R() * 26), up = i % 2 ? 1 : -1;
     s += E('path', { d: `M0 ${y}h${len}q8 0 8 ${5 * up}t-6 ${3 * up}t-3 ${-4 * up}M${r1(len * 0.3)} ${r1(y + 5 * -up)}h${r1(len * 0.55)}`, style: anim('gust', dur + R() * 3, { delay: ((i + R() * 0.5) / n) * dur }) });
   }
   return E('g', { class: 'wind', 'data-level': lv, fill: 'none', stroke: color, 'stroke-width': 1, 'stroke-linecap': 'round', opacity: t.mode === 'light' ? 0.6 : 0.42 }, s);
@@ -1739,7 +1740,7 @@ function drawGlow(t, ctx) {
   let c = light ? '#ff9a5c' : '#ff7a3d', top = light ? '#ffd2a1' : '#ff4f7b';
   if (t.warm) [top, c] = t.warm; // drawn styles glow in their own ink
   ctx.defs.push(E('linearGradient', { id: 'warm', x1: 0, y1: 0, x2: 0, y2: 1 }, E('stop', { offset: 0, 'stop-color': top, 'stop-opacity': 0 }) + E('stop', { offset: 0.55, 'stop-color': top, 'stop-opacity': 0.35 }) + E('stop', { offset: 1, 'stop-color': c, 'stop-opacity': 0.95 })));
-  return E('rect', { class: 'warm', 'data-k': k, x: 0, y: 40, width: W, height: GY - 40, fill: 'url(#warm)', opacity: r1(k * (light ? 0.8 : 0.9) * 100) / 100 });
+  return E('rect', { class: 'warm', 'data-k': k, x: 0, y: 0, width: W, height: GY, fill: 'url(#warm)', opacity: r1(k * (light ? 0.8 : 0.9) * 100) / 100 });
 }
 
 // Northern lights in every night theme once your streak reaches 30 days.
@@ -1856,12 +1857,12 @@ function drawTank(t, ctx) {
 const STAR_LETTERS = { A: '0,6 2,0 4,6|1,3.6 3,3.6', B: '0,6 0,0 3,1 3,2.4 0,3 3.6,4.4 3,6 0,6', C: '4,1 2,0 0,2 0,4 2,6 4,5', D: '0,6 0,0 3,1 4,3 3,5 0,6', E: '4,0 0,0 0,6 4,6|0,3 3,3', F: '4,0 0,0 0,6|0,3 3,3', G: '4,1 2,0 0,2 0,4 2,6 4,5 4,3 2.4,3', H: '0,0 0,6|4,0 4,6|0,3 4,3', I: '2,0 2,6', J: '4,0 4,4.6 2,6 0,5', K: '0,0 0,6|4,0 0,3.4 4,6', L: '0,0 0,6 4,6', M: '0,6 0,0 2,3 4,0 4,6', N: '0,6 0,0 4,6 4,0', O: '2,0 0,2 0,4 2,6 4,4 4,2 2,0', P: '0,6 0,0 4,0.8 4,2.6 0,3.4', Q: '2,0 0,2 0,4 2,6 4,4 4,2 2,0|2.6,4 4.4,6.4', R: '0,6 0,0 4,0.8 4,2.6 0,3.4 4,6', S: '4,0.6 1.6,0 0,1.6 4,4.2 2.4,6 0,5.2', T: '0,0 4,0|2,0 2,6', U: '0,0 0,4.6 2,6 4,4.6 4,0', V: '0,0 2,6 4,0', W: '0,0 1,6 2,3 3,6 4,0', X: '0,0 4,6|4,0 0,6', Y: '0,0 2,3 4,0|2,3 2,6', Z: '0,0 4,0 0,6 4,6' };
 // A free place in the sky for a w x h box, as near x = want as possible:
 // clear of the sun and moon, signs, boards, the top labels and the towers.
-function skySpot(t, ctx, w, h, want, ys = [34, 40, 46, 52, 58]) {
+function skySpot(t, ctx, w, h, want, ys = [34, 40, 46, 52, 58, 66, 74, 84, 94]) {
   const ds = discs(ctx), tr = ctx.topRow, bl = ctx.billboard ? [{ x0: ctx.billboard.x, x1: ctx.billboard.x + ctx.billboard.pw, y0: ctx.billboard.y, y1: ctx.billboard.y + 27 }] : [];
   const keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || []), ...bl, ...(ctx.placed || []).filter((q) => q.y0 < 150 && !(q.kind === 'blimp' && ctx.blimpLane)), ...(ctx.city || []).map((b) => ({ x0: b.x, x1: b.x + b.w, y0: b.y - 14, y1: GY }))];
-  for (const y of ys) for (let d = 0; d < W; d += 6) for (const cx of [want + d, want - d]) {
+  for (const y of ys.map((v) => TOP + v)) for (let d = 0; d < W; d += 6) for (const cx of [want + d, want - d]) {
     const x = cx - w / 2, box = { x0: x - 6, x1: x + w + 6, y0: y - 3, y1: y + h + 3 };
-    if (box.x0 < 8 || box.x1 > W - 8 || (box.y0 < 28 && (box.x0 < tr.left || box.x1 > tr.right))) continue;
+    if (box.x0 < 8 || box.x1 > W - 8 || (box.y0 < TOP + 28 && (box.x0 < tr.left || box.x1 > tr.right))) continue;
     if (keep.some((q) => q.x1 > box.x0 && q.x0 < box.x1 && q.y1 > box.y0 && q.y0 < box.y1) || ds.some((q) => q.x + q.r > box.x0 && q.x - q.r < box.x1 && q.y + q.r > box.y0 && q.y - q.r < box.y1)) continue;
     return { x: r1(x), y };
   }
@@ -1915,7 +1916,7 @@ function drawConstellation(t, ctx) {
   const name = [...initials(ctx.data.username)].filter((c) => STAR_LETTERS[c]).join('');
   if (!name || t.mode === 'light' || t.crisp || !t.stars) return '';
   const K = W < 900 ? 2.6 : 3.4, lw = 4 * K, gap = 2.4 * K, w = name.length * (lw + gap) - gap, h = 6 * K;
-  const at = skySpot(t, ctx, w, h, W * 0.62);
+  const at = skySpot(t, ctx, w, h, W * 0.62, [70, 76, 84, 94, 62, 54, 46, 40, 34]);
   if (!at) return '';
   SCENE.stars = true;
   const R = rng(hash('constellation:' + name)), dots = new Map();
@@ -2097,7 +2098,7 @@ function drawComet(t, ctx) {
   const w = 44, h = 16, ds = discs(ctx);
   const keep = [...(ctx.placed || []), ...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || [])];
   let best = null;
-  for (let y0 = 30; y0 <= 78; y0 += 4) for (let x0 = 12; x0 + w <= W - 12; x0 += 6) {
+  for (let y0 = TOP + 30; y0 <= TOP + 120; y0 += 4) for (let x0 = 12; x0 + w <= W - 12; x0 += 6) {
     const x1 = x0 + w, y1 = y0 + h;
     if (ds.some((q) => Math.max(x0 - q.x, 0, q.x - x1) ** 2 + Math.max(y0 - q.y, 0, q.y - y1) ** 2 < (q.r + 4) ** 2)) continue;
     if (keep.some((q) => q.x1 > x0 - 3 && q.x0 < x1 + 3 && q.y1 > y0 - 3 && q.y0 < y1 + 3)) continue;
@@ -2401,7 +2402,7 @@ function drawBirthFireworks(t, ctx) {
     const mid = b.x + b.w / 2, sign = (ctx.signBoxes || []).filter((q) => q.x1 > mid - 4 && q.x0 < mid + 4 && q.y1 <= b.y + 1);
     const top = Math.min(b.y - 16, ...sign.map((q) => q.y0 - 4));
     for (let i = 0; i < 3; i++) {
-      const fx = r1(mid + (i - 1) * 14 + (R() - 0.5) * 6), rad = 14 + R() * 6, fy = r1(Math.max(32 + rad, top - rad - R() * 10)), c = colors[(i + j * 2) % colors.length];
+      const fx = r1(mid + (i - 1) * 14 + (R() - 0.5) * 6), rad = 14 + R() * 6, fy = r1(Math.max(TOP + 32 + rad, top - rad - R() * 10)), c = colors[(i + j * 2) % colors.length];
       let g = '';
       for (let a = 0; a < 14; a++) {
         const an = (a / 14) * Math.PI * 2;
@@ -2638,7 +2639,7 @@ export function streetStrip(themeIn, data) {
 }
 
 // opts.width: draw the city that wide (the phone version is narrower); the
-// height stays 260.
+// height stays the same.
 export function render(themeIn, data, opts = {}) {
   W = view.W = opts.width || 900;
   try { return draw(themeIn, opts.width ? { ...data, width: W } : data); } finally { W = view.W = 900; }
@@ -2652,7 +2653,7 @@ function draw(themeIn, data) {
   const city = layoutCity(data).map((b) => ({ ...b }));
   // Things that cross the whole picture travel the narrower width too.
   const css0 = W === 900 ? [] : [`@keyframes tram{from{transform:translateX(${W + 20}px)}to{transform:translateX(-200px)}}`, `@keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(${W + 260}px)}}`, `@keyframes carL{from{transform:translateX(-80px)}to{transform:translateX(${W + 80}px)}}`, `@keyframes carR{from{transform:translateX(${W + 80}px)}to{transform:translateX(-80px)}}`];
-  const ctx = { t, R, data, city, windows: [], defs: [], css: css0, skyAt: (y) => t.sky[clamp(Math.floor((y / GY) * t.sky.length), 0, t.sky.length - 1)] };
+  const ctx = { t, R, data, city, windows: [], defs: [], css: css0, skyAt: (y) => t.sky[clamp(Math.floor(((y - TOP) / (GY - TOP)) * t.sky.length), 0, t.sky.length - 1)] };
   ctx.streakBlimp = streakText(data);
   ctx.off = offDuty(data);
   const duty = (name, draw) => (ctx.off.has(name) ? '' : draw(t, ctx)); // see SHIFTS
@@ -2680,10 +2681,10 @@ function draw(themeIn, data) {
   const rights = [t.right, '{streak}d streak'].map((x) => fmt(x, data));
   const [lt, rt] = rights.flatMap((r) => lefts.map((l) => [l, r])).find(([l, r]) => fits(l, r)) || [lefts[2], rights[1]];
   const rw = textW(rt) + 16;
-  const L = pill(10, 8, lt, t.pill.bg, t.pill.fg);
-  const Rp = pill(W - rw - 10, 8, rt, t.pill.bg, t.pill.fg);
+  const L = pill(10, TOP + 8, lt, t.pill.bg, t.pill.fg);
+  const Rp = pill(W - rw - 10, TOP + 8, rt, t.pill.bg, t.pill.fg);
   ctx.topRow = { left: 10 + L.w, right: W - Rp.w - 10 };
-  mark(ctx, 'label', 10, 8, 10 + L.w, 26); mark(ctx, 'label', W - Rp.w - 10, 8, W - 10, 26);
+  mark(ctx, 'label', 10, TOP + 8, 10 + L.w, TOP + 26); mark(ctx, 'label', W - Rp.w - 10, TOP + 8, W - 10, TOP + 26);
   ctx.keepOut = feats.flatMap((f) => FEATURES[f.name].reserve?.(ctx, f.opts) || []);
 
   // Richer drawing (gradient sky, deeper skyline, glow, shading, rooftop
@@ -2697,30 +2698,32 @@ function draw(themeIn, data) {
   // pixel themes), or a painted backdrop for themes that have one.
   const n = t.sky.length;
   if (rich && n > 1) {
-    ctx.skyAt = (y) => { const f = clamp(y / GY, 0, 1) * (n - 1), i = Math.min(Math.floor(f), n - 2); return mixHex(t.sky[i], t.sky[i + 1], f - i); };
+    ctx.skyAt = (y) => { const f = clamp((y - TOP) / (GY - TOP), 0, 1) * (n - 1), i = Math.min(Math.floor(f), n - 2); return mixHex(t.sky[i], t.sky[i + 1], f - i); };
     ctx.defs.push(E('linearGradient', { id: 'sky', x1: 0, y1: 0, x2: 0, y2: 1 }, t.sky.map((c, i) => E('stop', { offset: r1(i / (n - 1)), 'stop-color': c })).join('')));
-    p.push(E('rect', { x: 0, y: 0, width: W, height: GY + 1, fill: 'url(#sky)' }));
-  } else t.sky.forEach((c, i) => p.push(E('rect', { x: 0, y: (i * GY) / n, width: W, height: GY / n + 1, fill: c })));
-  if (t.backdrop) p.push(E('image', { href: backdrop(t.backdrop), x: 0, y: 0, width: W, height: GY + 1, preserveAspectRatio: 'xMidYMax slice', ...(t.crisp ? { style: 'image-rendering:pixelated' } : {}) }));
+    p.push(E('rect', { x: 0, y: TOP, width: W, height: GY - TOP + 1, fill: 'url(#sky)' }));
+  } else t.sky.forEach((c, i) => p.push(E('rect', { x: 0, y: TOP + (i * (GY - TOP)) / n, width: W, height: (GY - TOP) / n + 1, fill: c })));
+  if (t.backdrop) p.push(E('image', { href: backdrop(t.backdrop), x: 0, y: TOP, width: W, height: GY - TOP + 1, preserveAspectRatio: 'xMidYMax slice', ...(t.crisp ? { style: 'image-rendering:pixelated' } : {}) }));
   // (Stars come from the same random stream as the windows: keep the calls
   // even when a painted backdrop has its own stars, so nothing reshuffles.)
   // Stars come in four sizes and twinkle at their own speeds; the brightest
   // few get a small sparkle. Over a painted sky they keep to its upper part
   // (clear of painted hills) and are a little fainter. Their own sizes and
   // speeds use a separate random stream.
-  if (t.stars) {
-    const SR = rng(hash('stars:' + t.name)), stars = [];
+  // (skyStars: a theme's night light adds stars its own sky doesn't have, from
+  // a stream of their own, so nothing else moves.)
+  if (t.stars || t.skyStars) {
+    const tint = t.stars || t.skyStars, S = t.stars ? R : rng(hash('nightsky:' + t.name)), SR = rng(hash('stars:' + t.name)), stars = [];
     for (let i = 0; i < 60; i++) {
-      const fx = R(), fy = R(), big = R() < 0.15; twinkle(R, 2, 3);
+      const fx = S(), fy = S(), big = S() < 0.15; twinkle(S, 2, 3);
       const k = SR(), r = big ? (k < 0.4 ? 1.6 : 1.2) : k < 0.35 ? 0.45 : 0.8, spd = r1(1.2 + SR() * (r > 1 ? 5 : 3.5)), del = r1(SR() * 6);
-      const cx = r1(fx * W), cy = r1(fy * (t.backdrop ? 88 : 150));
+      const cx = r1(fx * W), cy = r1(TOP + fy * (t.backdrop ? 150 : 220));
       // colour and fade come from the group; a star with a sparkle twinkles
       // as a pair, the rest carry their own timing
       const tw = { class: 'tw', style: `animation-duration:${spd}s;animation-delay:-${del}s` };
-      if (r >= 1.6) stars.push(E('g', tw, E('circle', { cx, cy, r }) + E('path', { d: `M${cx - 3.2} ${cy}h6.4M${cx} ${r1(cy - 3.2)}v6.4`, stroke: t.stars, 'stroke-width': 0.4, opacity: 0.7 })));
+      if (r >= 1.6) stars.push(E('g', tw, E('circle', { cx, cy, r }) + E('path', { d: `M${cx - 3.2} ${cy}h6.4M${cx} ${r1(cy - 3.2)}v6.4`, stroke: tint, 'stroke-width': 0.4, opacity: 0.7 })));
       else stars.push(E('circle', { ...tw, cx, cy, r }));
     }
-    if (t.mode !== 'light') p.push(E('g', { class: 'stars', fill: t.stars, opacity: t.backdrop ? 0.8 : undefined }, stars.join('')));
+    if (t.mode !== 'light') p.push(E('g', { class: 'stars', fill: tint, opacity: t.backdrop ? r1(0.8 * (t.starsFade ?? 1)) : undefined }, stars.join('')));
   }
   // Hills from your year of contributions sit behind the sun, moon and city.
   // The hills and the far skyline drift slowly from side to side (a little
@@ -2734,18 +2737,18 @@ function draw(themeIn, data) {
   let farther = '', far = '';
   if (rich && !t.backdrop) {
     const XR = rng(hash('farther:' + data.username)), col = mixHex(t.far, ctx.skyAt(GY - 70), 0.55);
-    for (let fx = -6; fx < W;) { const w = 12 + XR() * 24, h = 55 + XR() * 85; farther += E('rect', { x: fx, y: GY - h, width: w, height: h, fill: col }); fx += w + XR() * 2; }
+    for (let fx = -6; fx < W;) { const w = 12 + XR() * 24, h = 75 + XR() * 120; farther += E('rect', { x: fx, y: GY - h, width: w, height: h, fill: col }); fx += w + XR() * 2; }
   }
   const FR = rng(hash('far:' + data.username));
   for (let fx = 0; fx < W;) {
-    const w = 18 + FR() * 30, h = 30 + FR() * 70;
+    const w = 18 + FR() * 30, h = 42 + FR() * 92;
     far += E('rect', { x: fx, y: GY - h, width: w, height: h, fill: t.far });
     fx += w;
   }
   p.push(drift('paraA', 75, farther), drift('paraB', 50, far));
   if (rich) {
     ctx.defs.push(E('linearGradient', { id: 'haze', x1: 0, y1: 0, x2: 0, y2: 1 }, E('stop', { offset: 0, 'stop-color': ctx.skyAt(GY), 'stop-opacity': 0 }) + E('stop', { offset: 1, 'stop-color': ctx.skyAt(GY), 'stop-opacity': t.mode === 'light' ? 0.35 : 0.5 })));
-    p.push(E('rect', { x: 0, y: 110, width: W, height: GY - 110, fill: 'url(#haze)' }));
+    p.push(E('rect', { x: 0, y: 80, width: W, height: GY - 80, fill: 'url(#haze)' }));
   }
   p.push(layer('back'));
   p.push(BLIMP_SLOT, WHEEL_SLOT); // filled in once the name signs are placed
@@ -3009,5 +3012,5 @@ function draw(themeIn, data) {
     `<title>${esc(title)}</title><style>${css}</style>` +
     (ctx.defs.length ? `<defs>${ctx.defs.join('')}</defs>` : '') +
     E('clipPath', { id: 'frame' }, E('rect', { width: W, height: H, rx: 12 })) +
-    `<g clip-path="url(#frame)">${body}</g></svg>`;
+    `<g clip-path="url(#frame)"><g transform="translate(0 ${-TOP})">${body}</g></g></svg>`;
 }

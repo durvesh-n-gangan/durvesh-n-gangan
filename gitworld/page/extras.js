@@ -4,6 +4,7 @@
 // Nothing here sends anything anywhere; scores and choices stay in the browser.
 window.GitWorldTools = (api) => {
   const { T, city, info } = api, $ = (id) => document.getElementById(id);
+  const TALL = city.height || 260; // how tall the picture is, for its 900 (or 420) width
   const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('gitworld-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('gitworld-' + k, JSON.stringify(v)); } catch {} } };
   // el('button', { onclick, class: 'x' }, 'text', child…): text is always text, never markup.
   const el = (tag, attrs = {}, ...kids) => {
@@ -114,7 +115,7 @@ window.GitWorldTools = (api) => {
   function fullScreen() {
     const from = document.activeElement, img = el('img', { src: api.src(api.current(), true), alt: $('city').alt }), box = el('div', { class: 'cinema', role: 'dialog', 'aria-modal': 'true', 'aria-label': T('Full screen') });
     let sleep = 0, native = false;
-    const fitIt = () => { const fits = innerWidth / innerHeight >= 900 / 260, still = document.documentElement.classList.contains('hc'); box.classList.toggle('fits', fits || still); box.classList.toggle('pans', !fits && !still); img.style.setProperty('--far', innerWidth - innerHeight * (900 / 260) + 'px'); };
+    const fitIt = () => { const fits = innerWidth / innerHeight >= 900 / TALL, still = document.documentElement.classList.contains('hc'); box.classList.toggle('fits', fits || still); box.classList.toggle('pans', !fits && !still); img.style.setProperty('--far', innerWidth - innerHeight * (900 / TALL) + 'px'); };
     const wake = () => { box.classList.remove('idle'); clearTimeout(sleep); sleep = setTimeout(() => box.classList.add('idle'), 2600); };
     const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); end(); } else if (e.key === 'Tab') { e.preventDefault(); out.focus(); } else wake(); };
     const left = () => { if (native && !document.fullscreenElement) end(); };
@@ -139,7 +140,7 @@ window.GitWorldTools = (api) => {
     try { return await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('image')); im.src = blob; }); } finally { setTimeout(() => URL.revokeObjectURL(blob), 5000); }
   }
   const board = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: false })]; };
-  const themeFile = (phone) => 'assets/gitworld/themes/' + (phone ? 'phone/' : '') + api.current() + '.svg' + api.bust;
+  const themeFile = (phone) => api.fileOf(api.current(), phone) + api.bust;
   const MONO = 'ui-monospace, Menlo, "DejaVu Sans Mono", Consolas, monospace', SANS = '-apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif', SERIF = 'Georgia, "Times New Roman", serif';
   const write = (c, s, x, y, font, fill, align = 'left', max = 0) => { c.fillStyle = fill; c.textAlign = align; c.font = font; if (max) { let px = +font.match(/(\d+)px/)[1]; while (px > 12 && c.measureText(s).width > max) { px -= 2; c.font = font = font.replace(/\d+px/, px + 'px'); } while (s.length > 2 && c.measureText(s).width > max) s = s.slice(0, -2) + '…'; } c.fillText(s, x, y); };
   const rounded = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
@@ -158,9 +159,9 @@ window.GitWorldTools = (api) => {
   // A wallpaper: the city along the bottom, and its own sky carried up to the
   // top, where the clock and icons go. The two text labels are left out.
   async function wallpaper(phone) {
-    const [w, h] = phone ? [1170, 2532] : [2560, 1440], wide = phone ? 420 : 900, k = w / wide, ch = Math.round(260 * k), below = phone ? 210 : 56, y0 = h - ch - below, img = await load(themeFile(phone));
+    const [w, h] = phone ? [1170, 2532] : [2560, 1440], wide = phone ? 420 : 900, k = w / wide, ch = Math.round(TALL * k), below = phone ? 210 : 56, y0 = h - ch - below, img = await load(themeFile(phone));
     const [cityBoard, a] = board(w, ch); a.drawImage(img, 0, 0, w, ch);
-    const top = rowColour(a, w, Math.round(33 * k)), ground = rowColour(a, w, Math.round(257 * k)), [canvas, c] = board(w, h), dark = (info.themes.find((t) => t.name === api.current()) || {}).mode !== 'light';
+    const top = rowColour(a, w, Math.round(33 * k)), ground = rowColour(a, w, Math.round((TALL - 3) * k)), [canvas, c] = board(w, h), dark = (info.themes.find((t) => t.name === api.current()) || {}).mode !== 'light';
     const g = c.createLinearGradient(0, 0, 0, y0 + 40 * k); g.addColorStop(0, css(shade(top, dark ? -0.45 : -0.12))); g.addColorStop(1, css(top)); c.fillStyle = g; c.fillRect(0, 0, w, h);
     c.fillStyle = css(ground); c.fillRect(0, y0 + ch * 0.9, w, h);
     if (dark) { const R = rng(hash(api.current())); for (let i = 0; i < (phone ? 150 : 170); i++) { c.fillStyle = `rgba(255,255,255,${(0.25 + R() * 0.6).toFixed(2)})`; c.beginPath(); c.arc(R() * w, R() * y0 * 0.95, 0.8 + R() * R() * 3.2, 0, 7); c.fill(); } }
@@ -170,9 +171,9 @@ window.GitWorldTools = (api) => {
   }
   const waves = (c, x, y, w, n) => { for (let j = 0; j < n; j++) { c.beginPath(); for (let i = 0; i <= w; i += 4) c[i ? 'lineTo' : 'moveTo'](x + i, y + j * 16 + Math.sin(i / 14) * 5); c.stroke(); } };
   async function postcard() {
-    const [canvas, c] = board(1800, 1180), img = await load(themeFile(false)), paper = '#fbf6ea', ink = '#33291f', tall = city.buildings.reduce((a, b) => (b.h > a.h ? b : a));
-    c.fillStyle = paper; c.fillRect(0, 0, 1800, 1180);
-    c.save(); rounded(c, 40, 40, 1720, 497, 14); c.clip(); c.drawImage(img, 40, 40, 1720, 497); c.restore();
+    const deep = Math.round((1720 * TALL) / 900), [canvas, c] = board(1800, 683 + deep), img = await load(themeFile(false)), paper = '#fbf6ea', ink = '#33291f', tall = city.buildings.reduce((a, b) => (b.h > a.h ? b : a));
+    c.fillStyle = paper; c.fillRect(0, 0, 1800, 683 + deep);
+    c.save(); rounded(c, 40, 40, 1720, deep, 14); c.clip(); c.drawImage(img, 40, 40, 1720, deep); c.restore(); c.translate(0, deep - 497);
     write(c, 'Greetings from', 90, 660, 'italic 58px ' + SERIF, '#8a4b2a'); write(c, `${user}'s city`, 90, 752, 'bold 84px ' + SERIF, ink, 'left', 1060);
     write(c, `${city.buildings.length} buildings` + (city.contributions ? ` · ${city.contributions} contributions this year` : ''), 90, 826, '34px ' + SANS, '#6b5a48', 'left', 1060);
     c.strokeStyle = '#cdbfa8'; c.lineWidth = 2; for (const y of [930, 1000, 1070]) { c.beginPath(); c.moveTo(90, y); c.lineTo(1060, y); c.stroke(); }
@@ -180,8 +181,8 @@ window.GitWorldTools = (api) => {
     const x = 1470, y = 590, w = 240, h = 300; c.fillStyle = '#ffffff'; c.shadowColor = 'rgba(60,40,20,0.35)'; c.shadowBlur = 14; c.fillRect(x, y, w, h); c.shadowBlur = 0; c.fillStyle = paper;
     for (let i = 0; i <= 12; i++) for (const yy of [y, y + h]) { c.beginPath(); c.arc(x + (i * w) / 12, yy, 6.5, 0, 7); c.fill(); }
     for (let i = 0; i <= 15; i++) for (const xx of [x, x + w]) { c.beginPath(); c.arc(xx, y + (i * h) / 15, 6.5, 0, 7); c.fill(); }
-    const cw = 118, cx = Math.max(0, Math.min(900 - cw, tall.x + tall.w / 2 - cw / 2)), [big, b] = board(3600, 1040); b.drawImage(img, 0, 0, 3600, 1040);
-    c.drawImage(big, cx * 4, (222 - 130) * 4, cw * 4, 130 * 4, x + 20, y + 20, w - 40, 220); write(c, 'GITWORLD', x + 22, y + 276, 'bold 26px ' + MONO, ink); write(c, city.date.slice(0, 4), x + w - 22, y + 276, '26px ' + MONO, ink, 'right');
+    const cut = Math.max(130, tall.h + 24), cw = (cut * 10) / 11, cx = Math.max(0, Math.min(900 - cw, tall.x + tall.w / 2 - cw / 2)), [big, b] = board(3600, TALL * 4); b.drawImage(img, 0, 0, 3600, TALL * 4);
+    c.drawImage(big, cx * 4, (TALL - 38 - cut) * 4, cw * 4, cut * 4, x + 20, y + 20, w - 40, 220); write(c, 'GITWORLD', x + 22, y + 276, 'bold 26px ' + MONO, ink); write(c, city.date.slice(0, 4), x + w - 22, y + 276, '26px ' + MONO, ink, 'right');
     // the postmark, over the stamp's corner
     c.save(); c.globalAlpha = 0.72; c.strokeStyle = c.fillStyle = '#2b3a67'; c.lineWidth = 4; c.translate(1395, 800); c.rotate(-0.16); for (const r of [92, 66]) { c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); }
     write(c, city.date.slice(8) + ' ' + new Date(city.date + 'T12:00:00Z').toLocaleDateString('en', { month: 'short', timeZone: 'UTC' }).toUpperCase(), 0, 0, 'bold 28px ' + MONO, '#2b3a67', 'center'); write(c, city.date.slice(0, 4), 0, 30, 'bold 26px ' + MONO, '#2b3a67', 'center'); waves(c, 100, -36, 230, 5); c.restore();
@@ -197,7 +198,7 @@ window.GitWorldTools = (api) => {
     const g = c.createLinearGradient(0, 0, 750, 1050); g.addColorStop(0, tint); g.addColorStop(0.5, b.color || '#5b6675'); g.addColorStop(1, tint); c.fillStyle = g; c.fillRect(0, 0, 750, 1050);
     rounded(c, 22, 22, 706, 1006, 24); c.fillStyle = '#10151d'; c.fill();
     write(c, b.name, 50, 92, 'bold 46px ' + SANS, '#ffffff', 'left', 520); write(c, `${no || '-'}/${all.length}`, 700, 88, '30px ' + MONO, '#a9b4c0', 'right');
-    const ch = Math.min(190, box.h + 74), cw = ch * (650 / 430), sx = Math.max(0, Math.min(900 - cw, box.x + box.w / 2 - cw / 2)), sy = Math.max(0, 224 - ch), k = 5, [big, a] = board(900 * k, 260 * k); a.drawImage(img, 0, 0, 900 * k, 260 * k);
+    const ch = Math.min(TALL - 70, box.h + 74), cw = ch * (650 / 430), sx = Math.max(0, Math.min(900 - cw, box.x + box.w / 2 - cw / 2)), sy = Math.max(0, TALL - 36 - ch), k = 5, [big, a] = board(900 * k, TALL * k); a.drawImage(img, 0, 0, 900 * k, TALL * k);
     c.save(); rounded(c, 50, 120, 650, 430, 14); c.clip(); c.drawImage(big, sx * k, sy * k, cw * k, ch * k, 50, 120, 650, 430); c.restore(); rounded(c, 50, 120, 650, 430, 14); c.strokeStyle = tint; c.lineWidth = 5; c.stroke();
     rounded(c, 50, 572, 650, 52, 10); c.fillStyle = tint; c.fill(); write(c, rank, 70, 608, 'bold 28px ' + SANS, '#10151d'); write(c, b.language || 'No language yet', 682, 608, 'bold 26px ' + SANS, '#10151d', 'right', 380);
     const facts = [['Commits this year', String(b.commits || 0)], ['Stars', String(b.stars || 0)], ['Size', size(b.kb || 0)], ['Built', b.created ? nice(b.created, 'en') : 'unknown'], ['Last push', b.pushed ? nice(b.pushed, 'en') : 'never'], ['Open issues', String(b.issues || 0)]];
@@ -261,10 +262,10 @@ window.GitWorldTools = (api) => {
     const found = () => new Set(store.get('cats', []).filter((n) => info.themes.some((t) => t.name === n)));
     const put = () => {
       const name = api.current(), R = rng(hash('cat:' + name)), spots = api.spots(), b = spots[Math.floor(R() * spots.length)], wide = api.narrow.matches ? 420 : 900, roof = R() < 0.6 && b, seen = found();
-      const x = roof ? b.b.x + b.b.w * (0.2 + R() * 0.6) : 12 + R() * (wide - 24), y = roof ? b.b.y : 220;
+      const x = roof ? b.b.x + b.b.w * (0.2 + R() * 0.6) : 12 + R() * (wide - 24), y = roof ? b.b.y : TALL - 40;
       const cat = svgEl('svg', { viewBox: '0 0 20 18', 'aria-hidden': 'true' }, svgEl('path', { d: 'M3.4 18q-3.2-2-2.6-6q.3-1.6 1.4-1.8q-.6 4 2 5.400q-.4-5.600 3.600-6.600L7.600 1.400l3 2.600h3.400l3-2.600l.2 6.400q0 3.200-3 4.200L15.400 18z', fill: '#14161c', stroke: '#8b949e', 'stroke-width': 0.5 }), svgEl('circle', { cx: 10.6, cy: 6.6, r: 1, fill: '#ffd43b' }), svgEl('circle', { cx: 14.2, cy: 6.6, r: 1, fill: '#ffd43b' }));
       const k = button('', () => { const s = found(); s.add(name); store.set('cats', [...s]); k.classList.add('found'); result.textContent = T('Found it! That makes {n} of {all} themes.', { n: s.size, all }); area.replaceChildren(button(T('Next theme'), () => api.step(1))); }, { class: 'kitty' + (seen.has(name) ? ' found' : ''), 'aria-label': T('Find the cat') });
-      k.style.left = (x / wide) * 100 + '%'; k.style.top = (y / 260) * 100 + '%'; k.style.pointerEvents = 'auto'; k.append(cat); l.replaceChildren(k);
+      k.style.left = (x / wide) * 100 + '%'; k.style.top = (y / TALL) * 100 + '%'; k.style.pointerEvents = 'auto'; k.append(cat); l.replaceChildren(k);
       area.replaceChildren(); result.textContent = T('A cat is hiding in this theme. Click it! Found in {n} of {all} themes.', { n: seen.size, all });
     };
     picker = () => {}; quiet(true); api.onShow = put; put();

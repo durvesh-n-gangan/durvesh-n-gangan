@@ -22,10 +22,18 @@ Without a personal key, the city only knows your public repos. To add your priva
 | Always one theme | `"theme": "synthwave"` in `gitworld.config.json` |
 | A different theme every day | `"theme": "rotate"` (uses `rotate_list`, or all themes if empty) |
 | Surprise me | `"theme": "random"` |
-| Pick a theme without editing files | Actions tab → **GitWorld city** → **Run workflow** → pick from the dropdown → **Run workflow**. It stays until you pick another. |
+| Pick a theme without editing files | Actions tab → **GitWorld city** → **Run workflow** → pick from the dropdown → **Run workflow**. It stays all year (this turns the season themes off) until you pick another, or pick **seasons** to follow the time of year again. |
 | Different theme for light-mode visitors | `"light_theme": "github-light"` (or `"same"` to match dark mode) |
 | Festival themes on their dates | `"auto": { "festivals": true }` (Diwali, Holi, New Year, Halloween) |
 | Season themes | `"auto": { "seasons": true }` (winter, sakura spring, autumn, and the Mumbai monsoon from July to mid-September when `timezone` is Asia/Kolkata) |
+| A theme for the weeks between two seasons | `"auto": { "seasons": true, "between": "pastel-day" }`; without it, those weeks show your `theme` |
+| The sky follows the time of day | `"auto": { "daynight": true }`: see below |
+
+### Dawn, day, dusk and night
+
+With `"daynight": true`, the live city changes with the clock in your `timezone`: dawn from 6:00, day from 8:00, dusk from 17:00 and night from 19:00. Only the light changes (sky, sun or moon, stars, walls, windows and signs); every building keeps its place. The five season themes have these lights: `winter-night`, `sakura-dusk`, `monsoon`, `autumn` and `pastel-day` (`src/daynight.mjs`, with their skies painted by `art/paint.py`). Festival themes and all the others always look the same.
+
+The picture on GitHub changes when the workflow redraws it, and GitHub often starts timed runs late, so the profile can be behind the real sky, sometimes by hours. `.github/workflows/sky.yml` asks for four extra redraws a day to keep that short (its times are for India; change them if you live elsewhere). The city page doesn't have this delay: all four pictures are saved each time, and the page picks one by the clock.
 
 Clicking the city on the profile opens `index.html` (served by GitHub Pages: Settings → Pages → Deploy from a branch → main, root). Visitors can search and scroll through every theme there; it changes only their own view and resets when they leave.
 
@@ -35,7 +43,7 @@ Clicking the city opens its page on GitHub Pages (`index.html` in this repo). On
 
 - **Hover a building** to see the repo's name, language, stars, last push, open issues and checks; **click it** for its details: a calendar of the last 26 weeks, its commits, stars and checks, a button to open it on GitHub, and a trading card to save (common, rare from 10 commits in a year, epic from 40, legendary from 100). Ctrl- or Cmd-click goes straight to GitHub. Private buildings say only "A private repo".
 - **Replay the year** plays the city at the end of each of the last 12 months, in your configured theme; drag the slider to pick a month. Past months are rebuilt from your commit history: repos appear when you created them, and open issues and checks are left out, since GitHub keeps no history of them.
-- Try any theme; only you see it.
+- Try any theme; only you see it. The live season theme shows the sky for the time of day where the city is.
 - **Find a repo** by name (it suggests names as you type): its building gets an outline and its card. A public repo that isn't on the street right now gets a line saying so, with its last push and a link. Private repos can't be found.
 - **Share a view:** the address always holds the theme you're trying and the repo you found, like `#theme=noir&repo=AIFlow`, and **Copy link** copies it. Opening that link shows the same view.
 - **Keyboard tour:** Tab moves into the city as one stop; ← → (or ↑ ↓) walk from building to building, Home and End jump to the ends, Enter shows the repo's details and Esc steps out. Screen readers hear each building's details and its place on the street ("Building 3 of 14").

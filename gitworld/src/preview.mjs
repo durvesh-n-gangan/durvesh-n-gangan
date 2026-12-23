@@ -6,7 +6,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { HEIGHT } from './svg.mjs';
 
+const CITY_H = Math.round((1120 * HEIGHT) / 900);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function findChrome() {
@@ -27,13 +29,13 @@ export function previewHtml(svg, theme, data) {
   const repos = data.total_repos ?? data.repo_count ?? 0;
   const line = `${data.contributions || 0} contributions in the last year · ${repos} repos as buildings`;
   const still = svg.replace('<style>', '<style>*{animation-play-state:paused!important;animation-delay:-10s!important}')
-    .replace(/ width="\d+" height="\d+"/, ' width="1120" height="324"');
+    .replace(/ width="\d+" height="\d+"/, ` width="1120" height="${CITY_H}"`);
   return `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;width:1200px;height:630px;overflow:hidden}
 body{background:linear-gradient(${esc(theme.sky[0])},${esc(theme.sky.at(-1))});font-family:-apple-system,"Segoe UI","Noto Sans","DejaVu Sans",Helvetica,Arial,sans-serif;color:${fg}}
-h1{position:absolute;left:44px;top:70px;margin:0;font-size:60px;font-weight:700;letter-spacing:-1px}
-p{position:absolute;left:46px;top:160px;margin:0;font-size:28px;color:${muted}}
-.city{position:absolute;left:40px;top:256px;width:1120px;height:324px;border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+h1{position:absolute;left:44px;top:24px;margin:0;font-size:60px;font-weight:700;letter-spacing:-1px}
+p{position:absolute;left:46px;top:106px;margin:0;font-size:28px;color:${muted}}
+.city{position:absolute;left:40px;top:166px;width:1120px;height:${CITY_H}px;border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.35)}
 .city svg{display:block}
 </style><h1>${esc(data.username)}'s GitWorld</h1><p>${esc(line)}</p><div class="city">${still}</div>`;
 }
