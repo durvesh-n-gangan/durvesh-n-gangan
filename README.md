@@ -10,15 +10,7 @@
 
 ### Hi, I'm Durvesh Niranjan Gangan
 
-Some of my projects:
-
-- **[AIFlow](https://github.com/durvesh-n-gangan/AIFlow)**: build AI pipelines by dragging blocks onto a canvas, then run them in the browser, from an API or on a schedule (Python, Django)
-- **[guarded-nl2sql](https://github.com/durvesh-n-gangan/guarded-nl2sql)**: ask a database questions in plain English; the SQL is checked before it runs, so data is hard to damage by accident (Python, in progress)
-- **[AWS_Route53_Clone](https://github.com/durvesh-n-gangan/AWS_Route53_Clone)**: a working copy of the Route 53 console for managing DNS records ([live demo](https://aws-route53-clone-fawn.vercel.app), TypeScript, FastAPI)
-- **[Everyday-Object-Catalog](https://github.com/durvesh-n-gangan/Everyday-Object-Catalog)**: deep learning that recognises everyday objects, describes them and finds them from text (PyTorch)
-- **[Floating-Timer](https://github.com/durvesh-n-gangan/Floating-Timer)**: a countdown timer that floats over any web page (Chrome extension)
-
-Reach me on [LinkedIn](https://www.linkedin.com/in/durvesh-n-gangan/).
+- Reach me: https://www.linkedin.com/in/durvesh-n-gangan/
 
 <details>
 <summary>How this city works</summary>
