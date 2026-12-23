@@ -10,7 +10,7 @@
 
 ### Hi, I'm Durvesh Niranjan Gangan
 
-I build AI tools and web apps. Some of what I've made:
+Some of my projects:
 
 - **[AIFlow](https://github.com/durvesh-n-gangan/AIFlow)**: build AI pipelines by dragging blocks onto a canvas, then run them in the browser, from an API or on a schedule (Python, Django)
 - **[guarded-nl2sql](https://github.com/durvesh-n-gangan/guarded-nl2sql)**: ask a database questions in plain English; the SQL is checked before it runs, so data is hard to damage by accident (Python, in progress)
