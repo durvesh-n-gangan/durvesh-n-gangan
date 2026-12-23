@@ -211,6 +211,24 @@ window.GitWorldTools = (api) => {
     write(c, `${user}'s GitWorld · ${nice(city.date, 'en')}`, 375, 1010, '20px ' + SANS, '#a9b4c0', 'center', 640); return canvas;
   }
 
+  // ---- The film of the year (film.js): the button under the city, or a link
+  // that ends in #film=1.
+  let rolling = null;
+  async function watch() {
+    if (rolling) return; rolling = true; $('status').textContent = '';
+    try {
+      const { openFilm } = await import('./film.js'), hc = () => document.documentElement.classList.contains('hc') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      shut(); closeDrawer(); api.leave3d(); api.toNow(); zoomAt(1);
+      rolling = openFilm({ film: city.film, user, tall: TALL, T, locale: api.locale, base: 'assets/gitworld/', bust: api.bust, still: hc, paint: { el, button, load, board, write, rowColour, css, shade, save, copyText, SANS, rng }, onClose: () => { rolling = null; } });
+      api.film = rolling;
+    } catch (e) { console.error(e); rolling = null; $('status').className = 'status err'; $('status').textContent = T("The film didn't load. Try refreshing."); }
+  }
+  if (city.film) {
+    const go = $('film'); go.textContent = city.film.year ? T('▶ Watch my {year}', { year: city.film.year }) : T('▶ Watch my last 12 months');
+    go.onclick = watch; go.hidden = false;
+    if (new URLSearchParams(location.hash.slice(1)).has('film')) setTimeout(watch);
+  }
+
   // ---- The panel under the city: one tool open at a time.
   const panel = $('panel'), opened = {}; let leave = null;
   function toggle(name, draw) {

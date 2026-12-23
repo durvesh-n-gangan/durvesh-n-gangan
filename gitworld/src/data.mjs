@@ -61,8 +61,9 @@ export const privateCode = (name) => createHash('sha1').update('private:' + name
 // Your commits per repo per day over the past year (GitHub's own
 // contribution data). Only dates and counts are kept.
 const HISTORY = `commitContributionsByRepository(maxRepositories:100){ repository{ name } contributions(first:100){ nodes{ occurredAt commitCount } } }`;
-// Last calendar year's total, for the stadium scoreboard.
-const LAST_YEAR_QUERY = `query($login:String!,$from:DateTime!,$to:DateTime!){ user(login:$login){ contributionsCollection(from:$from,to:$to){ contributionCalendar{ totalContributions } } } }`;
+// Last calendar year: its total, for the stadium scoreboard, and its days,
+// for January's film of the whole year.
+const LAST_YEAR_QUERY = `query($login:String!,$from:DateTime!,$to:DateTime!){ user(login:$login){ contributionsCollection(from:$from,to:$to){ contributionCalendar{ totalContributions weeks{ contributionDays{ date contributionCount } } } } } }`;
 const PUBLIC_HISTORY_QUERY = `query($login:String!){ user(login:$login){ contributionsCollection{ ${HISTORY} } } }`;
 const PRIVATE_HISTORY_QUERY = `query{ viewer{ contributionsCollection{ ${HISTORY} } } }`;
 const historyMap = (cc) => {
@@ -177,8 +178,8 @@ export async function fetchRaw(username, token, { includePrivate = true, private
   try {
     const y = new Date().getUTCFullYear() - 1;
     const lj = await gh('https://api.github.com/graphql', token, { query: LAST_YEAR_QUERY, variables: { login: username, from: `${y}-01-01T00:00:00Z`, to: `${y}-12-31T23:59:59Z` } });
-    const total = lj.data?.user?.contributionsCollection?.contributionCalendar?.totalContributions;
-    if (Number.isFinite(total)) last_year = { year: y, total };
+    const old = lj.data?.user?.contributionsCollection?.contributionCalendar, total = old?.totalContributions;
+    if (Number.isFinite(total)) last_year = { year: y, total, days: (old.weeks || []).flatMap((w) => w.contributionDays.map((d) => ({ date: d.date, count: d.contributionCount }))) };
   } catch { /* the scoreboard is optional */ }
   // Your profile repo (named like you) holds this city. It still counts as
   // one of your repos (it gets a tower), but no name sign.

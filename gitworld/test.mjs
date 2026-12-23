@@ -17,6 +17,7 @@ import { clashes, startPieceChecks } from './test.pieces.mjs';
 const pieces = startPieceChecks(); // run beside the rest
 const anyone = startPieceChecks(1, new URL('./test.public.mjs', import.meta.url).pathname); // a city for any GitHub user
 const three = startPieceChecks(1, new URL('./test.three.mjs', import.meta.url).pathname); // the city in 3D
+const film = startPieceChecks(1, new URL('./test.film.mjs', import.meta.url).pathname); // the film of the year
 
 const today = '2026-11-16';
 const days = (n, f) => Array.from({ length: n }, (_, k) => {
@@ -1240,7 +1241,7 @@ if (wet !== 'monsoon' || dry !== 'classic-blue') { fails++; console.error(`FAIL 
   // The page: every translation keeps the {blanks} of its English line, both
   // languages have the same lines, and each line is really used.
   const win = {}; new Function('window', readFileSync(new URL('./page/words.js', import.meta.url), 'utf8'))(win);
-  const { hi, mr } = win.GitWorldWords, page = readFileSync(new URL('../index.html', import.meta.url), 'utf8') + readFileSync(new URL('./page/extras.js', import.meta.url), 'utf8') + readFileSync(new URL('../city.html', import.meta.url), 'utf8') + readFileSync(new URL('./page/anyone.js', import.meta.url), 'utf8') + readFileSync(new URL('./page/city3d.js', import.meta.url), 'utf8'), blanks = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
+  const { hi, mr } = win.GitWorldWords, page = readFileSync(new URL('../index.html', import.meta.url), 'utf8') + readFileSync(new URL('./page/extras.js', import.meta.url), 'utf8') + readFileSync(new URL('../city.html', import.meta.url), 'utf8') + readFileSync(new URL('./page/anyone.js', import.meta.url), 'utf8') + readFileSync(new URL('./page/city3d.js', import.meta.url), 'utf8') + readFileSync(new URL('./page/film.js', import.meta.url), 'utf8'), blanks = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
   for (const k of new Set([...Object.keys(hi), ...Object.keys(mr)])) {
     if (!hi[k] || !mr[k]) bad(`page words: "${k}" is missing in ${hi[k] ? 'Marathi' : 'Hindi'}`);
     else if (blanks(hi[k]) !== blanks(k) || blanks(mr[k]) !== blanks(k)) bad(`page words: "${k}" has different blanks`);
@@ -1329,6 +1330,11 @@ for (const { code, out, err } of await three) {
   if (err) console.error(err.trimEnd());
   console.log(out.trimEnd());
   if (code || !out.includes('3D city checked')) { fails++; console.error('FAIL the checks of the 3D city (test.three.mjs)'); }
+}
+for (const { code, out, err } of await film) {
+  if (err) console.error(err.trimEnd());
+  console.log(out.trimEnd());
+  if (code || !out.includes('film of the year checked')) { fails++; console.error('FAIL the checks of the film (test.film.mjs)'); }
 }
 console.log(`auto theme dates checked: ${Object.keys(expect).length}`);
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }

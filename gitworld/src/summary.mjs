@@ -59,7 +59,7 @@ export function commitMessage(prev, next) {
 // links, in the finished picture's own units (y = 0 is its top edge).
 // Public repos get details; a private building is only a shape.
 const r1 = (v) => Math.round(v * 10) / 10, levelOf = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4);
-export function cityMap(data, timelapse, phone) {
+export function cityMap(data, timelapse, phone, film) {
   // The last 26 weeks of commits, day by day, for the page's repo card.
   const from = new Date(Date.parse(data.today + 'T12:00:00Z') - 181 * 864e5).toISOString().slice(0, 10);
   const days = (r) => Object.fromEntries(Object.entries(r.day_counts || {}).filter(([d, n]) => n > 0 && d >= from && d <= data.today).sort());
@@ -85,5 +85,7 @@ export function cityMap(data, timelapse, phone) {
     // The phone version: fewer buildings across a narrower picture.
     ...(phone ? { phone: { width: phone.width, buildings: layoutCity(phone).map((b) => ({ x: r1(b.x), y: r1(b.y - TOP), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo, true) })) } } : {}),
     timelapse,
+    // the year as a short story, for the page's film (src/film.mjs)
+    ...(film ? { film } : {}),
   };
 }

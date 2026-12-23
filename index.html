@@ -96,6 +96,7 @@
   .tl input { flex: 1; min-width: 0; accent-color: var(--accent); }
   .play { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; white-space: nowrap; }
   .play:hover { border-color: var(--accent); }
+  .film-go { border-color: var(--accent); background: var(--accent-bg); font-weight: 600; }
   .find { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
   .find label { position: relative; }
   .find input { font: inherit; width: 220px; max-width: 70vw; padding: 6px 10px 6px 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
@@ -111,7 +112,7 @@
   @keyframes pick { 50% { box-shadow: 0 0 0 5px rgba(88, 166, 255, 0.35); } }
   @media (prefers-reduced-motion: reduce) { .hot .sel { animation: none; } }
   .tlLabel { min-width: 84px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-  @media (max-width: 600px) { .anyone label { width: 100%; } .anyone input { flex: 1; min-width: 150px; } .tlLabel { min-width: 0; } .find label { flex: 1; min-width: 150px; } .find input { width: 100%; max-width: none; } .found:empty { flex: 0 0 0; } .keys { display: none; } .card { flex-basis: 150px; } .search { margin-left: 0; width: 100%; } .search input { width: 100%; max-width: none; } }
+  @media (max-width: 600px) { .tl { flex-wrap: wrap; } .film-go { flex: 1 0 100%; padding: 8px 12px; } .anyone label { width: 100%; } .anyone input { flex: 1; min-width: 150px; } .tlLabel { min-width: 0; } .find label { flex: 1; min-width: 150px; } .find input { width: 100%; max-width: none; } .found:empty { flex: 0 0 0; } .keys { display: none; } .card { flex-basis: 150px; } .search { margin-left: 0; width: 100%; } .search input { width: 100%; max-width: none; } }
 </style>
 <link rel="stylesheet" href="gitworld/page/extras.css">
 </head>
@@ -140,6 +141,7 @@
     <button class="copy" data-t>Show city</button>
   </form>
   <div class="tl" id="tlRow" hidden>
+    <button class="play film-go" id="film" hidden></button>
     <button class="play" id="play" data-t>▶ Replay the year</button>
     <input type="range" id="tl" min="0" max="12" value="12" step="1" aria-label="Month to show">
     <span class="tlLabel" id="tlLabel" data-t>Now</span>
@@ -483,7 +485,7 @@
       if (selected) p.set('repo', selected);
       if (three) p.set('view', '3d');
       const h = p.toString();
-      history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+      if (!document.documentElement.classList.contains('filming')) history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); // the film has its own address
     }
     // Find a repo: the best match by name (exact, then starts with, then
     // contains). On the street it lights up; off it, the page says why.

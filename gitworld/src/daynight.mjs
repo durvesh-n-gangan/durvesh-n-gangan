@@ -102,6 +102,8 @@ const LIGHT = {
 const NAMES = { dawn: 'dawn', day: 'day', dusk: 'evening', night: 'night' };
 
 export const hasSky = (name) => Object.hasOwn(LIGHT, name);
+// the light a theme itself is drawn in
+export const ownLight = (name) => LIGHT[name]?.own || null;
 
 // The theme in the light of that part of the day. Themes without lights of
 // their own come back unchanged.

@@ -20,6 +20,7 @@
 //                                     README.md points here so browsers never
 //                                     show a stale copy (and gitworld-<mode>-phone-<hash>.svg,
 //                                     the phone version, for small screens)
+//   <output_dir>/film/<month>.svg     the same months in their own season, for the film of the year
 //   <output_dir>/cards/<repo>.svg     a card for each public repo
 //   <output_dir>/week.svg, badge.svg, strip.svg  the weekly card, the weather badge, the street on its own
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } from 'node:fs';
@@ -27,13 +28,14 @@ import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { THEMES } from './src/themes.mjs';
-import { render, describe, layoutCity, streetStrip, PHONE } from './src/render.mjs';
+import { render, describe, layoutCity, streetStrip, lastLayout, PHONE } from './src/render.mjs';
 import { fetchRaw, derive, privateCode, rawAsOf } from './src/data.mjs';
 import { demoRaw } from './src/demo.mjs';
 import { selectThemes, localDate, localHour, localMinutes } from './src/select.mjs';
-import { PHASES, phaseAt, hasSky, atPhase } from './src/daynight.mjs';
+import { PHASES, phaseAt, hasSky, atPhase, ownLight } from './src/daynight.mjs';
 import { checkSvg } from './src/check.mjs';
 import { cityState, commitMessage, cityMap } from './src/summary.mjs';
+import { filmPeriod, filmStory } from './src/film.mjs';
 import { writePreview } from './src/preview.mjs';
 import { repoCard, weekCard, badge } from './src/extras.mjs';
 
@@ -177,12 +179,13 @@ for (const f of readdirSync(liveDir)) if (!Object.values(liveFiles).includes(f))
 const tlTheme = THEMES.find((t) => t.name === cfg.theme) || THEMES.find((t) => t.name === pick.dark) || THEMES[0];
 const tlDir = join(out, 'timelapse');
 mkdirSync(tlDir, { recursive: true });
-const frames = [];
+const frames = [], pastOf = new Map();
 for (let k = 12; k >= 1; k--) {
   const [y, m] = today.split('-').map(Number);
   const last = new Date(Date.UTC(y, m - k, 0)).toISOString().slice(0, 10); // last day of that month
   const past = derive(rawAsOf(raw, last), { todayISO: last, learning: cfg.learning || '', hide });
   if (cfg.buildings) past.city_size = cfg.buildings;
+  pastOf.set(last, past);
   try {
     const svg = render(tlTheme, past);
     checkSvg(`timelapse ${last}`, svg);
@@ -193,9 +196,37 @@ for (let k = 12; k >= 1; k--) {
 }
 for (const f of readdirSync(tlDir)) if (!frames.some((x) => x.file === f)) unlinkSync(join(tlDir, f));
 
+// The film of the year: the same past months, each in the theme of its own
+// season (the middle of the month decides), then today's city. A month whose
+// season is the time-lapse's theme uses that picture, so nothing is saved twice.
+const filmDir = join(out, 'film'), filmFiles = [];
+mkdirSync(filmDir, { recursive: true });
+let film = null;
+try {
+  const span = filmPeriod(data), themeOf = (day) => THEMES.find((t) => t.name === selectThemes({ ...cfg, theme: tlTheme.name, auto: { ...cfg.auto, festivals: false } }, day.slice(0, 8) + '15').dark);
+  const signs = () => lastLayout.filter((q) => q.kind === 'sign'); // of the picture drawn last
+  const draw = (file, t, d, opts) => { const svg = render(t, d, opts); checkSvg(`film ${file}`, svg); writeFileSync(join(filmDir, file), svg); filmFiles.push(file); return `film/${file}`; };
+  const stops = frames.filter((f) => span && f.date >= span.from && f.date <= span.to).map((f) => {
+    const t = themeOf(f.date), past = pastOf.get(f.date);
+    const same = t.name === tlTheme.name; if (same) render(t, past);
+    return { date: f.date, data: past, file: same ? `timelapse/${f.file}` : draw(f.file, t, past), signs: signs() };
+  });
+  const small = phoneData.city_size;
+  if (span?.to === today) {
+    const t = themeOf(today), own = ownLight(t.name), at = (kind) => (skies && t.name === pick.dark ? `themes/sky/${kind}${own}.svg` : `themes/${kind}${t.name}.svg`);
+    render(t, data);
+    stops.push({ date: today, data, file: at(''), phone: at('phone/'), signs: signs() });
+  } else if (stops.length) { // January: the year ends with December's picture
+    const end = stops.at(-1);
+    end.phone = draw(`${end.date.slice(0, 7)}-phone.svg`, themeOf(end.date), { ...end.data, city_size: small, width: PHONE.width }, { width: PHONE.width });
+  }
+  film = filmStory(data, stops);
+} catch (e) { failures.push(`film: ${e.message}`); }
+for (const f of readdirSync(filmDir)) if (!filmFiles.includes(f)) unlinkSync(join(filmDir, f));
+
 // city.json: where each building stands, for the page's hover cards and
 // links. Public repos only get details; a private building is just a shape.
-writeFileSync(join(out, 'city.json'), JSON.stringify(cityMap(data, { theme: tlTheme.name, label: tlTheme.label, frames }, phoneData), null, 1));
+writeFileSync(join(out, 'city.json'), JSON.stringify(cityMap(data, { theme: tlTheme.name, label: tlTheme.label, frames }, phoneData, film), null, 1));
 
 // What changed since the last redraw, for the bot's commit message.
 const statePath = join(out, 'themes.json');
