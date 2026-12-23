@@ -8,7 +8,7 @@
   },
   "sky": {
     "theme": "winter-night",
-    "now": "day",
+    "now": "dusk",
     "timezone": "Asia/Kolkata",
     "lights": {
       "dawn": {
@@ -47,8 +47,8 @@
     },
     {
       "name": "winter-night",
-      "label": "Winter day",
-      "mode": "light"
+      "label": "Winter evening",
+      "mode": "dark"
     },
     {
       "name": "diwali",
@@ -202,7 +202,7 @@
     }
   ],
   "state": {
-    "contributions": 418,
+    "contributions": 421,
     "streak": 2,
     "lamps": 4,
     "awake": true,
@@ -218,7 +218,7 @@
       "guarded-nl2sql"
     ],
     "privateCranes": 0,
-    "visit": "guarded-nl2sql",
+    "visit": "Everyday-Object-Catalog",
     "issues": 0,
     "prs": 0
   },
