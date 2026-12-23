@@ -1220,6 +1220,7 @@ if (wet !== 'monsoon' || dry !== 'classic-blue') { fails++; console.error(`FAIL 
       for (const [k, [cls, w]] of Object.entries(KEYS)) {
         const has = svg.includes(`class="${cls}"`);
         bad(off.has(k) && (has || say.includes(w)), `${k} is off duty but shows in ${at}`);
+        if (k === 'newspaper') bad(has !== say.includes(w), `newspaper and its words disagree in ${at}`);
         if (has) { seen.add(k); shown++; }
       }
       for (const [key, what] of clashes(R55.lastLayout)) bad(true, `overlap of ${key} on a calm street in ${at} (${what})`);

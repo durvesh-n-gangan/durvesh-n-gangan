@@ -237,7 +237,7 @@ function extras(data, scene = {}) {
   else out.push(`A board on a street lamp counts down to the next milestone: ${ms.left} to ${ms.next} contributions this year.`);
   const open = city0.filter((b) => b.repo && openAllWeek(b.repo, data.today) && b.w >= 30);
   if (open.length) out.push(`${open.length === 1 ? 'An OPEN 24/7 sign hangs on ' + (open[0].repo.private ? 'a private repo' : open[0].repo.name) : `OPEN 24/7 signs hang on ${open.length} repos`}, committed to 7 days running.`);
-  if (!off.has('newspaper')) out.push(`The newspaper headline reads "${headline(data)}".`);
+  if (!off.has('newspaper') && scene.news !== false) out.push(`The newspaper headline reads "${headline(data)}".`);
   const bw = busiestThisWeek(city0, data.today);
   if (bw) out.push(`An elevator runs up ${bw.b.repo.private ? 'a private repo' : bw.b.repo.name}, the busiest this week (${plural(bw.n, 'commit')}).`);
   if (foggy(data)) out.push('Morning fog hangs over the city until the first contribution of the day.');
@@ -2304,6 +2304,7 @@ function drawNewspaper(t, ctx) {
   const busy = (ctx.placed || []).filter((q) => STREET_KINDS.has(q.kind) && q.y1 > 190).map((q) => [q.x0 - 3, q.x1 + 3]);
   for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
   // the box, with the headline board mounted on top of it
+  SCENE.news = false;
   const text = headline(ctx.data), bw = r1(Math.max(14, text.length * 2.2 + 3)), hw = bw / 2, want = W * 0.62;
   let x = null;
   for (let d = 0; d < W && x == null; d += 4) for (const c of [want + d, want - d]) {
@@ -2311,6 +2312,7 @@ function drawNewspaper(t, ctx) {
     if (!busy.some(([a, b]) => c + hw > a && c - hw < b)) { x = r1(c); break; }
   }
   if (x == null) return '';
+  SCENE.news = true;
   const box = t.crisp ? t.win[0] : '#2f6fdb', dark = mixHex(box, '#000000', 0.4), bx = r1(x - hw);
   let s = E('path', { d: `M${x - 3.6} 221v-3M${x + 3.6} 221v-3`, stroke: dark, 'stroke-width': 0.8 }) +
     E('rect', { x: x - 4.6, y: 208.6, width: 9.2, height: 9.6, rx: 0.8, fill: box }) +
@@ -2956,7 +2958,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawPieces(t, ctx, 'street'), drawChai(t, ctx), drawCountdown(t, ctx), duty('newspaper', drawNewspaper), drawTown(t, ctx), duty('fountain', drawFountain), duty('busker', drawBusker), drawSnowman(t, ctx), drawIceCream(t, ctx), duty('busstop', drawBusStop), duty('bins', drawBins), drawParcels(t, ctx), drawCricket(t, ctx), duty('monument', drawMonument), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawPieces(t, ctx, 'moving'), drawCyclists(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawPieces(t, ctx, 'street'), drawChai(t, ctx), drawCountdown(t, ctx), drawTown(t, ctx), duty('newspaper', drawNewspaper), duty('fountain', drawFountain), duty('busker', drawBusker), drawSnowman(t, ctx), drawIceCream(t, ctx), duty('busstop', drawBusStop), duty('bins', drawBins), drawParcels(t, ctx), drawCricket(t, ctx), duty('monument', drawMonument), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawPieces(t, ctx, 'moving'), drawCyclists(t, ctx), drawCars(t, ctx));
   }
   if (t.road && !p.some((q) => typeof q === 'string' && q.includes('class="subway"'))) p.push(drawPieces(t, ctx, 'under'));
   if (t.road) p.push(drawPieces(t, ctx, 'late'));
