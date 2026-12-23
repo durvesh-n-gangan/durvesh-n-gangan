@@ -3,7 +3,7 @@
 // cityFor() builds a city like a real one: 14 towers, 5 of them public.
 import { derive } from './src/data.mjs';
 
-export function cityFor({ today, count = 6, streak = 5, tweak, hour = 15 }) {
+export function cityFor({ today, count = 6, streak = 5, tweak, extra, hour = 15 }) {
   const at = (k) => new Date(Date.parse(today + 'T08:00:00Z') - k * 864e5).toISOString(), dd = (k) => at(k).slice(0, 10);
   const pub = { 148: ['Floating-Timer', 18, 120, 5], 142.5: ['Everyday-Object-Catalog', 283979, 130, 1], 41: ['AWS_Route53_Clone', 1818, 42, 19], 35: ['AIFlow', 318, 2, 27], 17: ['guarded-nl2sql', 287, 0, 25] };
   const priv = [[524, 5000, 200], [253, 800, 200], [142, 20000, 120], [136, 900, 120], [134.6, 1200, 110], [134, 40000, 1], [133, 1000, 100], [124, 700, 95], [121, 9000, 100]];
@@ -14,7 +14,7 @@ export function cityFor({ today, count = 6, streak = 5, tweak, hour = 15 }) {
     repos: Object.entries(pub).map(([a, [name, size_kb, p, total_commits]]) => ({ name, fork: false, stars: 0, size_kb, pushed_at: at(p), created_at: at(+a), language: name === 'AIFlow' ? 'TypeScript' : 'Python', language_color: name === 'AIFlow' ? '#3178c6' : '#3572A5', open_issues: 0, open_prs: 0, commit_days: cd(p, p ? 2 : count), ci: ['AWS_Route53_Clone', 'AIFlow'].includes(name) ? 'pass' : null, total_commits })),
     private_towers: priv.map(([a, size_kb, p], i) => ({ id: 'p' + i, size_kb, stars: 0, open_issues: 0, pushed_at: at(p), created_at: at(a), commit_days: cd(p, 5), total_commits: 5 })) };
   tweak?.(raw, at);
-  const d = Object.assign(derive(raw, { todayISO: today }), { hour, weekly_goal: 30, timezone: 'Asia/Kolkata' });
+  const d = Object.assign(derive(raw, { todayISO: today }), { hour, weekly_goal: 30, timezone: 'Asia/Kolkata', ...extra });
   return d;
 }
 
@@ -55,4 +55,12 @@ export const CASES = {
   gold: { on: { today: '2027-06-10', tweak: stars }, off: { today: '2027-06-10' }, words: /gold, with 100 stars/ },
   version: { on: { today: '2027-06-10', tweak: release(1) }, off: { today: '2027-06-10' }, words: /Version plates/ },
   skylanterns: { on: { today: '2027-06-10', tweak: release(1) }, off: { today: '2027-06-10', tweak: release(5) }, words: /Paper lanterns/ },
+  gate: { on: { today: '2027-06-10', tweak: (raw) => setDays(raw, (d, k, n) => (k < 9 ? n || 1 : k % 30 === 5 ? 1 : n)) }, off: [], words: /The city gate reads .*durvesh-n-gangan.*bronze medal.*golden key/ },
+  birthday: { on: { today: '2027-06-10', extra: { birthday: '06-10' } }, off: [{ today: '2027-06-11', extra: { birthday: '06-10' } }, { today: '2027-06-10' }], words: /happy birthday/ },
+  records: { on: { today: '2027-06-10' }, off: { today: '2027-06-10', count: 0, tweak: (raw) => setDays(raw, () => 0) }, words: /hall of fame/ },
+  under: { on: { today: '2027-06-10', tweak: (raw, at) => [...raw.repos, ...raw.private_towers].forEach((r) => { r.pushed_at = at(9); }) }, off: { today: '2027-06-10' }, words: /Under the street/, min: 12 },
+  closed: { on: { today: '2027-06-10', tweak: (raw) => { raw.repos[2].archived = true; } }, off: { today: '2027-06-10' }, words: /closed sign/ },
+  dish: { on: { today: '2027-06-10', tweak: (raw) => { raw.repos[1].site = true; raw.repos[3].site = true; } }, off: { today: '2027-06-10' }, words: /satellite dish/, min: 16 },
+  ticks: { on: { today: '2027-06-10', tweak: (raw, at) => { raw.repos[1].closed_at = [at(1), at(2), at(3)]; } }, off: { today: '2027-06-10', tweak: (raw, at) => { raw.repos[1].closed_at = [at(9)]; } }, words: /3 on AIFlow/ },
+  fireengine: { on: { today: '2027-06-10', tweak: (raw) => { raw.repos[1].ci = 'fail'; } }, off: { today: '2027-06-10' }, words: /fire engine/ },
 };

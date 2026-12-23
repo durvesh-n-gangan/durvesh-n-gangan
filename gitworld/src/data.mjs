@@ -20,6 +20,18 @@ const PRIVATE_QUERY = `query{ viewer{ login repositories(first:100, ownerAffilia
 const CHECKS = `nodes{ name defaultBranchRef{ target{ ... on Commit{ statusCheckRollup{ state } } } } }`;
 const CHECKS_QUERY = `query($login:String!){ user(login:$login){ repositories(first:100, ownerAffiliations:OWNER, privacy:PUBLIC){ ${CHECKS} } } }`;
 const PRIVATE_CHECKS_QUERY = `query{ viewer{ repositories(first:100, ownerAffiliations:OWNER, privacy:PRIVATE){ ${CHECKS} } } }`;
+// Archived repos, live sites and recently closed issues, also asked for
+// separately: if this answer fails, only those details are missing.
+const EXTRA_QUERY = `query($login:String!){ user(login:$login){ repositories(first:100, ownerAffiliations:OWNER, privacy:PUBLIC){ nodes{ name isArchived homepageUrl issues(states:CLOSED, first:20, orderBy:{field:UPDATED_AT, direction:DESC}){ nodes{ closedAt } } } } } }`;
+export function addExtras(repos, nodes) {
+  for (const n of (nodes || []).filter(Boolean)) {
+    const r = repos.find((x) => x.name === n.name);
+    if (!r) continue;
+    r.archived = !!n.isArchived;
+    r.site = /^https?:\/\//i.test(n.homepageUrl || '');
+    r.closed_at = (n.issues?.nodes || []).map((i) => i?.closedAt).filter(Boolean);
+  }
+}
 // How many commits each repo has ever had (on its main branch), for the
 // spire. Also asked for separately.
 const TOTALS = `nodes{ name defaultBranchRef{ target{ ... on Commit{ history{ totalCount } } } } }`;
@@ -146,6 +158,9 @@ export async function fetchRaw(username, token, { includePrivate = true, private
     const m = totalsMap((await gh('https://api.github.com/graphql', token, { query: TOTALS_QUERY, variables: { login: username } })).data?.user?.repositories?.nodes);
     for (const r of repos) r.total_commits = m.get(r.name) ?? null;
   } catch { /* the spire then goes by the past year's commits */ }
+  try {
+    addExtras(repos, (await gh('https://api.github.com/graphql', token, { query: EXTRA_QUERY, variables: { login: username } })).data?.user?.repositories?.nodes);
+  } catch { /* optional */ }
   let last_year = null;
   try {
     const y = new Date().getUTCFullYear() - 1;
@@ -297,7 +312,7 @@ export function rawAsOf(raw, dayISO) {
     const days = Array.isArray(r.commit_days) ? r.commit_days.filter(([d]) => d <= dayISO) : r.commit_days;
     const last = Array.isArray(days) ? days.reduce((m, [d]) => (d > m ? d : m), '') : '';
     const pushed = by(r.pushed_at) ? r.pushed_at : last ? last + 'T12:00:00Z' : r.created_at || null;
-    return { ...r, commit_days: days, pushed_at: pushed, open_issues: 0, open_prs: 0, ci: null, total_commits: null,
+    return { ...r, commit_days: days, pushed_at: pushed, open_issues: 0, open_prs: 0, ci: null, total_commits: null, archived: false, closed_at: (r.closed_at || []).filter(by),
       last_release_at: by(r.last_release_at) ? r.last_release_at : null, last_starred_at: by(r.last_starred_at) ? r.last_starred_at : null };
   };
   const existed = (r) => !r.created_at || by(r.created_at);

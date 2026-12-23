@@ -170,6 +170,17 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Gold tower | Repos with 100 stars or more |
 | Version plate | Each repo's latest release tag; a NEW! banner hangs for a week after it |
 | Paper lanterns | The 3 days after a release |
+| City gate | Your username, or `"city_name"` in the config, in neon, with `"motto"` under it |
+| Medals on the gate | Best streak of the year from 7 days (silver at 30, gold at 100), 5 languages or more, 3 repos brought back after 60 quiet days, and a contribution in each of the past 12 months |
+| Birthday cake and confetti | `"birthday": "MM-DD"` in the config |
+| Records plaque | This year's best day, best 7 days and longest streak |
+| Walker's clothes | A woolly hat in winter and a cap in summer, or `"walker": { "shirt": "#7048e8", "hat": "cap" }` in the config (`cap`, `beanie` or `none`) |
+| Pinned repos | `"pin": ["repo-name"]` in the config: these always get a building |
+| Under the street | Weeks without a train: cables glow to repos committed to today, roots under repos older than a year, a server room under the biggest repo |
+| CLOSED sign | Archived repos |
+| Satellite dish (on a roof) | Repos with a website set on GitHub |
+| Painted ticks | Issues closed in the last 7 days (up to 5) |
+| Fire engine | A repo's checks are failing |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |

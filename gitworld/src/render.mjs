@@ -144,7 +144,9 @@ export function layoutCity(data) {
     ...(data.private_towers || []).map((p) => ({ key: 'priv:' + p.id, repo: { name: p.id, private: true, size_kb: p.size_kb, stars: p.stars, open_issues: p.open_issues, days_since_push: p.days_since_push, day_counts: p.day_counts, created_at: p.created_at, pushed_at: p.pushed_at, ci: p.ci ?? null, total_commits: p.total_commits ?? null } })),
   ];
   // Newest push first; ties go to the bigger repo, then a fixed order.
-  const shown = towers.sort((a, b) => pushedAt(b.repo) - pushedAt(a.repo) || repoScore(b.repo) - repoScore(a.repo) || hash('pick:' + a.key) - hash('pick:' + b.key)).slice(0, size)
+  // (repos on your "pin" list always get one)
+  const pins = new Set((data.pin || []).map((n) => String(n).toLowerCase())), pinned = (r) => (pins.has(String(r.name).toLowerCase()) ? 1 : 0);
+  const shown = towers.sort((a, b) => pinned(b.repo) - pinned(a.repo) || pushedAt(b.repo) - pushedAt(a.repo) || repoScore(b.repo) - repoScore(a.repo) || hash('pick:' + a.key) - hash('pick:' + b.key)).slice(0, size)
     // Left to right in the order you created the repos: oldest on the left,
     // newest on the right, so a new repo always appears at the right end.
     // (Repos without a known date go last, in a fixed order.)
@@ -1881,7 +1883,7 @@ const HELP = { get W() { return W; }, GY, streetSpot, lowSpot, claimBack, roofX,
 function drawPieces(t, ctx, layer) {
   let s = '';
   for (const p of [...PIECES].sort((a, b) => !!b.first - !!a.first)) {
-    if (p.layer !== layer || (['street', 'moving'].includes(layer) && !t.road)) continue;
+    if (p.layer !== layer || (['street', 'late', 'moving', 'under'].includes(layer) && !t.road)) continue;
     const q = p.when(ctx.data, ctx.city || []), out = q && p.draw(t, ctx, q, HELP);
     if (!out) continue;
     SCENE.pieces[p.id] = q;
@@ -2446,13 +2448,20 @@ export function lastPushed(city) {
   }
   return best;
 }
+// What the walker wears: "walker" in the config ({ "shirt": "#e03131", "hat":
+// "cap" | "beanie" | "none" }), or a hat for the season where you live.
+export function outfit(data) {
+  const w = data.walker || {}, m = +(data.today || '').slice(5, 7), india = /Kolkata|Calcutta/.test(data.timezone || '');
+  const season = [12, 1, 2].includes(m) ? 'beanie' : (india ? [4, 5, 6] : [6, 7, 8]).includes(m) ? 'cap' : 'none';
+  return { shirt: /^#[0-9a-f]{6}$/i.test(w.shirt || '') ? w.shirt : null, hat: ['cap', 'beanie', 'none'].includes(w.hat) ? w.hat : season };
+}
 function drawWalker(t, ctx) {
   if (!t.hero) return '';
-  const c = t.hero, back = mixHex(c, '#000000', 0.3), style = t.heroStyle;
+  const wear = outfit(ctx.data), c = (!t.crisp && wear.shirt) || t.hero, back = mixHex(c, '#000000', 0.3), style = t.heroStyle;
   // limbs swing from the hip and shoulder; knees bend as a leg goes back
   const joint = (origin, name, dir, inner) => E('g', { style: `transform-box:view-box;transform-origin:0.2px ${origin}px;animation:${name} .45s ease-in-out infinite alternate${dir ? '-reverse' : ''}` }, inner);
   const seg = (y1, y2, col, w) => E('line', { x1: 0.2, y1, x2: 0.2, y2, stroke: col, 'stroke-width': w, 'stroke-linecap': 'round' });
-  const shoe = mixHex(c, '#000000', 0.62), skin = style === 'astronaut' ? c : mixHex(c, '#000000', 0.12);
+  const shoe = mixHex(c, '#000000', 0.62), skin = style === 'astronaut' ? c : !t.crisp && wear.shirt ? '#c68642' : mixHex(c, '#000000', 0.12);
   const leg = (col, dir) => joint(212, 'leg', dir, seg(212, 216.3, col, 2.3) + joint(216.3, 'knee', dir, seg(216.3, 220, col, 2) +
     E('path', { d: 'M-0.6 220.3h2.9', stroke: shoe, 'stroke-width': 1.5, 'stroke-linecap': 'round' })));
   const arm = (col, dir) => joint(205, 'arm', dir, seg(205, 208.3, col, 1.6) +
@@ -2466,6 +2475,12 @@ function drawWalker(t, ctx) {
   else body += E('rect', { x: -0.3, y: 201.6, width: 1.4, height: 1.8, fill: skin }) + E('circle', { cx: 0.5, cy: 199.4, r: 2.9, fill: skin }) +
     E('path', { d: 'M-2.4 199.6a2.9 2.9 0 0 1 5.7 -0.8q-1.6 -0.9 -3.4 -0.4q-0.9 0.3 -1.2 1.6z', fill: shoe }) + // hair
     E('circle', { cx: 2.6, cy: 199.2, r: 0.35, fill: shoe }); // eye, looking where they walk
+  if (style !== 'astronaut') {
+    const hat = t.crisp ? shoe : wear.hat === 'cap' ? '#ffd43b' : '#e03131', trim = t.crisp ? c : mixHex(hat, '#ffffff', 0.45);
+    if (wear.hat === 'cap') body += E('path', { class: 'hat', d: 'M-2.6 198.4a3 3 0 0 1 5.8 -0.7l2.4 0.4q0.5 0.6 -0.4 0.8z', fill: hat });
+    if (wear.hat === 'beanie') body += E('path', { class: 'hat', d: 'M-2.7 198.6q0 -3.4 3.1 -3.5q3.1 0.1 3.1 3.5z', fill: hat }) + E('path', { d: 'M-2.8 198.7h6.4', stroke: trim, 'stroke-width': 1.1, 'stroke-linecap': 'round' }) + E('circle', { cx: 0.4, cy: 194.8, r: 1, fill: trim }) +
+      E('path', { d: 'M-1.9 203h4.2M-1.2 203.2l-0.6 3.4', stroke: hat, 'stroke-width': 1.4, 'stroke-linecap': 'round' }); // and a scarf
+  }
   if (style === 'umbrella') body += E('line', { x1: 2.4, y1: 192, x2: 2.4, y2: 207, stroke: '#ff4fd8', 'stroke-width': 0.9 }) + E('path', { d: 'M-7.6 193q10-12 20 0z', fill: '#ff4fd8' });
   // A street dog trots behind you while your streak lasts (2 days or more).
   let dog = '';
@@ -2904,6 +2919,8 @@ function draw(themeIn, data) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
     p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawPieces(t, ctx, 'street'), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawBusStop(t, ctx), drawBins(t, ctx), drawParcels(t, ctx), drawCricket(t, ctx), drawMonument(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawPieces(t, ctx, 'moving'), drawCyclists(t, ctx), drawCars(t, ctx));
   }
+  if (t.road && !p.some((q) => typeof q === 'string' && q.includes('class="subway"'))) p.push(drawPieces(t, ctx, 'under'));
+  if (t.road) p.push(drawPieces(t, ctx, 'late'));
   p.push(layer('front'), drawDrizzle(t, ctx));
   p.push(yearEndFireworks(t, ctx), BANNER_SLOT); // street banners go in once the signs are placed
   p.push(SIGN_LEGS); // legs of boards standing above a name sign, behind it
