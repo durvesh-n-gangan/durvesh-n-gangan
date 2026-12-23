@@ -116,10 +116,70 @@
       "name": "lunar-base",
       "label": "Lunar base",
       "mode": "dark"
+    },
+    {
+      "name": "blueprint",
+      "label": "Blueprint",
+      "mode": "dark"
+    },
+    {
+      "name": "chalkboard",
+      "label": "Chalkboard",
+      "mode": "dark"
+    },
+    {
+      "name": "paper-cutout",
+      "label": "Paper cut-out",
+      "mode": "light"
+    },
+    {
+      "name": "comic",
+      "label": "Comic book",
+      "mode": "light"
+    },
+    {
+      "name": "monsoon",
+      "label": "Mumbai monsoon",
+      "mode": "dark"
+    },
+    {
+      "name": "candy-town",
+      "label": "Candy town",
+      "mode": "light"
+    },
+    {
+      "name": "snow-globe",
+      "label": "Snow globe",
+      "mode": "light"
+    },
+    {
+      "name": "solarpunk",
+      "label": "Solarpunk",
+      "mode": "light"
+    },
+    {
+      "name": "rajasthan",
+      "label": "Rajasthan fort",
+      "mode": "light"
+    },
+    {
+      "name": "himalaya",
+      "label": "Himalayan village",
+      "mode": "light"
+    },
+    {
+      "name": "medieval",
+      "label": "Medieval kingdom",
+      "mode": "dark"
+    },
+    {
+      "name": "pirate-port",
+      "label": "Pirate port",
+      "mode": "dark"
     }
   ],
   "state": {
-    "contributions": 243,
+    "contributions": 244,
     "streak": 1,
     "lamps": 3,
     "awake": true,

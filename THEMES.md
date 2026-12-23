@@ -135,3 +135,75 @@ Live right now: **winter-night** for dark mode, **winter-night** for light mode 
 `"theme": "lunar-base"`
 
 <img src="./assets/gitworld/themes/lunar-base.svg" alt="Lunar base GitWorld city" width="100%">
+
+### Blueprint
+
+`"theme": "blueprint"`
+
+<img src="./assets/gitworld/themes/blueprint.svg" alt="Blueprint GitWorld city" width="100%">
+
+### Chalkboard
+
+`"theme": "chalkboard"`
+
+<img src="./assets/gitworld/themes/chalkboard.svg" alt="Chalkboard GitWorld city" width="100%">
+
+### Paper cut-out
+
+`"theme": "paper-cutout"`
+
+<img src="./assets/gitworld/themes/paper-cutout.svg" alt="Paper cut-out GitWorld city" width="100%">
+
+### Comic book
+
+`"theme": "comic"`
+
+<img src="./assets/gitworld/themes/comic.svg" alt="Comic book GitWorld city" width="100%">
+
+### Mumbai monsoon
+
+`"theme": "monsoon"`
+
+<img src="./assets/gitworld/themes/monsoon.svg" alt="Mumbai monsoon GitWorld city" width="100%">
+
+### Candy town
+
+`"theme": "candy-town"`
+
+<img src="./assets/gitworld/themes/candy-town.svg" alt="Candy town GitWorld city" width="100%">
+
+### Snow globe
+
+`"theme": "snow-globe"`
+
+<img src="./assets/gitworld/themes/snow-globe.svg" alt="Snow globe GitWorld city" width="100%">
+
+### Solarpunk
+
+`"theme": "solarpunk"`
+
+<img src="./assets/gitworld/themes/solarpunk.svg" alt="Solarpunk GitWorld city" width="100%">
+
+### Rajasthan fort
+
+`"theme": "rajasthan"`
+
+<img src="./assets/gitworld/themes/rajasthan.svg" alt="Rajasthan fort GitWorld city" width="100%">
+
+### Himalayan village
+
+`"theme": "himalaya"`
+
+<img src="./assets/gitworld/themes/himalaya.svg" alt="Himalayan village GitWorld city" width="100%">
+
+### Medieval kingdom
+
+`"theme": "medieval"`
+
+<img src="./assets/gitworld/themes/medieval.svg" alt="Medieval kingdom GitWorld city" width="100%">
+
+### Pirate port
+
+`"theme": "pirate-port"`
+
+<img src="./assets/gitworld/themes/pirate-port.svg" alt="Pirate port GitWorld city" width="100%">
