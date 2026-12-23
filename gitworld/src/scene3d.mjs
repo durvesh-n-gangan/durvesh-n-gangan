@@ -188,7 +188,7 @@ export function scene(map, theme, { fills = [], today, week = 0 } = {}) {
     sky: t.sky, orb: sun ? { c: rgb(sun.color || '#ffd966'), r: 34, glow: 0.4 } : moon ? { c: rgb(moon.color || '#f4f1e4'), r: 26, glow: 0.22 } : null,
     stars: !night ? null : t.skyStars || t.stars ? rgb(t.skyStars || t.stars) : [0.92, 0.95, 1],
     fall: feature(t, 'snowfall') ? { kind: 'snow', c: rgb(feature(t, 'snowfall').color || '#ffffff') } : feature(t, 'rain') ? { kind: 'rain', c: rgb(feature(t, 'rain').color || '#bcd4e6') } : null,
-    sign: { bg: t.pill.bg, fg: t.pill.fg },
+    sign: { bg: t.pill.bg, fg: t.pill.fg }, ground: { base, road, path, kerb, dash },
   };
 }
 

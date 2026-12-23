@@ -112,7 +112,7 @@
   @keyframes pick { 50% { box-shadow: 0 0 0 5px rgba(88, 166, 255, 0.35); } }
   @media (prefers-reduced-motion: reduce) { .hot .sel { animation: none; } }
   .tlLabel { min-width: 84px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-  @media (max-width: 600px) { .tl { flex-wrap: wrap; } .film-go { flex: 1 0 100%; padding: 8px 12px; } .anyone label { width: 100%; } .anyone input { flex: 1; min-width: 150px; } .tlLabel { min-width: 0; } .find label { flex: 1; min-width: 150px; } .find input { width: 100%; max-width: none; } .found:empty { flex: 0 0 0; } .keys { display: none; } .card { flex-basis: 150px; } .search { margin-left: 0; width: 100%; } .search input { width: 100%; max-width: none; } }
+  @media (max-width: 600px) { .tl { flex-wrap: wrap; } .film-go { flex: 1 0 auto; padding: 8px 12px; } .anyone label { width: 100%; } .anyone input { flex: 1; min-width: 150px; } .tlLabel { min-width: 0; } .find label { flex: 1; min-width: 150px; } .find input { width: 100%; max-width: none; } .found:empty { flex: 0 0 0; } .keys { display: none; } .card { flex-basis: 150px; } .search { margin-left: 0; width: 100%; } .search input { width: 100%; max-width: none; } }
 </style>
 <link rel="stylesheet" href="gitworld/page/extras.css">
 </head>
@@ -142,6 +142,7 @@
   </form>
   <div class="tl" id="tlRow" hidden>
     <button class="play film-go" id="film" hidden></button>
+    <button class="play film-go" id="walk" data-t hidden>Walk my street</button>
     <button class="play" id="play" data-t>▶ Replay the year</button>
     <input type="range" id="tl" min="0" max="12" value="12" step="1" aria-label="Month to show">
     <span class="tlLabel" id="tlLabel" data-t>Now</span>
@@ -355,6 +356,10 @@
       return d <= 0 ? T('today') : d === 1 ? T('yesterday') : d < 45 ? T('{n} days ago', { n: d }) : d < 600 ? T('{n} months ago', { n: Math.round(d / 30) }) : T('{n} years ago', { n: Math.round(d / 365) });
     };
     const line = (text, cls) => { const e = document.createElement('div'); if (cls) e.className = cls; e.textContent = text; return e; };
+    // The lines on a building's card.
+    const facts = (b) => b.private ? [T('Its details stay private.')] : [[b.language, b.stars === 1 ? T('1 star') : T('{n} stars', { n: b.stars || 0 })].filter(Boolean).join(' · '),
+      b.pushed && T('Last push {when}', { when: ago(b.pushed) }), b.issues && (b.issues === 1 ? T('1 open issue') : T('{n} open issues', { n: b.issues })),
+      b.ci && T({ pass: 'Checks passing', fail: 'Checks failing', running: 'Checks running' }[b.ci])].filter(Boolean);
     function tipFor(b, el) {
       const tip = $('tip');
       if (tools && tools.quiet) return; // a game is on: no hints
@@ -364,11 +369,7 @@
         tip.firstChild.style.fontWeight = 600;
       } else {
         const name = document.createElement('b'); name.textContent = b.profile ? T('{name} (this profile)', b) : b.name; tip.append(name);
-        const bits = [b.language, b.stars === 1 ? T('1 star') : T('{n} stars', { n: b.stars || 0 })].filter(Boolean).join(' · ');
-        tip.append(line(bits, 'm'));
-        if (b.pushed) tip.append(line(T('Last push {when}', { when: ago(b.pushed) }), 'm'));
-        if (b.issues) tip.append(line(b.issues === 1 ? T('1 open issue') : T('{n} open issues', { n: b.issues }), 'm'));
-        if (b.ci) tip.append(line(T({ pass: 'Checks passing', fail: 'Checks failing', running: 'Checks running' }[b.ci]), 'm'));
+        for (const f of facts(b)) tip.append(line(f, 'm'));
         tip.append(line(T('Click for details'), 'go'));
       }
       tip.hidden = false;
@@ -424,7 +425,8 @@
     let three = null, asking = 0;
     const touch = matchMedia('(hover: none)').matches;
     function hint() {
-      $('hint').textContent = three ? (touch ? T('Swipe sideways to turn the city, pinch to zoom, tap a building for its details.') : T('Drag to turn the city, click a building for its details. The buttons on the picture zoom.'))
+      const low = three && three.walking();
+      $('hint').textContent = low ? (touch ? T('Swipe sideways to look around, tap a building for its details. ‹ and › go to the next building.') : T('Drag to look around, click a building for its details. ‹ and › go to the next building.')) : three ? (touch ? T('Swipe sideways to turn the city, pinch to zoom, tap a building for its details.') : T('Drag to turn the city, click a building for its details. The buttons on the picture zoom.'))
         : (touch ? T('Tap a building with a name to see its details.') : T('Click a building with a name to see its details.')) + (window.WebGLRenderingContext && window.GitWorldTools ? ' ' + T('Press 3D to see the city from every side.') : '');
     }
     const map3d = () => {
@@ -439,21 +441,22 @@
       return [sky && current === sky.theme ? atPhase(t, info.phase) : t, wallColours(svg, map)];
     }
     async function dress3d() { const mine = ++asking; try { const look = await look3d(map3d()); if (three && mine === asking) three.setTheme(...look); } catch {} }
-    async function open3d(focus) {
+    async function open3d(focus, walk) {
+      if (three && walk && city) three.walk(selected);
       if (three || !city) return;
       const mine = ++asking, map = map3d(), was = current + narrow.matches, said3 = (s) => { $('status').className = 'status err'; $('status').textContent = s; };
       try {
         if (!$('when').hidden) backToNow();
         const [{ open3d: start }, look] = await Promise.all([import('./gitworld/page/city3d.js'), look3d(map)]);
         if (three || mine !== asking) return;
-        if (was !== current + narrow.matches) { open3d(focus); return; } // the theme or the width changed meanwhile
-        three = start({ stage: document.querySelector('.stage'), map, theme: look[0], fills: look[1], today: city.date, week: city.week, T, href: (b) => b.url, tip: tipFor, untip: () => { $('tip').hidden = true; },
+        if (was !== current + narrow.matches) { open3d(focus, walk); return; } // the theme or the width changed meanwhile
+        three = start({ stage: document.querySelector('.stage'), map, theme: look[0], fills: look[1], today: city.date, week: city.week, T, href: (b) => b.url, facts, onWalk: () => { hint(); updateHash(); }, tip: tipFor, untip: () => { $('tip').hidden = true; },
           still: () => document.documentElement.classList.contains('hc') || matchMedia('(prefers-reduced-motion: reduce)').matches,
           pick: (b, el) => (tools && tools.onPick ? tools.onPick(b, el) : window.open(b.url, '_blank', 'noopener')),
           onClose: (inside) => { three = null; $('hot').hidden = !$('when').hidden; hint(); hideTip(); updateHash(); if (inside && tools && tools.button3d) tools.button3d.focus({ preventScroll: true }); } });
         if (!three) { said3(T("This browser can't show the city in 3D.")); return; }
         $('hot').hidden = true; $('tip').hidden = true; hint(); updateHash();
-        if (selected) three.select(selected);
+        if (walk) three.walk(typeof walk === 'string' ? walk : selected); else if (selected) three.select(selected);
         if (focus) three.focus();
       } catch (e) { console.error(e); said3(T("The 3D city didn't load. Try refreshing.")); }
     }
@@ -483,7 +486,7 @@
       const p = new URLSearchParams();
       if (current !== owner) p.set('theme', current);
       if (selected) p.set('repo', selected);
-      if (three) p.set('view', '3d');
+      if (three) p.set('view', three.walking() ? 'walk' : '3d');
       const h = p.toString();
       if (!document.documentElement.classList.contains('filming')) history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); // the film has its own address
     }
@@ -572,8 +575,10 @@
       ready = true;
       if (want.get('repo')) { $('find').value = want.get('repo'); find(want.get('repo')); } else updateHash();
       // Turning a phone or resizing the window swaps the version.
-      narrow.addEventListener('change', () => { const again = !!three; if (three) three.close(); hideTip(); hotspots(); show(current, true); if (again) open3d(); });
-      if (want.get('view') === '3d') open3d();
+      narrow.addEventListener('change', () => { const again = !!three, low = again && three.walking(); if (three) three.close(); hideTip(); hotspots(); show(current, true); if (again) open3d(false, low); });
+      if (/^(3d|walk)$/.test(want.get('view'))) open3d(false, want.get('view') === 'walk');
+      $('walk').hidden = !window.WebGLRenderingContext || !city.buildings.length;
+      $('walk').onclick = () => { if (tools.toFlat) tools.toFlat(); open3d(true, true); document.querySelector('.stage').scrollIntoView({ block: 'nearest', behavior: 'auto' }); };
       if (frames().length) {
         $('tl').max = frames().length; $('tl').value = frames().length;
         $('tlRow').hidden = false;

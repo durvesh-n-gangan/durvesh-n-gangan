@@ -223,6 +223,7 @@ window.GitWorldTools = (api) => {
       api.film = rolling;
     } catch (e) { console.error(e); rolling = null; $('status').className = 'status err'; $('status').textContent = T("The film didn't load. Try refreshing."); }
   }
+  api.toFlat = () => { shut(); closeDrawer(); api.toNow(); zoomAt(1); }; // before the walk: no game, drawer or old month
   if (city.film) {
     const go = $('film'); go.textContent = city.film.year ? T('▶ Watch my {year}', { year: city.film.year }) : T('▶ Watch my last 12 months');
     go.onclick = watch; go.hidden = false;

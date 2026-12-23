@@ -7,6 +7,7 @@ import { atPhase, PHASES } from './src/daynight.mjs';
 import { render, PHONE } from './src/render.mjs';
 import { cityMap } from './src/summary.mjs';
 import { scene, wallColours, rgb, STREET } from './src/scene3d.mjs';
+import { WALK, lens, onto, look, setOut, stand, stopAt, facing, shopSign, beyond } from './src/walk3d.mjs';
 
 let fails = 0, n = 0;
 const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
@@ -82,11 +83,39 @@ bad(!(pub(0) > pub(20) && pub(20) > pub(300)), `3D: fresher is not brighter (${p
 // ---- The walls take the flat picture's own colours
 for (const t of THEMES.slice(0, 6)) { const f = wallColours(render(t, data), wide); bad(f.some((c) => !c || rgb(c).some(Number.isNaN)), `3D ${t.name}: ${f.filter((c) => !c).length} walls not found in the flat picture`); }
 
+// ---- The walk: you can get to every building and read its name there
+bad(WALK.z < STREET.far + 9, 'walk: you walk on the road');
+let stops = 0;
+for (const m of [wide, small]) for (const aspect of [2, 1.5, 0.95, 0.7]) {
+  const s = scene(m, THEMES[0], { today, week: 20 }), turn = setOut(aspect), at = `walk ${m.width} ${aspect}`, xs = s.towers.map((t) => stopAt(t, turn));
+  bad(xs.some((x, i) => i && x <= xs[i - 1]), `${at}: the stops are out of order`);
+  s.towers.forEach((t, i) => {
+    stops++; bad(facing(s.towers, xs[i], turn) !== i, `${at}: stop ${i} faces building ${facing(s.towers, xs[i], turn)}`);
+    const sign = shopSign(t), [x, y, far] = onto(lens(stand(xs[i], turn), aspect).m, sign);
+    bad(!(far > 4 && Math.abs(x) < 0.45 && y < 0.1 && y > -0.75), `${at}: the sign of building ${i} is at ${x.toFixed(2)}, ${y.toFixed(2)}`);
+    bad(sign[1] < 11.6 || sign[1] > 15.5 || sign[2] < t.box[5] + 5.5, `${at}: a sign hangs in the awning or the windows`);
+  });
+}
+// whichever way you look: never upside down, under the ground or turned round
+for (const yaw of [-9, -1.25, 0, 1.25, 9]) for (const pitch of [-9, -0.3, 0.12, 9]) { const p = stand(0, { ...look({ yaw, pitch, fov: 9 }) }), v = lens(p, 1.4); bad(v.u[1] <= 0 || v.eye[1] < 5 || [...v.m].some((q) => !Number.isFinite(q)) || Math.abs(p.yaw) > 1.25, `walk: a wrong view at ${yaw}, ${pitch}`); }
+// the ground that goes on past the city never lies over the street itself
+for (const t of looks) {
+  const s = scene(wide, t, { today }), v = beyond(s); let over = false;
+  for (let i = 0; i < v.length; i += 30) { const mx = (v[i] + v[i + 10] + v[i + 20]) / 3, mz = (v[i + 2] + v[i + 12] + v[i + 22]) / 3; if (Math.abs(mx) < s.wide && mz > STREET.back && mz < STREET.far) over = true; }
+  // every spot beside the city has ground at the very bottom, or the sky shows through
+  for (const z of [STREET.path, STREET.road - 0.7, STREET.far + 0.7, STREET.front - 1]) {
+    let under = false;
+    for (let i = 0; i < v.length; i += 60) { const xs = [0, 10, 20, 30, 40, 50].map((k) => v[i + k]), zs = [2, 12, 22, 32, 42, 52].map((k) => v[i + k]); if (v[i + 1] === 0 && Math.max(...xs) > s.wide + 99 && Math.min(...xs) < s.wide + 99 && Math.min(...zs) < z && Math.max(...zs) > z) under = true; }
+    bad(!under, `walk ${t.name}: no ground under the street at ${z}`);
+  }
+  bad(over || !v.length || v.length % 30 || v.some((x) => !Number.isFinite(x)), `walk ${t.name}: the ground is broken or covers the street`);
+}
+
 // ---- The page part: from this repo alone, and names go in as plain text
-const view = readFileSync(new URL('./page/city3d.js', import.meta.url), 'utf8'), shapes = readFileSync(new URL('./src/scene3d.mjs', import.meta.url), 'utf8');
+const view = readFileSync(new URL('./page/city3d.js', import.meta.url), 'utf8'), shapes = readFileSync(new URL('./src/scene3d.mjs', import.meta.url), 'utf8') + readFileSync(new URL('./src/walk3d.mjs', import.meta.url), 'utf8');
 bad(/https?:\/\//.test(view + shapes), '3D: it loads something from elsewhere');
 bad(/\b(document|window|location|process)\b\./.test(shapes), '3D: scene3d.mjs touches the page');
 bad(/innerHTML|insertAdjacentHTML/.test(view), '3D: names must go in as text');
 
-console.log(`3D city checked: ${n} streets, ${s0.solid.length / 10} points`);
+console.log(`3D city checked: ${n} streets, ${s0.solid.length / 10} points, ${stops} stops on the walk`);
 if (fails) process.exitCode = 1;

@@ -132,20 +132,23 @@ function spots(small) {
 // ---- The same city in 3D (city3d.js), once someone asks for it.
 let three = null, want3d = false, lastSvg = '', asking = 0;
 const touch = matchMedia('(hover: none)').matches;
-const hint = () => { $('hint').textContent = !three ? '' : touch ? T('Swipe sideways to turn the city, pinch to zoom, tap a building for its details.') : T('Drag to turn the city, click a building to open it on GitHub. The buttons on the picture zoom.'); };
+const hint = () => { $('hint').textContent = !three ? '' : three.walking() ? (touch ? T('Swipe sideways to look around, tap a building for its details. ‹ and › go to the next building.') : T('Drag to look around, click a building to open it on GitHub. ‹ and › go to the next building.')) : touch ? T('Swipe sideways to turn the city, pinch to zoom, tap a building for its details.') : T('Drag to turn the city, click a building to open it on GitHub. The buttons on the picture zoom.'); };
 $('to3d').hidden = !window.WebGLRenderingContext;
-function leave3d() { asking++; if (three) { const keep = want3d; three.close(); want3d = keep; } }
+let place; // the building you stood at, when the page turns from wide to narrow
+function leave3d() { asking++; if (three) { const keep = want3d; place = three.walking(); three.close(); want3d = keep; } }
 async function open3d(focus) {
-  const mine = ++asking; want3d = true;
+  const mine = ++asking; want3d = want3d || '3d'; // '3d' from above, 'walk' on the street
   try {
     const { open3d: start } = await import('./city3d.js');
     if (mine !== asking || three || !now) return;
     const { map } = now; now.map3 = { width: narrow.matches ? map.phone.width : 900, buildings: narrow.matches ? map.phone.buildings : map.buildings, street: map.street };
-    three = start({ stage: $('stage'), map: now.map3, theme: look(), fills: wallColours(lastSvg, now.map3), today: map.date, week: map.week, T, href: address, tip: card, untip: noCard,
+    three = start({ stage: $('stage'), map: now.map3, theme: look(), fills: wallColours(lastSvg, now.map3), today: map.date, week: map.week, T, href: address, facts: factsOf, onWalk: (on) => { want3d = on ? 'walk' : '3d'; hint(); hash(); }, tip: card, untip: noCard,
       still: () => calm || matchMedia('(prefers-reduced-motion: reduce)').matches,
       onClose: (inside) => { three = null; want3d = false; $('hot').hidden = false; hint(); hash(); if (inside) $('to3d').focus({ preventScroll: true }); } });
     if (!three) { want3d = false; say(T("This browser can't show the city in 3D."), true); return; }
     $('hot').hidden = true; noCard(); hint(); hash();
+    if (want3d === 'walk') three.walk(typeof place === 'string' ? place : undefined);
+    place = null;
     if (focus) three.focus();
   } catch (e) { console.error(e); want3d = false; say(T("The 3D city didn't load. Try refreshing."), true); }
 }
@@ -192,13 +195,13 @@ async function copy(b, text, done) { try { await navigator.clipboard.writeText(t
 function hash() {
   const p = new URLSearchParams({ user: now.data.username });
   if (picked) p.set('theme', picked);
-  if (want3d) p.set('view', '3d');
+  if (want3d) p.set('view', want3d);
   history.replaceState(null, '', '#' + p);
 }
 function open() {
   const p = new URLSearchParams(location.hash.slice(1));
   picked = THEMES.some((t) => t.name === p.get('theme')) ? p.get('theme') : null;
-  want3d = p.get('view') === '3d';
+  want3d = /^(3d|walk)$/.test(p.get('view')) && p.get('view');
   if (p.get('user')) visit(p.get('user')); else $('user').focus();
 }
 const step = (d) => { const i = THEMES.findIndex((t) => t.name === themeName()); picked = THEMES[(i + d + THEMES.length) % THEMES.length].name; paint(); };
