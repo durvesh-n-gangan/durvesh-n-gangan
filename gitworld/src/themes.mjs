@@ -3,6 +3,8 @@
 //
 // backdrop: '<name>' paints gitworld/art/<name>.jpg behind the city.
 // rich: false keeps it flat.
+// dwin: 'wall' shades unlit windows from each wall's own colour.
+// outline: '<colour>' draws a line round every tower (for drawn styles).
 // events: { tram: false } switches a big moment off (tram, subway, kaiju, dragon, rocket).
 // Label placeholders: {user} {contributions} {streak} {repos} {stars}
 // {followers} {issues} {prs} {week} {lang} {year} {month} {last}
@@ -218,6 +220,128 @@ export const THEMES = [
     ground: { type: 'lunar' },
     features: ['earth', ['signs', { colors: ['#cfe8ff', '#ffffff', '#a9d8ff'], bg: '#000002' }]],
     pill: { bg: '#000002', fg: '#cfe8ff' }, right: '{repos} modules online',
+  },
+
+  // ------------------------------------------------------------ drawn styles
+  {
+    name: 'blueprint', label: 'Blueprint', mode: 'dark', backdrop: 'blueprint',
+    sky: ['#0a3476', '#0c3c84', '#0f4796'], far: '#0d3f8a',
+    warm: ['#5f94e0', '#cfe2ff'],
+    buildings: ['#0c3a80', '#0d3f8a', '#0e4493'], outline: '#dbe9ff', win: ['#ffffff', '#cfe2ff'], lit: 0.4, dwin: '#1a56aa',
+    roof: '#cfe2ff', antenna: '#cfe2ff', beacon: '#ff8a80', hero: '#ffffff', monster: '#9cc4ff', lane: '#dbe9ff', lamp: '#ffe08a', lampPole: '#cfe2ff', crane: '#ffd166',
+    ground: { type: 'road', base: '#0d3f8a', road: '#0a3170', edge: '#dbe9ff' },
+    features: [['signs', { colors: ['#ffffff', '#cfe2ff', '#ffe08a'], bg: '#0a3170' }]],
+    pill: { bg: '#0a3170', fg: '#dbe9ff' }, right: 'drawing no. {contributions} · scale 1 repo = 1 tower',
+  },
+  {
+    name: 'chalkboard', label: 'Chalkboard', mode: 'dark', backdrop: 'chalkboard',
+    sky: ['#22352f', '#273d35', '#2b4239'], far: '#2f473e',
+    warm: ['#7d9a8c', '#ffe08a'],
+    buildings: ['#30483f', '#354f45', '#2c433a'], outline: '#e9f1ec', win: ['#ffe08a', '#ffffff', '#9fd8ff'], lit: 0.4, dwin: '#3e5a4f',
+    roof: '#e9f1ec', antenna: '#e9f1ec', beacon: '#ff9ea0', hero: '#ffe08a', monster: '#ff9ea0', lane: '#e9f1ec', lamp: '#ffe08a', lampPole: '#c8d5ce', crane: '#ffe08a',
+    ground: { type: 'road', base: '#3a554a', road: '#263a33', edge: '#e9f1ec' },
+    features: [['signs', { colors: ['#ffe08a', '#ffffff', '#9fd8ff', '#ffb3c6'], bg: '#1c2c27' }]],
+    pill: { bg: '#1c2c27', fg: '#e9f1ec' }, right: 'homework: {week} contributions this week',
+  },
+  {
+    name: 'paper-cutout', label: 'Paper cut-out', mode: 'light', backdrop: 'paper-cutout',
+    sky: ['#f7e3c8', '#fbeedb'], far: '#e9b9a0',
+    buildings: ['#d96c5f', '#e8a14b', '#4f8f86', '#c9577a', '#5b7db1', '#8c6bb1'], win: ['#fff6e3', '#ffe9b8'], lit: 0.5, dwin: 'wall',
+    levels: ['#ffe9b8', '#ffe27a', '#ffd23f', '#fffdf5'],
+    antenna: '#6b4f3a', beacon: '#d62828', hero: '#5b3a29', monster: '#c9577a',
+    ground: { type: 'road', base: '#9cc5a1', road: '#8b8378', edge: '#7fae87' },
+    features: [['sun', { x: 230, y: 56, r: 17, color: '#ffbf47', glow: 0.2 }], ['signs', { colors: ['#8c3b2e', '#2f6b62', '#4a4a8a'], bg: '#fff8ea', issue: '#c0392b' }]],
+    pill: { bg: '#fff8ea', fg: '#5b3a29' }, right: '{repos} repos, cut from paper',
+  },
+  {
+    name: 'comic', label: 'Comic book', mode: 'light', backdrop: 'comic',
+    sky: ['#4fc3f7', '#8fdcff', '#fff3b0'], far: '#5c6bc0',
+    buildings: ['#ffd54f', '#ff8a65', '#4db6ac', '#ba68c8', '#64b5f6'], outline: '#101820', win: ['#ffffff', '#fff59d'], lit: 0.5, dwin: 'wall',
+    levels: ['#fffde7', '#fff176', '#ffea00', '#ff3d00'],
+    roof: '#101820', antenna: '#101820', beacon: '#e53935', hero: '#101820', monster: '#43a047', lampPole: '#101820',
+    ground: { type: 'road', base: '#aed581', road: '#78909c', edge: '#101820' },
+    features: [['sun', { x: 130, y: 58, r: 18, color: '#ffeb3b', glow: 0.25 }], ['signs', { colors: ['#b71c1c', '#0d47a1', '#4a148c'], bg: '#fffde7', issue: '#c62828' }]],
+    pill: { bg: '#fffde7', fg: '#101820' }, right: 'issue #{contributions} · POW!',
+  },
+
+  // ------------------------------------------------------------ playful places
+  {
+    name: 'monsoon', label: 'Mumbai monsoon', mode: 'dark', backdrop: 'monsoon',
+    sky: ['#1d2b36', '#273a45', '#30454f', '#3d565c'], far: '#2a3d47',
+    buildings: ['#2b3f4a', '#334a55', '#3b5561'], win: ['#ffd27a', '#ffe9b0', '#ffb86b'], lit: 0.45, dwin: '#22343e', beacon: '#ff7b72',
+    hero: '#ffd27a', heroStyle: 'umbrella', monster: '#7fc8a9', lane: '#d5e0e0',
+    ground: { type: 'reflect', base: '#17242c', opacity: 0.45, shimmer: true },
+    features: [['lightning', { x: 700 }], ['signs', { colors: ['#ffd27a', '#9fe0d0', '#ffe9b0'], bg: '#14202a' }], ['rain', { color: '#c4dbe2', count: 120, opacity: 0.32, splash: '#dbecef' }]],
+    rickshaws: true, pill: { bg: '#14202a', fg: '#cfe6e6' }, right: 'mumbai monsoon · {week} contributions this week',
+  },
+  {
+    name: 'candy-town', label: 'Candy town', mode: 'light', backdrop: 'candy-town',
+    sky: ['#ffb3d9', '#ffd6ea', '#fff0f7'], far: '#ffc2dd',
+    buildings: ['#ff8fab', '#a0c4ff', '#ffd6a5', '#caffbf', '#d0b3ff'], win: ['#ffffff', '#fff3b0'], lit: 0.55, dwin: 'wall',
+    levels: ['#ff5c8a', '#e8447a', '#b5179e', '#7209b7'],
+    roof: '#ffffff', antenna: '#c9184a', beacon: '#ff006e', hero: '#7a1f4f', monster: '#7c5cff', lampPole: '#c9184a',
+    ground: { type: 'road', base: '#c9f2df', road: '#b98a6a', edge: '#ff8fab' },
+    features: [['sun', { x: 110, y: 52, r: 16, color: '#fff3b0', glow: 0.3 }], ['signs', { colors: ['#c9184a', '#6a1b9a', '#00695c'], bg: '#ffffff', issue: '#c9184a' }]],
+    pill: { bg: '#ffffff', fg: '#a4133c' }, right: '{week} sweets this week',
+  },
+  {
+    name: 'snow-globe', label: 'Snow globe', mode: 'light', backdrop: 'snow-globe',
+    sky: ['#7fb8e8', '#b9dcf5', '#e8f5ff'], far: '#a9cbe4',
+    buildings: ['#c1504a', '#4a7c74', '#d9a15b', '#5a78a8'], win: ['#fff1c1', '#ffe08a'], lit: 0.55, dwin: 'wall',
+    levels: ['#ffe9c0', '#ffe08a', '#ffd23f', '#fffdf5'],
+    roof: '#ffffff', antenna: '#5b4636', beacon: '#d62828', hero: '#7a2e2e', monster: '#4a7c74',
+    ground: { type: 'road', base: '#ffffff', road: '#a9bccd', edge: '#dcecf7' },
+    features: ['snowCaps', 'chimneySmoke', ['snowfall', { count: 90 }], ['signs', { colors: ['#a4302a', '#2f5f58', '#3a5788'], bg: '#ffffff', issue: '#c0392b' }]],
+    pill: { bg: '#4a2c20', fg: '#ffe9d6' }, right: 'shake gently · {streak}d streak',
+  },
+  {
+    name: 'solarpunk', label: 'Solarpunk', mode: 'light', backdrop: 'solarpunk',
+    sky: ['#7ed0e8', '#c4ecdf', '#fdf3c4'], far: '#a6d8b4',
+    buildings: ['#f3efe0', '#dfeee0', '#cfe6df', '#efe3c8'], win: ['#7cc6c0', '#a9dcd2'], lit: 0.5, dwin: '#c3d3c6', topDome: '#59b98a',
+    levels: ['#ffd36b', '#ffb938', '#ff9b1f', '#f3722c'],
+    roof: '#4fa870', antenna: '#5c7a68', beacon: '#f3722c', hero: '#24523f', monster: '#4fa870',
+    ground: { type: 'road', base: '#8fcf8f', road: '#a59d8b', edge: '#5fae6d' },
+    features: [['sun', { x: 520, y: 52, r: 18, color: '#ffd23f', glow: 0.35 }], ['trees', { trunk: '#6b4a2b', canopy: ['#4fa870', '#7cc48f', '#2f8f5b'], spacing: 110 }], ['birds', { color: '#24523f', y: 84 }], ['signs', { colors: ['#1f6b4a', '#8a4b08', '#1d5f7a'], bg: '#fffdf0', issue: '#c0392b' }]],
+    pill: { bg: '#fffdf0', fg: '#1f5a40' }, right: 'grown from {contributions} contributions',
+  },
+
+  // ------------------------------------------------------------ places and times
+  {
+    name: 'rajasthan', label: 'Rajasthan fort', mode: 'light', backdrop: 'rajasthan',
+    sky: ['#f6a25c', '#fbc583', '#ffe7bd'], far: '#e0905a',
+    buildings: ['#e8b98a', '#dca06c', '#eec79c', '#d88f6a'], win: ['#7a2f3a', '#1f6f78'], lit: 0.5, dwin: '#c08354',
+    smallRoof: 'dome', domeColor: '#c0504d', topDome: '#c0504d', antenna: '#7a3b20', beacon: '#c1121f', hero: '#7a1f2b', monster: '#1f6f78', lampPole: '#7a3b20',
+    ground: { type: 'road', base: '#dba468', road: '#a9825e', edge: '#c1794a' },
+    features: [['sun', { x: 560, y: 64, r: 24, color: '#fff1c9', glow: 0.3 }], ['birds', { color: '#7a3b20', y: 90 }], ['signs', { colors: ['#8a1c2b', '#155e63', '#6b3410'], bg: '#fff3da', issue: '#b3261e' }]],
+    rickshaws: true, pill: { bg: '#fff3da', fg: '#7a1f2b' }, right: 'padharo · {repos} repos in the fort',
+  },
+  {
+    name: 'himalaya', label: 'Himalayan village', mode: 'light', backdrop: 'himalaya',
+    sky: ['#3f8fd6', '#8cc4ee', '#dff0fb'], far: '#8fa9c2',
+    buildings: ['#f4efe6', '#e6ddcf', '#d9cbb8', '#efe4d2'], win: ['#8a3b2a', '#2b6cb0'], lit: 0.45, dwin: '#c9bba6',
+    levels: ['#ffd36b', '#ffb938', '#ff9b1f', '#f3722c'],
+    roof: '#8a3b2a', antenna: '#6b4a2b', beacon: '#d63031', hero: '#8a3b2a', monster: '#e8eef5',
+    ground: { type: 'road', base: '#7fb069', road: '#9a8f80', edge: '#5f8f4e' },
+    features: [['clouds', { color: '#ffffff', count: 3, speed: 90, y: 40 }], ['signs', { colors: ['#8a3b2a', '#1d4f91', '#1f6b3a'], bg: '#fffaf0', issue: '#c0392b' }]],
+    pill: { bg: '#fffaf0', fg: '#5a2a1c' }, right: 'altitude {contributions} · {streak}d climb',
+  },
+  {
+    name: 'medieval', label: 'Medieval kingdom', mode: 'dark', backdrop: 'medieval',
+    sky: ['#1f2747', '#46406e', '#a8657a', '#e9a27c'], far: '#4d446f',
+    buildings: ['#5a5470', '#676080', '#4e4964'], win: ['#ffcf7a', '#ffe3a8', '#ff9e5e'], lit: 0.42, dwin: '#433e58',
+    roof: '#7a2f45', antenna: '#c9b28a', beacon: '#ff8a5c', hero: '#ffd27a', monster: '#8fd694', lane: '#e0cfae', lampPole: '#2c2a3a',
+    ground: { type: 'road', base: '#4c5a3c', road: '#6b6157', edge: '#38442c' },
+    features: [['moon', { x: 760, y: 54, r: 14, color: '#fff1d6' }], ['birds', { color: '#1f1d36', y: 70 }], ['signs', { colors: ['#ffd27a', '#ffe9c4', '#ffb3a0'], bg: '#2a2140' }]],
+    pill: { bg: '#2a2140', fg: '#ffe3a8' }, left: "{user}'s kingdom · {contributions} contributions", right: '{repos} towers defended',
+  },
+  {
+    name: 'pirate-port', label: 'Pirate port', mode: 'dark', backdrop: 'pirate-port',
+    sky: ['#0b1b33', '#163a56', '#2d6a78'], far: '#1d4a5c',
+    buildings: ['#5a4030', '#6b4c38', '#4d3628'], win: ['#ffcf7a', '#ffe3a8'], lit: 0.4, dwin: '#3b291e',
+    roof: '#3b2417', antenna: '#c9a66b', beacon: '#ff6b57', hero: '#ffd27a', monster: '#58c4a7', lane: '#e8dcc0', lampPole: '#2a1a10',
+    ground: { type: 'road', base: '#8a6a45', road: '#6a5238', edge: '#4a3524' },
+    features: [['moon', { x: 700, y: 52, r: 15, color: '#fff4d6' }], ['signs', { colors: ['#ffd27a', '#ffe9c4', '#9fe8da'], bg: '#1c1410' }]],
+    pill: { bg: '#1c1410', fg: '#ffd27a' }, left: "{user}'s port · {contributions} doubloons", right: '{repos} ships · {streak}d at sea',
   },
 ];
 

@@ -1,6 +1,6 @@
 # GitWorld generator
 
-Draws an animated city from your GitHub activity, in 22 switchable themes.
+Draws an animated city from your GitHub activity, in 34 switchable themes.
 Everything is one script: `generate.mjs` plus the files in `src/`. No packages to install.
 
 ## Set up (once)
@@ -25,7 +25,7 @@ Without a personal key, the city only knows your public repos. To add your priva
 | Pick a theme without editing files | Actions tab → **GitWorld city** → **Run workflow** → pick from the dropdown → **Run workflow**. It stays until you pick another. |
 | Different theme for light-mode visitors | `"light_theme": "github-light"` (or `"same"` to match dark mode) |
 | Festival themes on their dates | `"auto": { "festivals": true }` (Diwali, Holi, New Year, Halloween) |
-| Season themes | `"auto": { "seasons": true }` (winter, sakura spring, autumn) |
+| Season themes | `"auto": { "seasons": true }` (winter, sakura spring, autumn, and the Mumbai monsoon from July to mid-September when `timezone` is Asia/Kolkata) |
 
 Clicking the city on the profile opens `index.html` (served by GitHub Pages: Settings → Pages → Deploy from a branch → main, root). Visitors can search and scroll through every theme there; it changes only their own view and resets when they leave.
 
@@ -54,7 +54,7 @@ GitHub's own link preview for the repo (github.com/you/you) can't be set by a wo
 
 ## Themes
 
-`classic-blue` `synthwave` `neon-rain` `winter-night` `diwali` `pastel-day` `github-light` `sakura-dusk` `golden-hour` `gameboy` `mars-colony` `underwater` `matrix` `aurora` `cyberpunk` `autumn` `halloween` `new-year` `holi` `noir` `desert-oasis` `lunar-base`
+`classic-blue` `synthwave` `neon-rain` `winter-night` `diwali` `pastel-day` `github-light` `sakura-dusk` `golden-hour` `gameboy` `mars-colony` `underwater` `matrix` `aurora` `cyberpunk` `autumn` `halloween` `new-year` `holi` `noir` `desert-oasis` `lunar-base` `blueprint` `chalkboard` `paper-cutout` `comic` `monsoon` `candy-town` `snow-globe` `solarpunk` `rajasthan` `himalaya` `medieval` `pirate-port`
 
 Every theme paints its own backdrop behind the city (mountains, dunes, a far skyline, clouds, stars, a reef...): procedural paintings made by `gitworld/art/paint.py` (needs numpy and Pillow; `python3 gitworld/art/paint.py <theme>` repaints one), committed as small JPEGs and embedded in the SVG. They are scenery and stand for nothing. Every theme except the pixel-art Game Boy one also gets a gradient sky, a deeper skyline, glowing windows and rooftop details; those are decoration and stand for nothing.
 

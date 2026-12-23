@@ -38,6 +38,18 @@ on:
           - noir
           - desert-oasis
           - lunar-base
+          - blueprint
+          - chalkboard
+          - paper-cutout
+          - comic
+          - monsoon
+          - candy-town
+          - snow-globe
+          - solarpunk
+          - rajasthan
+          - himalaya
+          - medieval
+          - pirate-port
   push:
     branches: [main]
     paths: ["gitworld/**", "gitworld.config.json", ".github/workflows/gitworld.yml"]

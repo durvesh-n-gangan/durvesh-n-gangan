@@ -36,8 +36,9 @@ function festivalFor(dateISO, cfg) {
   return null;
 }
 
-function seasonFor(dateISO) {
+function seasonFor(dateISO, timezone) {
   const md = dateISO.slice(5);
+  if (/Kolkata|Calcutta/.test(timezone || '') && md >= '07-01' && md <= '09-15') return 'monsoon';
   if (md >= '12-01' || md <= '02-15') return 'winter-night';
   if (md >= '03-15' && md <= '04-30') return 'sakura-dusk';
   if (md >= '10-01' && md <= '11-25') return 'autumn';
@@ -62,7 +63,7 @@ export function selectThemes(cfg, dateISO, override) {
   const auto = cfg.auto || {};
   const fest = auto.festivals ? festivalFor(dateISO, cfg) : null;
   if (fest) return { dark: fest, light: fest, reason: `festival: ${fest}` };
-  const season = auto.seasons ? seasonFor(dateISO) : null;
+  const season = auto.seasons ? seasonFor(dateISO, cfg.timezone) : null;
   if (season) return { dark: season, light: lightFor(season), reason: `season: ${season}` };
   const dark = check(base(cfg, dateISO, cfg.theme || 'classic-blue'));
   return { dark, light: lightFor(dark), reason: 'configured theme' };

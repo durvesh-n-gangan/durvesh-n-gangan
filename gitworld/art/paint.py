@@ -101,12 +101,12 @@ def smooth(v, n=21):
     return np.convolve(np.pad(v, n, mode='edge'), np.ones(n) / n, mode='same')[n:-n].astype(np.float32)
 
 
-def finish(img, rng, name, blur=0.6):
+def finish(img, rng, name, blur=0.6, quality=78):
     img = img + (rng.random(img.shape[:2])[..., None] - 0.5) * 5  # paper grain
     im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGB').filter(ImageFilter.GaussianBlur(blur))
     path = os.path.join(HERE, name + '.jpg')
     im = im.resize((SAVE_W, SAVE_H), Image.LANCZOS)
-    im.save(path, quality=78, optimize=True, progressive=True)
+    im.save(path, quality=quality, optimize=True, progressive=True)
     print(f'{name}.jpg  {os.path.getsize(path) // 1024} KB')
 
 
@@ -592,6 +592,307 @@ def lunar_base():
     finish(img, rng, 'lunar-base')
 
 
+# ---- drawn and place themes ------------------------------------------------------
+
+def sketch_line(img, ys, col, k=0.9, width=2.0, gaps=None):
+    """A line across the picture at height ys (one value per column)."""
+    a = np.clip(1 - (np.abs(YY - ys[None, :]) - width / 2), 0, 1) * k
+    return mix(img, hexrgb(col), a * (gaps if gaps is not None else 1))
+
+
+def box(img, x0, y0, x1, y1, col, k=1.0):
+    x0, x1, y0, y1 = [int(v) for v in (max(0, x0), min(W, x1), max(0, y0), min(H, y1))]
+    if x1 > x0 and y1 > y0:
+        img[y0:y1, x0:x1] = mix(img[y0:y1, x0:x1], hexrgb(col), np.float32(k))
+    return img
+
+
+def outline(img, x0, y0, x1, y1, col, k=0.8, w=2):
+    for b in [(x0, y0, x1, y0 + w), (x0, y1 - w, x1, y1), (x0, y0, x0 + w, y1), (x1 - w, y0, x1, y1)]:
+        img = box(img, *b, col, k)
+    return img
+
+
+def tri(cx, top, base, half):
+    return (np.abs(XX - cx) < (YY - top) / max(1, base - top) * half) & (YY > top) & (YY < base)
+
+
+def disc(cx, cy, rx, ry=None):
+    return ((XX - cx) / rx) ** 2 + ((YY - cy) / (ry or rx)) ** 2 <= 1
+
+
+def blueprint():
+    rng = np.random.default_rng(127)
+    img = gradient([(0, '#0a3476'), (1, '#0f4796')])
+    img = mix(img, hexrgb('#062a63'), fbm2(rng, 400, 300, 4) * 0.35)
+    img = mix(img, hexrgb('#9cc4ff'), ((XX % 20 < 1) | (YY % 20 < 1)) * 0.13)
+    img = mix(img, hexrgb('#cfe2ff'), ((XX % 100 < 2) | (YY % 100 < 2)) * 0.2)
+    x = 20
+    while x < W:  # a drafted far skyline: outlines, floor lines and a dimension arrow
+        w, h = 60 + rng.random() * 90, 90 + rng.random() * 170
+        img = outline(img, x, 422 - h, x + w, 424, '#dbe9ff', 0.42)
+        for yy in range(int(422 - h + 22), 422, 26):
+            img = box(img, x + 4, yy, x + w - 4, yy + 1, '#dbe9ff', 0.22)
+        if rng.random() < 0.5:
+            y = 422 - h - 16
+            img = box(img, x, y, x + w, y + 1, '#dbe9ff', 0.5)
+            img = box(img, x, y - 5, x + 1, y + 6, '#dbe9ff', 0.6)
+            img = box(img, x + w - 1, y - 5, x + w, y + 6, '#dbe9ff', 0.6)
+        x += w + 14 + rng.random() * 40
+    for cx, cy, r in [(1180, 96, 62), (330, 120, 40)]:  # compass circles
+        d = np.sqrt((XX - cx) ** 2 + (YY - cy) ** 2)
+        img = mix(img, hexrgb('#dbe9ff'), (np.abs(d - r) < 1.2) * 0.3 + (((np.abs(XX - cx) < 1) | (np.abs(YY - cy) < 1)) & (d < r + 14)) * 0.22)
+    finish(img, rng, 'blueprint', blur=0.4, quality=62)
+
+
+def chalkboard():
+    rng = np.random.default_rng(131)
+    img = gradient([(0, '#22352f'), (1, '#2b4239')])
+    img = mix(img, hexrgb('#5f7a70'), np.clip(fbm2(rng, 500, 70, 5) - 0.42, 0, 1) * 0.55)  # wiped chalk
+    dust = 0.35 + 0.65 * (rng.random((H, W)) > 0.35)
+    for base, amp, col, sd in [(290, 110, '#e9f1ec', 700), (345, 70, '#ffe08a', 460), (385, 40, '#9fd8ff', 320)]:
+        ridge = base - amp * (0.5 + 0.5 * fbm1(rng, sd, octaves=3))
+        img = sketch_line(img, ridge, col, 0.6, 3.2, dust)
+        hatch = (np.abs((XX + YY * 0.8) % 26 - 13) < 0.9) & (YY > ridge[None, :]) & (YY < ridge[None, :] + 34)
+        img = mix(img, hexrgb(col), hatch * dust * 0.28)
+    for cx, cy, r in [(820, 90, 34), (980, 70, 26), (1500, 110, 30), (260, 80, 28)]:  # chalk clouds
+        for dx, rr in [(-r, r * 0.7), (0, r), (r, r * 0.75)]:
+            d = np.sqrt((XX - cx - dx) ** 2 + (YY - cy) ** 2)
+            img = mix(img, hexrgb('#e9f1ec'), (np.abs(d - rr) < 1.6) * (YY < cy + 4) * dust * 0.5)
+        img = mix(img, hexrgb('#e9f1ec'), (np.abs(YY - cy - 4) < 1.5) * (np.abs(XX - cx) < r * 1.7) * dust * 0.5)
+    finish(img, rng, 'chalkboard', blur=0.5)
+
+
+def paper_cutout():
+    rng = np.random.default_rng(137)
+    img = gradient([(0, '#f7e3c8'), (1, '#fbeedb')])
+    fibre = fbm2(rng, 5, 5, 2)
+
+    def sheet(img, mask, col):
+        sh = np.asarray(Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(7)), np.float32) / 255
+        img = mix(img, hexrgb('#5b4636'), np.roll(sh, (-5, 4), (0, 1)) * 0.3)
+        return mix(img, hexrgb(col) * (0.94 + 0.1 * fibre)[..., None], mask.astype(np.float32))
+    for cx, cy, r in [(430, 90, 34), (1120, 70, 40), (1580, 120, 30)]:
+        img = sheet(img, disc(cx, cy, r) | disc(cx + r, cy + 8, r * 0.8) | disc(cx - r, cy + 9, r * 0.7), '#ffffff')
+    for base, amp, col, sd in [(270, 90, '#f4b9a0', 640), (315, 70, '#e98f7a', 520), (355, 50, '#8fb8a8', 430), (392, 36, '#5f9484', 340)]:
+        ridge = base - amp * (0.5 + 0.5 * fbm1(rng, sd, octaves=2))
+        img = sheet(img, YY > ridge[None, :], col)
+    finish(img, rng, 'paper-cutout')
+
+
+def comic():
+    rng = np.random.default_rng(139)
+    img = gradient([(0, '#4fc3f7'), (0.6, '#8fdcff'), (1, '#fff3b0')])
+    ang = np.arctan2(YY - 430, XX - 900)
+    img = mix(img, hexrgb('#ffffff'), ((np.floor(ang * 14 / np.pi) % 2) == 0) * 0.16)  # sunburst
+    u, v = (XX + YY) / 1.414, (XX - YY) / 1.414
+    dot = np.sqrt((u % 12 - 6) ** 2 + (v % 12 - 6) ** 2)
+    img = mix(img, hexrgb('#1e88e5'), (dot < 5 * np.clip(1 - YY / 230, 0, 1)) * 0.55)
+    img = mix(img, hexrgb('#ff7043'), (dot < 5 * np.clip((YY - 270) / 150, 0, 1)) * 0.5)
+    for cx, cy, r in [(500, 100, 44), (1330, 80, 50), (980, 140, 30)]:  # inked clouds
+        parts = [(0, 0, r), (r * 1.1, 8, r * 0.8), (-r * 1.1, 10, r * 0.75)]
+        ink = np.zeros((H, W), bool)
+        fill = np.zeros((H, W), bool)
+        for dx, dy, rr in parts:
+            ink |= disc(cx + dx, cy + dy, rr + 4)
+            fill |= disc(cx + dx, cy + dy, rr)
+        cut = YY < cy + r * 0.55
+        img = mix(img, hexrgb('#101820'), (ink & (YY < cy + r * 0.55 + 4)) * 1.0)
+        img = mix(img, hexrgb('#ffffff'), (fill & cut) * 1.0)
+    x = 0
+    while x < W:
+        w, h = 60 + rng.random() * 70, 70 + rng.random() * 120
+        img = box(img, x - 3, 422 - h - 3, x + w + 3, 424, '#101820')
+        img = box(img, x, 422 - h, x + w, 424, ['#ef5350', '#ab47bc', '#5c6bc0'][int(rng.random() * 3)], 0.95)
+        x += w + 6
+    finish(img, rng, 'comic', blur=0.4, quality=62)
+
+
+def monsoon():
+    rng = np.random.default_rng(149)
+    img = gradient([(0, '#1d2b36'), (0.5, '#30454f'), (0.85, '#4c666a'), (1, '#6c8480')])
+    img = clouds(img, rng, '#141f29', 0, 250, 0.95, 460, 90, 0.36, under='#5c7478')
+    img = skyline(img, rng, 400, 40, 150, 26, 60, '#2a3d47', lights=['#ffd27a', '#ffe9b0'], light_k=0.05, spires=0.2)
+    sea = YY > 372
+    img = mix(img, hexrgb('#35525c'), sea * 0.95)
+    img = mix(img, hexrgb('#9fbcc0'), (np.abs(fbm2(rng, 90, 6, 3) - 0.5) < 0.02) * sea * 0.5)
+    img = box(img, 0, 366, W, 372, '#9fb0b0', 0.85)  # the sea link
+    for cx in (520, 1240):
+        for k in (-1, 1):
+            leg = np.abs(XX - cx - k * (372 - YY) * -0.09 - k * 18) < 4
+            img = mix(img, hexrgb('#c3d0ce'), (leg & (YY > 190) & (YY < 384)) * 0.9)
+            for i in range(1, 12):
+                x1 = cx + k * i * 21
+                yl = 200 + (XX - cx) / (x1 - cx) * 166
+                img = mix(img, hexrgb('#c3d0ce'), ((np.abs(YY - yl) < 0.9 + i * 0.05) & ((XX - cx) * k > 0) & ((XX - x1) * k < 0)) * 0.55)
+    r = fbm2(rng, 3, 130, 2)
+    img = mix(img, hexrgb('#cfe0e4'), np.clip((r - 0.68) * 3, 0, 1) * 0.2)
+    finish(img, rng, 'monsoon', blur=0.5)
+
+
+def candy_town():
+    rng = np.random.default_rng(151)
+    img = gradient([(0, '#ffb3d9'), (0.6, '#ffd6ea'), (1, '#fff0f7')])
+    img = clouds(img, rng, '#ffffff', 10, 190, 0.8, 260, 120, 0.52, under='#ffd1e6')
+    img = ridges(img, rng, [(310, 80, '#ffc2dd', 0.3, 600), (356, 56, '#c9f2df', 0.15, 460), (396, 36, '#a4e6c8', 0.0, 340)], '#fff0f7', ridged=False)
+    for x, y, r, a, b in [(150, 296, 40, '#ff5c8a', '#ffffff'), (690, 280, 48, '#7c5cff', '#ffe66d'), (1090, 300, 36, '#2ec4b6', '#ffffff'), (1650, 284, 46, '#ff8c42', '#ffffff')]:
+        img = box(img, x - 4, y, x + 4, 422, '#ffffff', 0.95)
+        d = np.sqrt((XX - x) ** 2 + (YY - y) ** 2)
+        an = np.arctan2(YY - y, XX - x)
+        sw = ((an * 3 / np.pi + d / 16) % 2) < 1  # swirled lollipops
+        img = mix(img, hexrgb(a), ((d < r) & sw) * 0.95)
+        img = mix(img, hexrgb(b), ((d < r) & ~sw) * 0.95)
+    for x in (420, 1370):  # candy canes
+        for k in range(18):
+            img = box(img, x, 262 + k * 9, x + 11, 271 + k * 9, '#ff4d6d' if k % 2 else '#ffffff', 0.95)
+        d = np.sqrt((XX - x - 24) ** 2 + (YY - 262) ** 2)
+        img = mix(img, hexrgb('#ff4d6d'), ((d > 13) & (d < 25) & (YY < 262)) * 0.95)
+    finish(img, rng, 'candy-town')
+
+
+def snow_globe():
+    rng = np.random.default_rng(157)
+    img = gradient([(0, '#2b1a14'), (1, '#4a2c20')])  # a warm room round the glass
+    for _ in range(46):
+        img = glow(img, rng.random() * W, rng.random() * 300, 10 + rng.random() * 26, ['#ffb347', '#ff7f50', '#ffe08a', '#ff5c5c'][int(rng.random() * 4)], 0.35)
+    glass = disc(900, 330, 884, 322)
+    sky = gradient([(0, '#7fb8e8'), (0.6, '#b9dcf5'), (1, '#e8f5ff')])
+    sky = ridges(sky, rng, [(300, 90, '#a9cbe4', 0.4, 520), (350, 60, '#dcecf7', 0.1, 420)], '#e8f5ff', ridged=False)
+    for _ in range(70):
+        x, h = rng.random() * W, 26 + rng.random() * 40
+        for k in range(3):
+            sky = mix(sky, hexrgb('#4f7f78'), tri(x, 400 - h + k * h * 0.22, 400 - h * 0.45 + k * h * 0.24, h * (0.2 + 0.07 * k)) * 0.8)
+    img = mix(img, sky, glass.astype(np.float32))
+    e = ((XX - 900) / 884) ** 2 + ((YY - 330) / 322) ** 2
+    img = mix(img, hexrgb('#ffffff'), np.clip(1 - np.abs(e - 0.985) * 60, 0, 1) * 0.75)
+    img = mix(img, hexrgb('#ffffff'), np.clip(1 - np.abs(e - 0.86) * 28, 0, 1) * (XX < 520) * (XX > 170) * (YY < 250) * 0.5)
+    finish(img, rng, 'snow-globe')
+
+
+def solarpunk():
+    rng = np.random.default_rng(163)
+    img = gradient([(0, '#7ed0e8'), (0.6, '#c4ecdf'), (1, '#fdf3c4')])
+    img = clouds(img, rng, '#ffffff', 20, 190, 0.75, 360, 90, 0.56, under='#fff6d8')
+    img = ridges(img, rng, [(300, 80, '#a6d8b4', 0.45, 640), (346, 60, '#7cc48f', 0.2, 480), (388, 40, '#4fa870', 0.0, 340)], '#e2f5df', ridged=False)
+    for x, h in [(210, 210), (330, 170), (860, 230), (1420, 200), (1540, 165)]:  # wind turbines
+        y = 400 - h
+        img = mix(img, hexrgb('#ffffff'), ((np.abs(XX - x) < 1.5 + (YY - y) * 0.012) & (YY > y) & (YY < 402)) * 0.95)
+        a0 = rng.random() * 2
+        for k in range(3):
+            a = a0 + k * 2.094
+            along = (XX - x) * np.cos(a) + (YY - y) * np.sin(a)
+            off = np.abs(-(XX - x) * np.sin(a) + (YY - y) * np.cos(a))
+            img = mix(img, hexrgb('#ffffff'), ((along > 0) & (along < 62) & (off < 3.6 - along * 0.05)) * 0.95)
+        img = mix(img, hexrgb('#ffffff'), disc(x, y, 4) * 1.0)
+    for x, r in [(560, 62), (1180, 78), (1700, 56)]:  # glass garden domes
+        d = disc(x, 404, r)
+        img = mix(img, hexrgb('#d8fff0'), (d & (YY < 404)) * 0.6)
+        rim = np.abs(np.sqrt((XX - x) ** 2 + (YY - 404) ** 2) - r) < 1.8
+        ribs = (np.abs(((XX - x) / np.sqrt(np.clip(r * r - (YY - 404) ** 2, 1, None)) * 3) % 1 - 0.5) > 0.47) & d
+        img = mix(img, hexrgb('#ffffff'), ((rim | ribs) & (YY < 404)) * 0.8)
+    finish(img, rng, 'solarpunk')
+
+
+def rajasthan():
+    rng = np.random.default_rng(167)
+    img = gradient([(0, '#f6a25c'), (0.5, '#fbc583'), (1, '#ffe7bd')])
+    img = clouds(img, rng, '#ffe0b0', 40, 180, 0.5, 600, 24, 0.55)
+    img = ridges(img, rng, [(290, 80, '#e9a56c', 0.45, 620)], '#ffe0b4', ridged=False)
+    wall = 330 - 26 * np.clip(fbm1(rng, 500, octaves=2), -1, 1)  # the fort on its hill
+    crest = wall[None, :] - 12 * ((XX % 22) < 13)
+    img = mix(img, hexrgb('#c97b4a'), np.clip(YY - crest, 0, 1))
+    img = mix(img, hexrgb('#a95f38'), (np.abs(YY - wall[None, :] - 18) < 2) * 0.6)
+    for x in range(90, W, 230):
+        x += int(rng.random() * 70)
+        y, w = wall[min(W - 1, x)], 34 + rng.random() * 18
+        img = box(img, x - w, y - 58, x + w, 422, '#bd6f42')
+        img = mix(img, hexrgb('#d98d58'), (disc(x, y - 58, w * 0.92, w * 0.85) & (YY < y - 57)) * 1.0)
+        img = box(img, x - 1, y - 58 - w * 0.85 - 20, x + 2, y - 58 - w * 0.85 + 2, '#8c4a2b')
+        for k in (-1, 0, 1):  # arched windows
+            img = mix(img, hexrgb('#6e3820'), (disc(x + k * w * 0.58, y - 30, w * 0.16, w * 0.2) | ((np.abs(XX - x - k * w * 0.58) < w * 0.16) & (YY > y - 30) & (YY < y - 14))) * 0.8)
+    img = ridges(img, rng, [(400, 26, '#dda066', 0.0, 420)], '#ffe0b4', ridged=False)
+    finish(img, rng, 'rajasthan')
+
+
+def himalaya():
+    rng = np.random.default_rng(173)
+    img = gradient([(0, '#3f8fd6'), (0.6, '#8cc4ee'), (1, '#dff0fb')])
+    img = clouds(img, rng, '#ffffff', 190, 300, 0.6, 520, 40, 0.52)
+    haze = '#cfe4f3'
+    for k, (base, amp, col, hk) in enumerate([(300, 260, '#6f88a8', 0.45), (345, 170, '#54708f', 0.2)]):
+        ridge = base - amp * np.clip(0.42 + 0.6 * fbm1(rng, 620 - k * 170, ridged=True), 0.05, 1)
+        img = layer(img, ridge, col, haze, hk, tex=fbm2(rng, 60, 60, 4))
+        depth = YY - ridge[None, :]
+        lit = np.clip(-smooth(np.gradient(ridge)) * 0.8 + 0.6, 0.25, 1)[None, :]
+        cap = (90 - 34 * k) * np.clip((base - ridge) / amp, 0, 1)[None, :] + 26 * (fbm2(rng, 24, 40, 4) - 0.5)
+        img = mix(img, mix(hexrgb('#a9c3de'), hexrgb('#ffffff'), lit), np.clip((cap - depth) / 3, 0, 1) * (depth >= 0) * 0.95)
+    img = ridges(img, rng, [(392, 46, '#4c7a4f', 0.1, 380)], haze, ridged=False)
+    cols = ['#2b6cb0', '#ffffff', '#d63031', '#2f9e44', '#f6c21c']
+    for x0, y0, x1, y1 in [(60, 210, 520, 236), (980, 226, 1480, 204)]:  # prayer flags
+        n = 24
+        for i in range(n):
+            u = i / n
+            x, y = x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + 46 * u * (1 - u) * 2
+            img = box(img, x, y, x + (x1 - x0) / n, y + 1.6, '#4a4a4a', 0.7)
+            img = box(img, x + 2, y + 1, x + 15, y + 15, cols[i % 5], 0.95)
+        for x, y in [(x0, y0), (x1, y1)]:
+            img = box(img, x - 2, y - 8, x + 2, 400, '#6b4a2b', 0.95)
+    finish(img, rng, 'himalaya')
+
+
+def medieval():
+    rng = np.random.default_rng(179)
+    img = gradient([(0, '#1f2747'), (0.45, '#46406e'), (0.8, '#a8657a'), (1, '#e9a27c')])
+    img = stars(img, rng, 0.0008, 0.4, '#fff1d6', 12)
+    img = clouds(img, rng, '#3c3866', 90, 260, 0.6, 520, 30, 0.52, under='#e58f86')
+    img = ridges(img, rng, [(330, 70, '#4d446f', 0.25, 560)], '#a8657a', ridged=False)
+
+    def keep(img, x, w, top, col):
+        img = mix(img, hexrgb(col), ((np.abs(XX - x) < w) & (YY > top) & (((XX - x + 400) % 16 < 9) | (YY > top + 9))) * 1.0)
+        return img
+    for cx in (360, 1290):  # two castles
+        c = '#2c2a4a'
+        img = keep(img, cx, 150, 292, c)
+        for dx, w, top in [(-150, 26, 236), (150, 26, 236), (-62, 22, 210), (62, 22, 210), (0, 34, 168)]:
+            img = keep(img, cx + dx, w, top, c)
+            img = mix(img, hexrgb('#7a2f45'), tri(cx + dx, top - 60, top + 2, w + 7) * 1.0)
+            img = box(img, cx + dx - 1, top - 84, cx + dx + 1, top - 58, c)
+            img = mix(img, hexrgb('#ffd27a'), ((XX - cx - dx > 0) & (XX - cx - dx < 20) & (np.abs(YY - top + 78) < 6 - (XX - cx - dx) * 0.25)) * 0.9)
+            for yy in range(int(top + 24), 380, 40):
+                img = box(img, cx + dx - 3, yy, cx + dx + 3, yy + 11, '#ffcf7a', 0.85)
+    img = ridges(img, rng, [(398, 36, '#262446', 0.0, 340)], '#a8657a', ridged=False)
+    finish(img, rng, 'medieval')
+
+
+def pirate_port():
+    rng = np.random.default_rng(181)
+    img = gradient([(0, '#0b1b33'), (0.5, '#163a56'), (0.78, '#2d6a78'), (1, '#2d6a78')])
+    img = stars(img, rng, 0.0014, 0.55, '#fff4d6', 20)
+    img = clouds(img, rng, '#1a3148', 60, 210, 0.6, 520, 40, 0.5, under='#3f7f8a')
+    img = ridges(img, rng, [(316, 60, '#1d4a5c', 0.2, 460)], '#2d6a78', ridged=False)
+    sea = YY > 318
+    img = mix(img, hexrgb('#0f4152'), sea * 0.97)
+    img = mix(img, hexrgb('#7fd0cf'), (np.abs(fbm2(rng, 110, 7, 3) - 0.5) < 0.022) * sea * 0.5)
+    img = mix(img, hexrgb('#ffe9b0'), np.exp(-((XX - 1400) / 60) ** 2) * sea * (fbm2(rng, 60, 5, 2) > 0.5) * 0.4)  # moonlight on the water
+    for cx, s, sail in [(300, 1.4, '#b9a888'), (960, 1.2, '#a4946f'), (1540, 1.35, '#23242e')]:
+        y = 346
+        hull = (np.abs(XX - cx) < (92 - (YY - y + 26) * 0.7) * s) & (YY > y - 26 * s) & (YY < y + 8)
+        img = mix(img, hexrgb('#3b2417'), hull * 1.0)
+        img = mix(img, hexrgb('#c98f3c'), (hull & (np.abs(YY - y + 14 * s) < 2)) * 0.8)
+        for dx, h in [(-50, 120), (0, 156), (48, 110)]:
+            x = cx + dx * s
+            img = box(img, x - 2, y - 26 * s - h * s, x + 2, y - 20 * s, '#2a1a10')
+            for k in range(2):
+                t0, t1 = y - 26 * s - h * s * (0.94 - k * 0.44), y - 26 * s - h * s * (0.56 - k * 0.42)
+                img = mix(img, hexrgb(sail), ((np.abs(XX - x) < (15 + k * 6 + (YY - t0) * 0.12) * s) & (YY > t0) & (YY < t1 - 5 * s * (1 - ((XX - x) / (26 * s)) ** 2))) * 0.95)
+                img = box(img, x - (19 + k * 6) * s, t0 - 3, x + (19 + k * 6) * s, t0 + 1, '#2a1a10')
+                img = mix(img, hexrgb('#2a1a10'), ((np.abs((XX - x) % (11 * s) - 5.5 * s) < 0.7) & (np.abs(XX - x) < (15 + k * 6) * s) & (YY > t0) & (YY < t1 - 5)) * 0.3)
+        fx = cx
+        img = box(img, fx + 2, y - 26 * s - 156 * s - 14, fx + 26, y - 26 * s - 156 * s, '#14141a')
+        img = mix(img, hexrgb('#ffffff'), disc(fx + 14, y - 26 * s - 156 * s - 8, 3.4) * 1.0)
+    finish(img, rng, 'pirate-port')
+
+
 ALL = {
     'golden-hour': golden_hour, 'aurora': aurora, 'mars-colony': mars,
     'classic-blue': classic_blue, 'synthwave': synthwave, 'neon-rain': neon_rain, 'winter-night': winter_night,
@@ -599,6 +900,9 @@ ALL = {
     'gameboy': gameboy, 'underwater': underwater, 'matrix': matrix, 'cyberpunk': cyberpunk, 'autumn': autumn,
     'halloween': halloween, 'new-year': new_year, 'holi': holi, 'noir': noir, 'desert-oasis': desert_oasis,
     'lunar-base': lunar_base,
+    'blueprint': blueprint, 'chalkboard': chalkboard, 'paper-cutout': paper_cutout, 'comic': comic, 'monsoon': monsoon,
+    'candy-town': candy_town, 'snow-globe': snow_globe, 'solarpunk': solarpunk, 'rajasthan': rajasthan,
+    'himalaya': himalaya, 'medieval': medieval, 'pirate-port': pirate_port,
 }
 
 if __name__ == '__main__':

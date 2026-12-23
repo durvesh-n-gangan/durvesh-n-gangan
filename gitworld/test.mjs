@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Renders every theme against three very different accounts and checks the
 // output. Run: node gitworld/test.mjs
+import { readFileSync } from 'node:fs';
 import { THEMES } from './src/themes.mjs';
 import { render } from './src/render.mjs';
 import { derive } from './src/data.mjs';
@@ -198,7 +199,9 @@ for (const [name, raw] of Object.entries(fixtures)) {
     for (const m of svg.matchAll(/<path d="((?:M[\d.]+ [\d.]+h[\d.]+v[\d.]+h-[\d.]+z)+)" fill="(#[0-9a-f]+)"(?: opacity="0.5")?\/>/g))
       for (const q of m[1].matchAll(/M([\d.]+) ([\d.]+)h([\d.]+)v([\d.]+)/g)) all.push({ x: +q[1], y: +q[2], w: +q[3], h: +q[4], f: m[2], tw: false });
     const wins = all.filter((m) => m.w >= 2.5 && m.w <= 6 && m.h <= 8 && m.x >= bld.x && m.x < bld.x + bld.w && m.y > bld.y && m.y < 204);
-    const lit = wins.filter((w) => w.f !== (t.dwin || '').toLowerCase() && w.f !== t.dwin);
+    // (dwin 'wall': unlit windows are a shade of each of the theme's walls)
+    const dims = t.dwin === 'wall' ? t.buildings.map((c) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.76).toString(16).padStart(2, '0')).join('')) : [(t.dwin || '').toLowerCase(), t.dwin];
+    const lit = wins.filter((w) => !dims.includes(w.f));
     const top = wins.reduce((a, w) => (w.y < a.y || (w.y === a.y && w.x > a.x) ? w : a), wins[0]);
     if (lit.length !== 3) { fails++; console.error(`FAIL ${t.name}: expected 3 lit day-windows, got ${lit.length}`); continue; }
     if (!top || !top.tw || !lit.includes(top)) { fails++; console.error(`FAIL ${t.name}: today's window (top-right) should be lit and flicker`); }
@@ -888,7 +891,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
     if (render(t, quiet).includes('class="drizzle"')) rain++;
   }
   bad(all < THEMES.length - 4, `all round 23 pieces in only ${all}/${THEMES.length}`);
-  bad(rain !== THEMES.length - 5, `rain in ${rain}/${THEMES.length} (all but the space, underwater, rain and snow themes)`);
+  bad(rain !== THEMES.filter((t) => t.weather !== false && !t.features.some((f) => ['rain', 'snowfall'].includes(Array.isArray(f) ? f[0] : f))).length, `rain in ${rain}/${THEMES.length} (all but the space, underwater, rain and snow themes)`);
   console.log(`round 23 checked: clouds, ice-cream van, lights (${all} themes), rain (${rain} themes)`);
 }
 
@@ -1146,6 +1149,16 @@ const expect = { '2026-11-08': 'diwali', '2026-03-04': 'holi', '2026-12-31': 'ne
 for (const [d, want] of Object.entries(expect)) {
   const got = selectThemes(cfg, d).dark;
   if (got !== want) { fails++; console.error(`FAIL theme on ${d}: got ${got}, want ${want}`); }
+}
+const wet = selectThemes({ ...cfg, timezone: 'Asia/Kolkata' }, '2026-07-20').dark, dry = selectThemes({ ...cfg, timezone: 'Europe/Paris' }, '2026-07-20').dark;
+if (wet !== 'monsoon' || dry !== 'classic-blue') { fails++; console.error(`FAIL monsoon season: India got ${wet}, Paris got ${dry}`); }
+{
+  // Every theme can be picked in the workflow and is listed in the docs.
+  const yml = readFileSync(new URL('../.github/workflows/gitworld.yml', import.meta.url), 'utf8'), doc = readFileSync(new URL('./README.md', import.meta.url), 'utf8');
+  for (const t of THEMES) {
+    if (!yml.includes(`          - ${t.name}\n`)) { fails++; console.error(`FAIL ${t.name} is missing from the workflow's theme list`); }
+    if (!doc.includes('`' + t.name + '`')) { fails++; console.error(`FAIL ${t.name} is missing from gitworld/README.md`); }
+  }
 }
 console.log(`auto theme dates checked: ${Object.keys(expect).length}`);
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }

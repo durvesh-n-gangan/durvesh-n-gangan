@@ -87,6 +87,7 @@ const DEFAULTS = {
   smallRoof: 'tri',
   domeColor: null,
   topDome: null,
+  outline: null,
   antenna: '#8b949e',
   beacon: '#ff5c5c',
   windowSize: 3.5,
@@ -1732,7 +1733,9 @@ function drawGlow(t, ctx) {
   const k = t.weather === false || t.crisp ? 0 : horizonGlow(ctx.data);
   SCENE.glow = k > 0;
   if (!k) return '';
-  const light = t.mode === 'light', c = light ? '#ff9a5c' : '#ff7a3d', top = light ? '#ffd2a1' : '#ff4f7b';
+  const light = t.mode === 'light';
+  let c = light ? '#ff9a5c' : '#ff7a3d', top = light ? '#ffd2a1' : '#ff4f7b';
+  if (t.warm) [top, c] = t.warm; // drawn styles glow in their own ink
   ctx.defs.push(E('linearGradient', { id: 'warm', x1: 0, y1: 0, x2: 0, y2: 1 }, E('stop', { offset: 0, 'stop-color': top, 'stop-opacity': 0 }) + E('stop', { offset: 0.55, 'stop-color': top, 'stop-opacity': 0.35 }) + E('stop', { offset: 1, 'stop-color': c, 'stop-opacity': 0.95 })));
   return E('rect', { class: 'warm', 'data-k': k, x: 0, y: 40, width: W, height: GY - 40, fill: 'url(#warm)', opacity: r1(k * (light ? 0.8 : 0.9) * 100) / 100 });
 }
@@ -2223,7 +2226,7 @@ function drawInitials(t, ctx, letters, skip) {
     mark(ctx, 'initials', box.x0, box.y0, box.x1, box.y1);
     glow += on;
     s += E('g', { class: 'initial', 'data-letter': text }, E('rect', { x: box.x0, y: box.y0, width: r1(box.x1 - box.x0), height: r1(box.y1 - box.y0), rx: 1, fill: mixHex(b.fill, '#000000', 0.5) }) +
-      E('path', { d: dim, fill: t.dwin || mixHex(b.fill, '#000000', 0.35), opacity: 0.6 }) + E('path', { d: on, fill: gold }));
+      E('path', { d: dim, fill: (t.dwin !== 'wall' && t.dwin) || mixHex(b.fill, '#000000', 0.35), opacity: 0.6 }) + E('path', { d: on, fill: gold }));
   }
   if (ctx.rich && t.mode !== 'light') {
     if (!ctx.defs.some((d) => d.includes('id="wglow"'))) ctx.defs.push(E('filter', { id: 'wglow', x: -0.1, y: -0.1, width: 1.2, height: 1.2 }, E('feGaussianBlur', { stdDeviation: 2.2 })));
@@ -2738,7 +2741,7 @@ function draw(themeIn, data) {
   const born0 = (b) => b.repo?.created_at && todayMs - Date.parse(b.repo.created_at) <= 7.5 * DAY;
   for (const b of city) {
     b.fill = t.buildings === 'language' ? (b.repo?.language_color || pick(R, t.fillers)) : pick(R, t.buildings);
-    p.push(E('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: b.fill }));
+    p.push(E('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: b.fill, ...(t.outline ? { stroke: t.outline, 'stroke-width': 1.2, class: 'inked' } : {}) }));
     // Shade the right edge so towers read as solid blocks.
     if (rich) p.push(E('rect', { x: b.x + b.w - Math.min(5, b.w * 0.12), y: b.y, width: Math.min(5, b.w * 0.12), height: b.h, fill: '#000000', opacity: 0.16 }));
     if (!b.small) {
@@ -2746,7 +2749,9 @@ function draw(themeIn, data) {
       const counts = b.repo?.day_counts;
       // This building's 4 light levels: GitHub-light uses GitHub's greens;
       // other themes fade one theme colour (picked per repo) from dim to full.
-      const dark = t.dwin || mixHex(b.fill, '#000000', 0.35);
+      // Unlit windows: one colour, or (dwin 'wall') a darker shade of each wall.
+      const dim = t.dwin === 'wall' ? mixHex(b.fill, '#000000', 0.24) : t.dwin;
+      const dark = dim || mixHex(b.fill, '#000000', 0.35);
       const hue = t.win[hash('hue:' + (b.repo?.name || '')) % t.win.length];
       const levels = t.levels || (t.windowMode === 'contrib' ? t.win.slice(0, 4) : (t.mode === 'light' ? [0.6, 0.75, 0.88, 1] : [0.4, 0.62, 0.82, 1]).map((k) => mixHex(dark, hue, k)));
       const grid = [];
@@ -2775,7 +2780,7 @@ function draw(themeIn, data) {
           ctx.windows.push({ x: wx, y: wy, s: ws, c });
           lit.push([wx, wy, i, c]);
           if (rich && t.mode !== 'light' && !flick && !asleep) glow[c] = (glow[c] || '') + `M${r1(wx)} ${r1(wy)}h${r1(ws)}v${r1(ws * 1.25)}h${r1(-ws)}z`;
-        } else if (t.dwin) addWin('dark:' + t.dwin, box(wx, wy));
+        } else if (dim) addWin('dark:' + dim, box(wx, wy));
       });
       for (const [c, d] of wins) p.push(c.startsWith('dark:') ? E('path', { d, fill: c.slice(5) }) : E('path', { d, fill: c, opacity: asleep ? 0.5 : undefined }));
       // (kept for the New Year's Eve letters, placed once the banners are up)

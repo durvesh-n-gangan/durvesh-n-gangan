@@ -151,7 +151,7 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **Click the city** to open its page. There you can hover a building to see the repo's language, stars and last push, click it to open the repo, and press **Replay the year** to watch the city grow month by month.
 - **Find a repo** by name on that page: its building lights up, or the page tells you why it isn't on the street. **Copy link** shares exactly what you see (the theme and the repo you found).
 - **By keyboard:** press Tab to step into the city, then the arrow keys to walk from building to building; each one is read out with its details.
-- I pick the theme shown here. Click the city to try any of the 22 themes yourself, each with its own painted backdrop; that only changes your view and resets when you leave.
+- I pick the theme shown here. Click the city to try any of the 34 themes yourself, each with its own painted backdrop; that only changes your view and resets when you leave.
 - **On a phone** you see a narrower city with my 6 most recently pushed repos, so the names stay readable.
 - **Sharing the city page** link (on WhatsApp, LinkedIn, X…) shows a picture of the city, refreshed every week.
 
