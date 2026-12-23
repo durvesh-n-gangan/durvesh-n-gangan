@@ -92,7 +92,7 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **A stained-glass window** shines on my oldest repo.
 - **Wind** picks up with today's contributions: trees lean, flags beat faster and gusts cross the sky.
 - **Snow** piles up on the roofs of repos I haven't pushed to for 90 days.
-- **A solar eclipse** hides the sun until my first contribution of the day (in themes with a sun).
+- **A solar eclipse** hides the sun from noon until my first contribution of the day (in the other themes with a sun; the live sky just follows the clock).
 - **A spire** tops the repo with the most commits ever.
 - **Christmas lights** hang on every roof in December, twinkling on the repos I pushed to in the last 30 days.
 - **The countdown board** counts the hours to midnight on New Year's Eve.

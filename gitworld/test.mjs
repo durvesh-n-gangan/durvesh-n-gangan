@@ -1192,6 +1192,9 @@ for (const [d, want] of Object.entries(expect)) {
       }
     }
   }
+  // a day without contributions doesn't darken the sky that follows the clock
+  const idle = { ...cityFor({ today: '2026-05-10', count: 0, streak: 0 }), hour: 14 }, pastel = THEMES.find((t) => t.name === 'pastel-day');
+  bad(!render(pastel, idle).includes('class="eclipse"') || PHASES.some((p) => render(atPhase(pastel, p), idle).includes('class="eclipse"')), 'the eclipse belongs to the plain themes, not to the time-of-day sky');
   bad(n !== 40, `expected 40 skies, drew ${n}`);
   console.log(`time of day checked: ${n} skies, four lights in five season themes`);
 }

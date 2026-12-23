@@ -2659,7 +2659,8 @@ function draw(themeIn, data) {
   const duty = (name, draw) => (ctx.off.has(name) ? '' : draw(t, ctx)); // see SHIFTS
   ctx.wind = t.weather === false ? 0 : windLevel(data);
   ctx.spireOn = mostCommits(ctx.city || [])?.b;
-  ctx.eclipse = t.weather !== false && eclipse(data);
+  // (not over a sky that follows the time of day: that one stays true to the clock)
+  ctx.eclipse = t.weather !== false && !t.phase && eclipse(data);
   if (ctx.wind) { const a = LEAN[ctx.wind]; ctx.css.push(`@keyframes bend{0%,100%{transform:skewX(-${a}deg)}50%{transform:skewX(-${r1(a * 0.4)}deg)}}@keyframes flutter{0%,100%{transform:rotate(-${a * 2}deg)}50%{transform:rotate(-${r1(a * 0.7)}deg)}}`); }
   const feats = t.features.map((f) => (Array.isArray(f) ? { name: f[0], opts: f[1] || {} } : { name: f, opts: {} }));
   // Data events every theme shows unless it switches them off.
