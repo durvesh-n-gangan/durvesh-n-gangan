@@ -154,6 +154,22 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Binary board | The 256th day of the year: that day's contributions in binary |
 | Earth Day planter | 22 April: a sapling for each repo pushed to in the last 30 days (up to 6) |
 | Pumpkins (on the pavement) | October: one for every 5 contributions this month (up to 6) |
+| Plane with a banner | The day this year's contributions pass a milestone (50, 100, 250, 500, 1,000…), or a streak of 7 days or more becomes the year's best |
+| Meteor shower | The day this year's contributions pass 500, 1,000 or a higher milestone |
+| Victory arch | A streak of 100 days or more |
+| Golden sunrise | A year to the day after the best day of the past year |
+| Ribbon | The day a repo from the last 30 days gets its first commits |
+| Lorry | A repo created today or in the last 2 days |
+| Marching band | The anniversary of joining GitHub |
+| Rooftop party | The best 7 days of the year so far (20 contributions or more), on the repo with the most commits in them |
+| Superhero | The best day of the year so far (8 contributions or more) |
+| Tumbleweeds | No contributions for 30 days |
+| Flying saucer | A contribution on a Friday the 13th |
+| Star plate | Each repo with stars |
+| Solar panels (on a roof) | Repos with 5 stars or more |
+| Gold tower | Repos with 100 stars or more |
+| Version plate | Each repo's latest release tag; a NEW! banner hangs for a week after it |
+| Paper lanterns | The 3 days after a release |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |

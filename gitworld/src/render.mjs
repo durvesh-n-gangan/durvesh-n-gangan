@@ -417,7 +417,9 @@ function drawFlag(t, ctx) {
   const over = (ctx.signBoxes || []).filter((q) => q.x1 > x - 2 && q.x0 < x + 11 && q.y0 < base).map((q) => q.y1);
   const h = Math.min(12, ...over.map((y) => base - y - 2));
   const pole = mixHex(t.antenna || '#9aa4b2', '#ffffff', 0.2), cloth = t.beacon || '#ff4d4d';
-  if (h < 8) {
+// a sign's pole on the same roof: a narrower flag, clear of it
+  const rod = Math.min(...(ctx.signPoles || []).filter((q) => q.x1 > x && q.x0 < x + 9.4 && q.y1 > base - h && q.y0 < base).map((q) => q.x0 - x - 1), 8.2), fw = r1(rod);
+  if (h < 8 || fw < 4.5) {
     // no room on the roof: a flag on a short pole out from the wall instead,
     // flying to the left
     const wx = r1(b.x + 1.5), wy = r1(b.y + 9), tx = r1(wx - 6), ty = r1(wy - 6);
@@ -429,12 +431,12 @@ function drawFlag(t, ctx) {
         E('path', { d: `M${tx - 0.2} ${r1(ty + 2.6)}h-6.6`, stroke: mixHex(cloth, '#000000', 0.3), 'stroke-width': 0.5 })));
   }
   const top = r1(base - h);
-  mark(ctx, 'flag', x - 0.6, top - 1, x + 8.6, base);
+  mark(ctx, 'flag', x - 0.6, top - 1, x + fw + 0.4, base);
   return E('g', { class: 'flag', 'data-stars': b.repo.stars, 'data-on': 'roof' },
     E('line', { x1: x, y1: base, x2: x, y2: top, stroke: pole, 'stroke-width': 0.8 }) + E('circle', { cx: x, cy: top - 0.4, r: 0.6, fill: pole }) +
     E('g', { style: `transform-box:fill-box;transform-origin:left center;animation:wave ${r1(2.4 - 0.55 * (ctx.wind || 0))}s ease-in-out infinite` },
-      E('path', { d: `M${x + 0.4} ${top + 0.2}h8.2l-1.6 2.6l1.6 2.6h-8.2z`, fill: cloth }) +
-      E('path', { d: `M${x + 0.4} ${top + 2.8}h6.6`, stroke: mixHex(cloth, '#000000', 0.3), 'stroke-width': 0.5 })));
+      E('path', { d: `M${x + 0.4} ${top + 0.2}h${fw}l-1.6 2.6l1.6 2.6h${-fw}z`, fill: cloth }) +
+      E('path', { d: `M${x + 0.4} ${top + 2.8}h${r1(fw - 1.6)}`, stroke: mixHex(cloth, "#000000", 0.3), "stroke-width": 0.5 })));
 }
 
 // The zebra crossing sits between the third and fourth streetlamps. Its
@@ -2919,7 +2921,7 @@ function draw(themeIn, data) {
   if (lsi >= 0) p[lsi] = letters ? drawInitials(t, ctx, letters, [missed, cleanB]) : '';
   const blimp = drawBlimp(t, ctx), bsi = p.indexOf(BLIMP_SLOT);
   // a flying blimp goes in behind the city; one bobbing in place stays in front
-  if (ctx.blimpLane) p[bsi] = blimp; else p[bsi] = '';
+  p[bsi] = (ctx.blimpLane ? blimp : '') + drawPieces(t, ctx, 'fly');
   p.push(sb.panels, ctx.blimpLane ? '' : blimp, SPIRE_SLOT, drawComet(t, ctx), drawBirthFireworks(t, ctx));
   const lights = drawLights(t, ctx);
   // (special-day pieces get their roof before the everyday tank and cat)

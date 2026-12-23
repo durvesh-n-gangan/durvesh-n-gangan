@@ -52,7 +52,7 @@ const historyMap = (cc) => {
 
 const QUERY = `query($login:String!){
   user(login:$login){
-    login
+    login createdAt
     followers{ totalCount }
     contributionsCollection{ contributionCalendar{ totalContributions weeks{ contributionDays{ date contributionCount contributionLevel } } } }
     repositories(first:100, ownerAffiliations:OWNER, privacy:PUBLIC, orderBy:{field:PUSHED_AT, direction:DESC}){
@@ -61,7 +61,7 @@ const QUERY = `query($login:String!){
         primaryLanguage{ name color }
         issues(states:OPEN){ totalCount }
         pullRequests(states:OPEN){ totalCount }
-        releases(last:1){ nodes{ publishedAt } }
+        releases(last:1){ nodes{ publishedAt tagName } }
       }
     }
   }
@@ -117,6 +117,7 @@ export async function fetchRaw(username, token, { includePrivate = true, private
     open_issues: r.issues?.totalCount ?? null,
     open_prs: r.pullRequests?.totalCount ?? null,
     last_release_at: r.releases?.nodes?.[0]?.publishedAt || null,
+    last_release_tag: r.releases?.nodes?.[0]?.tagName || null,
     last_starred_at: null,
   }));
   // Fill in any repos GraphQL left blank from the public REST list.
@@ -215,6 +216,7 @@ export async function fetchRaw(username, token, { includePrivate = true, private
 
   return {
     username: u.login,
+    joined: u.createdAt || null,
     followers,
     contributions: cc?.totalContributions ?? 0,
     calendar,

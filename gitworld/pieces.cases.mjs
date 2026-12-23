@@ -18,6 +18,9 @@ export function cityFor({ today, count = 6, streak = 5, tweak, hour = 15 }) {
   return d;
 }
 
+const setDays = (raw, f) => raw.calendar.forEach((d, i) => { d.count = f(d, raw.calendar.length - 1 - i, d.count); });
+const stars = (raw) => { raw.repos[1].stars = 120; raw.repos[2].stars = 7; raw.repos[0].stars = 2; };
+const release = (k) => (raw, at) => { raw.repos[0].last_release_at = at(k); raw.repos[0].last_release_tag = 'v1.2.0'; raw.repos[2].last_release_at = at(200); raw.repos[2].last_release_tag = 'v0.9'; };
 export const CASES = {
   xtree: { on: { today: '2026-12-24' }, off: { today: '2026-12-27' }, words: /Christmas tree/ },
   sankranti: { on: { today: '2027-01-14', tweak: (raw, at) => raw.private_towers.slice(0, 3).forEach((r, i) => { r.pushed_at = at(3 + i); }) }, off: { today: '2027-01-16' }, words: /Makar Sankranti/, min: 16 },
@@ -36,4 +39,20 @@ export const CASES = {
   binary: { on: { today: '2027-09-13', count: 11 }, off: { today: '2027-09-14' }, words: /in binary: 00001011/ },
   earthday: { on: { today: '2027-04-22' }, off: { today: '2027-04-23' }, words: /Earth Day/ },
   patch: { on: { today: '2027-10-28' }, off: { today: '2027-11-02' }, words: /pumpkins? ha/ },
+  plane: { on: { today: '2027-06-10', count: 9, tweak: (raw) => setDays(raw, (d, k, n) => (k > 60 && k < 100 && d.date >= '2027' ? 3 : n)) }, off: { today: '2027-06-10', count: 0 }, words: /a plane tows a banner/ },
+  meteors: { on: { today: '2027-06-10', count: 9, tweak: (raw) => { let left = 495; setDays(raw, (d, k, n) => { if (k === 0) return n; if (k < 6 || d.date < '2027' || !left) return 0; const c = Math.min(left, 8); left -= c; return c; }); } }, off: { today: '2027-06-10' }, words: /Meteors/ },
+  arch: { on: { today: '2027-06-10', streak: 104 }, off: { today: '2027-06-10', streak: 99 }, words: /victory arch reads 100 days/ },
+  sunrise: { on: { today: '2027-06-10', tweak: (raw) => raw.calendar.unshift({ date: '2026-06-10', count: 30, level: 4 }) }, off: { today: '2027-06-11' }, words: /Golden rays/ },
+  ribbon: { on: { today: '2027-06-10', tweak: (raw) => { raw.repos[0].commit_days = [['2027-06-10', 3]]; } }, off: { today: '2027-06-10' }, words: /ribbon is cut/, min: 16 },
+  lorry: { on: { today: '2027-06-10', tweak: (raw, at) => { raw.repos[4].created_at = at(1); } }, off: { today: '2027-06-10' }, words: /A lorry drives in/ },
+  band: { on: { today: '2027-06-10', tweak: (raw) => { raw.joined = '2023-06-10T04:00:00Z'; } }, off: { today: '2027-06-10', tweak: (raw) => { raw.joined = '2023-06-11T04:00:00Z'; } }, words: /band marches/ },
+  party: { on: { today: '2027-06-10', count: 12, tweak: (raw) => { raw.repos[3].commit_days.push(['2027-06-09', 8]); } }, off: { today: '2027-06-10', count: 1, streak: 1 }, words: /A party is on/, min: 12 },
+  hero: { on: { today: '2027-06-10', count: 14 }, off: { today: '2027-06-10', count: 4 }, words: /superhero/ },
+  tumble: { on: { today: '2027-06-10', count: 0, streak: 0, tweak: (raw) => setDays(raw, (d, k, n) => (k < 32 ? 0 : n)) }, off: { today: '2027-06-10' }, words: /Tumbleweeds/ },
+  ufo: { on: { today: '2027-08-13' }, off: [{ today: '2027-08-13', count: 0 }, { today: '2027-07-13' }], words: /flying saucer/, min: 14 },
+  stars: { on: { today: '2027-06-10', tweak: stars }, off: { today: '2027-06-10' }, words: /Star plates/ },
+  solar: { on: { today: '2027-06-10', tweak: stars }, off: { today: '2027-06-10' }, words: /Solar panels/, min: 14 },
+  gold: { on: { today: '2027-06-10', tweak: stars }, off: { today: '2027-06-10' }, words: /gold, with 100 stars/ },
+  version: { on: { today: '2027-06-10', tweak: release(1) }, off: { today: '2027-06-10' }, words: /Version plates/ },
+  skylanterns: { on: { today: '2027-06-10', tweak: release(1) }, off: { today: '2027-06-10', tweak: release(5) }, words: /Paper lanterns/ },
 };

@@ -112,6 +112,8 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **A lighthouse** stands behind the city in January, lit by my first contribution of the new year.
 - **Festivals and holidays** bring their own things: a Christmas tree with a bauble for each contribution that week, kites on Makar Sankranti, the Indian flag on 26 January and 15 August, a dragon dance for Lunar New Year.
 - **More days out:** Ganesha in a pandal, garba dancers and a lit gate for Navratri and Durga Puja, rakhis on my two latest repos, Eid lanterns, a pot of pongal, a flower carpet for Onam, hearts on Valentine's Day, a giant rubber duck on April Fools' Day, a pie on Pi Day, my contributions in binary on Programmers' Day, saplings on Earth Day and pumpkins in October.
+- **Big moments:** a plane tows a banner when I pass a milestone or set a best streak, meteors fall at 500 and beyond, an arch stands from a 100-day streak, a superhero flies on my best day of the year, a party starts on a roof in my best week, and tumbleweeds roll after 30 quiet days.
+- **Repo news:** a ribbon on a repo's first day of commits, a lorry that delivers its tower, star plates, solar panels from 5 stars, a gold tower from 100, version plates, and paper lanterns after a release.
 - **Morning fog** hangs over the city on a morning before my first contribution of the day, and clears once I commit.
 - **Fireworks** go up over a repo on the day I create it.
 - **A town sign** at the edge of the city gives its population: my contributions this year. Under it, a plaque for 10, 25, 50 or 100 repos, unveiled the week I pass the mark.
