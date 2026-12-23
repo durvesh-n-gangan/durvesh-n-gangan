@@ -116,6 +116,8 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **Repo news:** a ribbon on a repo's first day of commits, a lorry that delivers its tower, star plates, solar panels from 5 stars, a gold tower from 100, version plates, and paper lanterns after a release.
 - **My own touches:** a neon city gate with my name and the medals I've earned, a records plaque, a walker who dresses for the season, and (under the street, in weeks without a train) cables glowing to the repos I worked on today.
 - **Repo details:** a CLOSED sign on archived repos, a satellite dish on repos with a live website, painted ticks for issues closed this week, and a fire engine while checks are failing.
+- **Languages and company:** each repo's language on a small plate, a greenhouse on notebook repos, a mascot for my top language, a dog by my biggest repo and a cat by my smallest, a juggler with a ball per repo I worked on today, and builders carrying bricks to the busiest one.
+- **Seasons:** a lemonade stand in summer, a cherry tree that blooms with my streak in spring, and monsoon puddles for the days I missed.
 - **Morning fog** hangs over the city on a morning before my first contribution of the day, and clears once I commit.
 - **Fireworks** go up over a repo on the day I create it.
 - **A town sign** at the edge of the city gives its population: my contributions this year. Under it, a plaque for 10, 25, 50 or 100 repos, unveiled the week I pass the mark.

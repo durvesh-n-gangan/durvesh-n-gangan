@@ -63,4 +63,13 @@ export const CASES = {
   dish: { on: { today: '2027-06-10', tweak: (raw) => { raw.repos[1].site = true; raw.repos[3].site = true; } }, off: { today: '2027-06-10' }, words: /satellite dish/, min: 16 },
   ticks: { on: { today: '2027-06-10', tweak: (raw, at) => { raw.repos[1].closed_at = [at(1), at(2), at(3)]; } }, off: { today: '2027-06-10', tweak: (raw, at) => { raw.repos[1].closed_at = [at(9)]; } }, words: /3 on AIFlow/ },
   fireengine: { on: { today: '2027-06-10', tweak: (raw) => { raw.repos[1].ci = 'fail'; } }, off: { today: '2027-06-10' }, words: /fire engine/ },
+  glyph: { on: { today: '2027-06-10' }, off: { today: '2027-06-10', tweak: (raw) => raw.repos.forEach((r) => { r.language = null; }) }, words: /Language plates:.*is TypeScript/ },
+  greenhouse: { on: { today: '2027-06-10', tweak: (raw) => { raw.repos[4].language = 'Jupyter Notebook'; raw.repos[2].language = 'Jupyter Notebook'; } }, off: { today: '2027-06-10' }, words: /greenhouse grows/, min: 14 },
+  mascot: { on: { today: '2027-02-20' }, off: { today: '2027-02-20', tweak: (raw) => raw.repos.forEach((r) => { r.language = null; }) }, words: /mascot of the most-used language, Python/ },
+  pets: { on: { today: '2027-02-20' }, off: { today: '2027-02-20', tweak: (raw) => { raw.repos = raw.repos.slice(0, 1); } }, words: /[Dd]og sits near|cat near/ },
+  juggler: { on: { today: '2027-02-20', tweak: (raw) => { for (const r of raw.repos.slice(0, 3)) r.commit_days = [['2027-02-20', 2]]; } }, off: { today: '2027-02-20', count: 0, tweak: (raw) => [...raw.repos, ...raw.private_towers].forEach((r) => { r.commit_days = []; }) }, words: /juggler keeps/ },
+  builders: { on: { today: '2027-02-20' }, off: { today: '2027-02-20', count: 1 }, words: /Two builders/ },
+  lemonade: { on: { today: '2027-05-20' }, off: { today: '2027-07-20' }, words: /lemonade stand/ },
+  blossom: { on: { today: '2027-03-25', streak: 15 }, off: { today: '2027-05-02' }, words: /cherry tree/ },
+  puddles: { on: { today: '2027-07-20', streak: 3 }, off: { today: '2027-10-20', streak: 3 }, words: /monsoon puddles?/ },
 };

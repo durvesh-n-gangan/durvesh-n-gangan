@@ -181,6 +181,15 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Satellite dish (on a roof) | Repos with a website set on GitHub |
 | Painted ticks | Issues closed in the last 7 days (up to 5) |
 | Fire engine | A repo's checks are failing |
+| Language plate | Each public repo's main language, in GitHub's colour for it |
+| Greenhouse (on a roof) | Jupyter Notebook, R and Julia repos |
+| Mascot (on the pavement) | Your most-used language: a snake for Python, a cube robot for JavaScript and TypeScript, a coffee mug for Java, a round robot otherwise |
+| Dog and cat | A dog near your biggest public repo, a cat near your smallest |
+| Juggler | A ball for each repo committed to today (2 to 6) |
+| Builders with bricks | The repo with the most commits today (3 or more) |
+| Lemonade stand | April to June in India, June to August elsewhere: a glass for each active day in the last 7 |
+| Cherry tree | March and April: more blossom for each week of streak (up to 4) |
+| Monsoon puddles | July to September in India: one for each day without a contribution in the last 7 |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |

@@ -82,6 +82,11 @@ export function medals(data) {
   if (months.size >= 12) out.push({ id: 'key', c: '#ffc53d', words: 'the golden key to the city for contributing in every month of the past year' });
   return out;
 }
+// Two letters for a language, for its plate.
+const SHORT = { JavaScript: 'JS', TypeScript: 'TS', Python: 'Py', 'Jupyter Notebook': 'Nb', 'C++': 'C+', 'C#': 'C#', HTML: '<>', CSS: '{}', SCSS: '{}', Shell: '$_', Kotlin: 'Kt', Ruby: 'Rb', Rust: 'Rs', Go: 'Go', Java: 'Ja', PHP: 'Ph', Dart: 'Da', Swift: 'Sw', R: 'R' };
+const short = (l) => SHORT[l] || l.slice(0, 2);
+const inkOn = (hex) => { const n = parseInt(String(hex).slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 140 ? '#14181f' : '#ffffff'; };
+const india = (data) => /Kolkata|Calcutta/.test(data.timezone || '');
 const bigger = (city) => [...city].filter((b) => b.repo && !b.small).sort((a, b) => b.w * b.h - a.w * a.h);
 
 export const PIECES = [
@@ -740,10 +745,14 @@ export const PIECES = [
     when: (data) => ({ name: String(data.city_name || data.username || '').slice(0, 20), motto: String(data.motto || '').slice(0, 34), medals: medals(data) }),
     say: (q) => `The city gate reads "${q.name}"${q.motto ? `, with the motto "${q.motto}"` : ''}${q.medals.length ? `, hung with ${q.medals.map((m) => m.words).join(', ')}` : ''}.`,
     draw(t, ctx, q, H) {
-      const half = r1(Math.max(q.name.length * 1.95 + 4, q.motto.length * 1.05 + 4, 20)), x = H.streetSpot(t, ctx, H.W * 0.8, half + 1, half + 1);
-      if (x == null || !q.name) return '';
+      if (!q.name) return '';
+      // a little smaller when the pavement is crowded
+      const half = r1(Math.max(q.name.length * 1.95 + 4, q.motto.length * 1.05 + 4, 20));
+      let K = 1, x = null;
+      for (K of [1, 0.85, 0.72]) { x = H.streetSpot(t, ctx, H.W * 0.8, half * K + 1, half * K + 1); if (x != null) break; }
+      if (x == null) return '';
       const top = 176, y = 190, neon = t.crisp ? t.win[t.win.length - 1] : t.mode === 'light' ? '#ff5d8f' : '#ff7ac6', iron = t.crisp ? t.win[0] : '#343a46', trim = t.crisp ? t.win[0] : '#8d99ae';
-      H.mark(ctx, 'city gate', x - half - 1, top - 1, x + half + 1, 221.5);
+      H.mark(ctx, 'city gate', x - half * K - 1, H.up(top - 1, K), x + half * K + 1, 221.5);
       let s = [-1, 1].map((f) => E('path', { d: `M${r1(x + f * (half - 1.6) - 1.6)} 221.4V${y - 5}h3.2V221.4z`, fill: iron }) + E('path', { d: `M${r1(x + f * (half - 1.6) - 2.6)} 221.6h5.2v-2.4h-5.2z`, fill: trim }) + E('circle', { cx: r1(x + f * (half - 1.6)), cy: y - 6.4, r: 1.7, fill: t.lamp || '#ffe08a' })).join('') +
         E('path', { d: `M${r1(x - half)} ${y - 1}V${y - 8}Q${x} ${top - 5} ${r1(x + half)} ${y - 8}V${y - 1}Q${x} ${y - 1} ${r1(x - half)} ${y - 1}z`, fill: iron, stroke: trim, 'stroke-width': 0.6 }) +
         E('text', { x, y: y - 3.6, 'font-family': 'monospace', 'font-size': 6, 'font-weight': 700, fill: neon, 'text-anchor': 'middle', class: t.mode === 'light' ? undefined : 'tw', style: t.mode === 'light' ? undefined : 'animation-duration:5s' }, esc(q.name));
@@ -756,7 +765,7 @@ export const PIECES = [
           : m.id === 'polyglot' ? { d: `M${r1(mx - 0.6)} ${r1(cy - 1.5)}l-1.3 1.5l1.3 1.5M${r1(mx + 0.6)} ${r1(cy - 1.5)}l1.3 1.5l-1.3 1.5`, stroke: ink, 'stroke-width': 0.6, fill: 'none' }
           : { d: `M${r1(mx + 0.3)} ${r1(cy - 2)}q1.8 1.6 1 3.2q-1 1.4 -2.2 0.2q-1 -1.4 0.4 -2.2q0.8 -0.4 0.8 -1.2z`, fill: ink });
       });
-      return s;
+      return E('g', { transform: H.atScale(x, K) }, s);
     },
   },
   {
@@ -893,6 +902,163 @@ export const PIECES = [
         E('rect', { x: 34, y: b - 18.4, width: 3, height: 2, rx: 0.6, fill: '#ff4d4d', class: 'tw', style: 'animation-duration:.5s' }) + E('rect', { x: 37.4, y: b - 18.4, width: 3, height: 2, rx: 0.6, fill: '#4dabf7', class: 'tw', style: 'animation-duration:.5s;animation-delay:-.25s' }) +
         E('rect', { x: 44.8, y: b - 8, width: 1.6, height: 1.8, rx: 0.4, fill: lamp }) + (t.mode !== 'light' ? E('path', { d: `M46.4 ${b - 7.2}l18 -3.4v7z`, fill: lamp, opacity: 0.18 }) : '') + wheel(7) + wheel(38);
       return E('g', { style: anim('carL', 8, { delay: 2.6 }) }, g);
+    },
+  },
+  {
+    // A small plate with each public repo's language, in GitHub's colour for it.
+    id: 'glyph', layer: 'front',
+    when(data, city) { const list = city.filter((b) => real(b) && b.w >= 20 && b.repo.language); return list.length ? { list } : null; },
+    say: (q) => `Language plates: ${q.list.slice(0, 6).map((b) => `${nameOf(b)} is ${b.repo.language}`).join(', ')}.`,
+    draw(t, ctx, q, H) {
+      const on = [], s = q.list.map((o) => {
+        const b = ctx.city.find((c) => c.x === o.x) || o, p = H.wallSpot(ctx, b, 10, 8, 186);
+        if (!p) return '';
+        on.push(o); H.mark(ctx, 'language', p.x, p.y, p.x + 10, p.y + 8);
+        const c = t.crisp ? t.win[t.win.length - 1] : /^#[0-9a-f]{6}$/i.test(o.repo.language_color || '') ? o.repo.language_color : '#8b949e';
+        return E('rect', { x: p.x, y: p.y, width: 10, height: 8, rx: 1.6, fill: c, stroke: t.crisp ? t.win[0] : '#ffffff', 'stroke-width': 0.5 }) + E('text', { x: r1(p.x + 5), y: r1(p.y + 6), 'font-family': 'monospace', 'font-size': 5.8, 'font-weight': 700, fill: t.crisp ? '#0f380f' : inkOn(c), 'text-anchor': 'middle' }, esc(short(o.repo.language)));
+      }).join('');
+      if (on.length) q.list = on;
+      return s;
+    },
+  },
+  {
+    // A greenhouse on the roof of notebook and data repos.
+    id: 'greenhouse', layer: 'roof',
+    when(data, city) { const list = city.filter((b) => real(b) && b.w >= 24 && ['Jupyter Notebook', 'R', 'Julia'].includes(b.repo.language)); return list.length ? { list } : null; },
+    say: (q) => `A rooftop greenhouse grows on ${q.list.map(nameOf).join(' and ')}, ${q.list.length === 1 ? 'a notebook repo' : 'notebook repos'}.`,
+    draw(t, ctx, q, H) {
+      const K = H.W < 900 ? 0.7 : 1, on = [], glass = t.crisp ? t.win[0] : '#c3fae8', bar = t.crisp ? t.win[t.win.length - 1] : '#099268', leaf = tone(t, '#40c057', 1), s = q.list.map((o) => {
+        const b = ctx.city.find((c) => c.x === o.x) || o, at = H.roofX(ctx, b, 9 * K, [12 * K, 11 * K], [0.72, 0.62, 0.5, 0.78, 0.3, 0.38]);
+        if (!at) return '';
+        const { x, base } = at; on.push(o); H.mark(ctx, 'greenhouse', x - 9 * K, base - 12 * K, x + 9 * K, base);
+        return E('g', { transform: `translate(${r1(x * (1 - K))} ${r1(base * (1 - K))}) scale(${K})` }, E('path', { d: `M${r1(x - 8.6)} ${base}v-7q8.6 -9 17.2 0v7z`, fill: glass, opacity: 0.75 }) + [-5.4, 0, 5.4].map((d, i) => E('path', { d: `M${r1(x + d)} ${base}v${-3 - (i % 2) * 1.6}m0 0q-2 -0.4 -2 -2q2 0 2 2q0 -2 2 -2.2q0 2 -2 2.2`, stroke: leaf, 'stroke-width': 0.8, fill: leaf })).join('') +
+          E('path', { d: `M${r1(x - 8.6)} ${base}v-7q8.6 -9 17.2 0v7M${r1(x - 8.6)} ${r1(base - 7)}h17.2M${r1(x - 2.9)} ${base}v-10.6M${r1(x + 2.9)} ${base}v-10.6`, stroke: bar, 'stroke-width': 0.7, fill: 'none' }));
+      }).join('');
+      if (on.length) q.list = on;
+      return s;
+    },
+  },
+  {
+    // The mascot of your most-used language: a snake for Python, a cube robot
+    // for JavaScript and TypeScript, a mug for Java, a round robot otherwise.
+    id: 'mascot', layer: 'late',
+    when(data) { const l = data.languages?.[0]?.name; return l ? { l, kind: l === 'Python' || l === 'Jupyter Notebook' ? 'snake' : ['JavaScript', 'TypeScript'].includes(l) ? 'cube robot' : l === 'Java' ? 'coffee mug' : 'little robot' } : null; },
+    say: (q) => `A ${q.kind} waves from the pavement, the mascot of the most-used language, ${q.l}.`,
+    draw(t, ctx, q, H) {
+      const x = H.streetSpot(t, ctx, H.W * 0.62, 8, 8);
+      if (x == null) return '';
+      H.mark(ctx, 'mascot', x - 7.6, 203, x + 7.6, 221.5);
+      const P = (dx, y) => `${r1(x + dx)} ${y}`, eye = (dx, y, r = 0.9) => E('circle', { cx: r1(x + dx), cy: y, r, fill: '#ffffff' }) + E('circle', { cx: r1(x + dx + 0.3), cy: y, r: r1(r * 0.5), fill: '#111111' });
+      ctx.css.push('@keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}');
+      const sway = (g) => E('g', { style: `transform-box:view-box;transform-origin:${x}px 221px;animation:sway 1.8s ease-in-out infinite` }, g);
+      if (q.kind === 'snake') {
+        const a = tone(t, '#3776ab'), y = tone(t, '#ffd43b', 1);
+        return E('ellipse', { cx: x, cy: 219.2, rx: 7, ry: 2.2, fill: a }) + E('ellipse', { cx: x, cy: 216.8, rx: 5.4, ry: 2, fill: y }) + sway(E('path', { d: `M${P(1, 216)}q-5 -2.6 -1.6 -5.6q2 -2 0.6 -4`, stroke: a, 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }) + E('ellipse', { cx: r1(x + 1), cy: 205.4, rx: 3.4, ry: 2.4, fill: a }) + eye(1.6, 204.8) + E('path', { d: `M${P(4.2, 206)}l2 0.2l0.8 -0.6M${P(6.2, 206.2)}l0.7 0.7`, stroke: '#e03131', 'stroke-width': 0.5, fill: 'none' }));
+      }
+      if (q.kind === 'coffee mug') return sway(E('path', { d: `M${P(-5, 207)}h10v11q0 3 -3 3h-4q-3 0 -3 -3z`, fill: tone(t, '#e76f00', 1) }) + E('path', { d: `M${P(5, 209.6)}q4 0 3 4q-0.6 2.4 -3 2.4`, stroke: tone(t, '#e76f00', 1), 'stroke-width': 1.4, fill: 'none' }) + eye(-1.8, 212, 1.2) + eye(1.8, 212, 1.2) + E('path', { d: `M${P(-1.4, 215)}q1.4 1.4 2.8 0`, stroke: '#111111', 'stroke-width': 0.6, fill: 'none' }));
+      const cube = q.kind === 'cube robot', c = tone(t, cube ? '#f7df1e' : '#74c0fc', 1), d = H.mix(cube ? '#f7df1e' : '#74c0fc', '#000000', 0.3), leg = t.crisp ? t.win[0] : '#495057';
+      return E('path', { d: `M${P(-2.4, 217)}v3.8h-1.4M${P(2.4, 217)}v3.8h1.4`, stroke: leg, 'stroke-width': 1.3, fill: 'none', 'stroke-linecap': 'round' }) + sway((cube ? E('rect', { x: r1(x - 5), y: 207.4, width: 10, height: 10, rx: 1, fill: c }) + E('path', { d: `M${P(5, 208)}l1.8 -1.4v9.4l-1.8 1.2zM${P(-4.6, 207.4)}l1.8 -1.4h9.6l-1.8 1.4z`, fill: d }) : E('circle', { cx: x, cy: 212.4, r: 5.4, fill: c })) + eye(-1.8, 211.4, 1.2) + eye(1.8, 211.4, 1.2) + E('path', { d: `M${P(-1.4, 214.6)}q1.4 1.2 2.8 0`, stroke: '#14181f', 'stroke-width': 0.6, fill: 'none' }) + E('path', { d: `M${P(0, cube ? 206 : 207)}v-2.2`, stroke: leg, 'stroke-width': 0.7 }) + E('circle', { cx: x, cy: cube ? 203.6 : 204.4, r: 0.9, fill: '#ff6b6b', class: 'tw', style: 'animation-duration:1.4s' }) + E('path', { d: `M${P(-5, 212)}l-2 -2.6`, stroke: leg, 'stroke-width': 1.1, 'stroke-linecap': 'round' }));
+    },
+  },
+  {
+    // A dog sits by your biggest repo and a cat by your smallest.
+    id: 'pets', layer: 'late',
+    when(data, city) { const list = city.filter((b) => real(b) && !b.repo.private).sort((a, b) => (b.repo.size_kb || 0) - (a.repo.size_kb || 0)); return list.length > 1 ? { dog: list[0], cat: list[list.length - 1] } : null; },
+    say: (q) => [q.dog && `A dog sits near ${nameOf(q.dog)}, the biggest public repo`, q.cat && `${q.dog ? 'a' : 'A'} cat near ${nameOf(q.cat)}, the smallest`].filter(Boolean).join(', and ') + '.',
+    draw(t, ctx, q, H) {
+      const spot = (b) => { const x = H.streetSpot(t, ctx, b.x + b.w * 0.6, 5.4, 5.4); if (x == null || Math.abs(x - b.x - b.w / 2) > 90) return null; H.mark(ctx, 'pet', x - 5, 208, x + 5, 221.5); return x; };
+      const wag = (ox, oy, d) => `transform-box:view-box;transform-origin:${r1(ox)}px ${oy}px;animation:sway ${d}s ease-in-out infinite`;
+      ctx.css.push('@keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}');
+      let s = '';
+      const dx = spot(q.dog);
+      if (dx == null) q.dog = null; else {
+        const c = tone(t, '#b9793f', 1), d = H.mix('#b9793f', '#000000', 0.4);
+        s += E('path', { d: `M${r1(dx - 3.4)} 220q-3 -0.6 -2.4 -4`, stroke: c, 'stroke-width': 1.3, fill: 'none', 'stroke-linecap': 'round', style: wag(dx - 3.4, 220, 0.5) }) + E('path', { d: `M${r1(dx - 4)} 221.2q-0.4 -7 4 -8.4h2.6v8.4z`, fill: c }) + E('circle', { cx: r1(dx + 1.6), cy: 211.6, r: 2.9, fill: c }) + E('path', { d: `M${r1(dx + 3.4)} 211.4h2q0.8 0.2 0.6 1.2q-0.4 0.8 -2.8 0.8z`, fill: c }) + E('path', { d: `M${r1(dx - 0.6)} 209.6q-1.8 1 -1.2 4q1.6 0 1.8 -3.6z`, fill: d }) + E('circle', { cx: r1(dx + 5.6), cy: 211.8, r: 0.5, fill: '#14181f' }) + E('circle', { cx: r1(dx + 2.8), cy: 211, r: 0.45, fill: '#14181f' }) + E('path', { d: `M${r1(dx - 0.4)} 214.2h3.8`, stroke: '#e03131', 'stroke-width': 0.9 });
+      }
+      const cx = spot(q.cat);
+      if (cx == null) q.cat = null; else {
+        const c = tone(t, '#5c6270', 1), d = t.crisp ? t.win[0] : '#e9ecef';
+        s += E('path', { d: `M${r1(cx - 2.6)} 220.6q-4.4 -0.2 -2.8 -5`, stroke: c, 'stroke-width': 1.1, fill: 'none', 'stroke-linecap': 'round', style: wag(cx - 2.6, 220.6, 2.4) }) + E('path', { d: `M${r1(cx - 3)} 221.2q0 -6 3 -7h2v7z`, fill: c }) + E('circle', { cx: r1(cx + 1), cy: 212.8, r: 2.4, fill: c }) + E('path', { d: `M${r1(cx - 1.2)} 211.6l0.2 -2.6l1.6 1.4zM${r1(cx + 3.2)} 211.6l-0.2 -2.6l-1.6 1.4z`, fill: c }) + E('path', { d: `M${r1(cx + 0.2)} 212.6h0.5M${r1(cx + 1.8)} 212.6h0.5`, stroke: '#ffe066', 'stroke-width': 0.8 }) + E('path', { d: `M${r1(cx - 0.2)} 216.4q1 1.2 2 0`, stroke: d, 'stroke-width': 1.2, fill: 'none' });
+      }
+      return s;
+    },
+  },
+  {
+    // A juggler with a ball for each repo pushed to today (2 to 6).
+    id: 'juggler', layer: 'late',
+    when(data) { const n = [...(data.repos || []), ...(data.private_towers || [])].filter((r) => !r.profile && (r.day_counts?.[data.today] > 0)).length; return n >= 2 ? { n: Math.min(6, n) } : null; },
+    say: (q) => `A juggler keeps ${q.n} balls in the air, one for each repo committed to today.`,
+    draw(t, ctx, q, H) {
+      const x = H.streetSpot(t, ctx, H.W * 0.55, 8, 8);
+      if (x == null) return '';
+      H.mark(ctx, 'juggler', x - 7, 192, x + 7, 221.5);
+      const c = t.crisp ? t.win : ['#ff6b6b', '#ffd43b', '#4dabf7', '#69db7c', '#f783ac', '#ffa94d'];
+      ctx.css.push('@keyframes jugx{0%,100%{transform:translateX(-4.6px)}50%{transform:translateX(4.6px)}}@keyframes jugy{0%,100%{transform:translateY(0)}50%{transform:translateY(-13px)}}@keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}');
+      const dur = r1(0.9 + q.n * 0.2);
+      return person(x, tone(t, '#7048e8', 1), SKIN[2], { legs: tone(t, '#e8590c') }) + E('path', { d: `M${r1(x - 2.2)} 204.8h4.4l-1.6 -4.2z`, fill: tone(t, '#ffd43b', 1) }) + E('path', { d: `M${r1(x - 1.8)} 210.4l-2.8 -1M${r1(x + 1.8)} 210.4l2.8 -1`, stroke: SKIN[2], 'stroke-width': 1.1, 'stroke-linecap': 'round' }) +
+        Array.from({ length: q.n }, (_, i) => E('g', { style: `animation:jugx ${r1(dur * 2)}s linear infinite;animation-delay:-${r1((i * dur * 2) / q.n)}s` }, E('g', { style: `animation:jugy ${dur}s cubic-bezier(.3,.7,.7,.3) infinite;animation-delay:-${r1((i * dur * 2) / q.n)}s` }, E('circle', { cx: x, cy: 207.4, r: 1.4, fill: c[i % c.length] })))).join('');
+    },
+  },
+  {
+    // Two builders carry bricks to the repo with the most commits today (3 or more).
+    id: 'builders', layer: 'moving',
+    when(data, city) { const b = city.filter((o) => real(o) && (o.repo.day_counts?.[data.today] || 0) >= 3).sort((a, c) => c.repo.day_counts[data.today] - a.repo.day_counts[data.today])[0]; return b ? { b, n: b.repo.day_counts[data.today] } : null; },
+    say: (q) => `Two builders carry bricks towards ${nameOf(q.b)}, today's busiest repo with ${plural(q.n, 'commit')}.`,
+    draw(t, ctx, q, H) {
+      const vest = tone(t, '#ff922b', 1), hat = tone(t, '#ffd43b', 1), brick = tone(t, '#c0563b'), line = H.mix('#c0563b', '#ffffff', 0.45), plank = tone(t, '#8b5a2b');
+      const man = (x, i) => { const leg = (rev) => E('g', { style: `transform-box:view-box;transform-origin:${x}px 213.6px;animation:leg .55s ease-in-out infinite alternate${rev ? '-reverse' : ''}` }, E('path', { d: `M${x} 213.6v7.2h1.2`, stroke: '#2b3a55', 'stroke-width': 1.6, 'stroke-linecap': 'round', fill: 'none' })); return leg(0) + leg(1) + E('rect', { x: x - 2, y: 208, width: 4, height: 6, rx: 1, fill: vest }) + E('path', { d: `M${x - 2} 211h4`, stroke: '#fff3bf', 'stroke-width': 0.8 }) + E('circle', { cx: x, cy: 205.8, r: 2.1, fill: SKIN[i] }) + E('path', { d: `M${x - 2.4} 205.2a2.4 2.4 0 0 1 4.8 0h1v0.7h-5.8z`, fill: hat }); };
+      let load = E('path', { d: 'M-27 213h26', stroke: plank, 'stroke-width': 1.2 });
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 4 - j; i++) load += E('rect', { x: r1(-22 + j * 2 + i * 4.1), y: r1(209.7 - j * 2.7), width: 3.8, height: 2.4, fill: brick, stroke: line, 'stroke-width': 0.3 });
+      return E('g', { style: anim('carL', 36, { delay: 12 }) }, man(-28, 1) + man(0, 2) + load + E('path', { d: 'M-27.6 209.6l1.6 3.2M0.4 209.6l-1.8 3.2', stroke: SKIN[1], 'stroke-width': 1.1, 'stroke-linecap': 'round' }));
+    },
+  },
+  {
+    // A lemonade stand in summer (April to June in India, June to August
+    // elsewhere): a glass for each of the last 7 days you contributed on.
+    id: 'lemonade', layer: 'late',
+    when(data) { const m = +(data.today || '').slice(5, 7); return (india(data) ? [4, 5, 6] : [6, 7, 8]).includes(m) ? { n: activeDays(data) } : null; },
+    say: (q) => `A lemonade stand is open for the summer${q.n ? `, with ${plural(q.n, 'glass', 'glasses')} for the days contributed on this week` : ''}.`,
+    draw(t, ctx, q, H) {
+      const x = H.streetSpot(t, ctx, H.W * 0.25, 13, 13);
+      if (x == null) return '';
+      H.mark(ctx, 'lemonade', x - 12.6, 192, x + 12.6, 221.5);
+      const y = tone(t, '#ffd43b', 1), w = t.crisp ? t.win[0] : '#ffffff', wood = tone(t, '#c08552'), leaf = tone(t, '#40c057', 1), juice = t.crisp ? y : '#ffe066';
+      let s = E('path', { d: `M${r1(x - 10.6)} 221V198M${r1(x + 10.6)} 221V198`, stroke: wood, 'stroke-width': 1.3 }) + E('path', { d: `M${r1(x - 12.6)} 198.4l2 -5h21.2l2 5z`, fill: y }) + [0, 2, 4].map((i) => E('path', { d: `M${r1(x - 8.4 + i * 4.2)} 198.4l${r1(1.2 - i * 0.24)} -5h${3.6}l${r1(0.2 + 0.2 * i)} 5z`, fill: w })).join('') + E('rect', { x: r1(x - 11.6), y: 209, width: 23.2, height: 12.2, rx: 0.8, fill: wood }) + E('rect', { x: r1(x - 12.2), y: 208, width: 24.4, height: 1.8, rx: 0.4, fill: H.mix('#c08552', '#ffffff', 0.35) });
+      s += E('circle', { cx: x, cy: 215.4, r: 4.2, fill: y }) + E('circle', { cx: x, cy: 215.4, r: 3.2, fill: '#fff9db' }) + E('path', { d: [0, 60, 120].map((a) => { const u = (a * Math.PI) / 180; return `M${r1(x - Math.cos(u) * 2.8)} ${r1(215.4 - Math.sin(u) * 2.8)}L${r1(x + Math.cos(u) * 2.8)} ${r1(215.4 + Math.sin(u) * 2.8)}`; }).join(''), stroke: y, 'stroke-width': 0.7 }) + E('path', { d: `M${r1(x + 3)} 212q1.6 -2.2 3.6 -1.4q-0.8 2.2 -3.6 1.4z`, fill: leaf });
+      for (let i = 0; i < q.n; i++) { const gx = r1(x - 10 + i * 3.2); s += E('path', { d: `M${gx} 203.8h2.2l-0.4 4.2h-1.4z`, fill: '#e7f5ff', opacity: 0.9 }) + E('path', { d: `M${r1(gx + 0.1)} 205h2l-0.3 3h-1.4z`, fill: juice }) + E('path', { d: `M${r1(gx + 1.2)} 206l0.9 -3.4`, stroke: '#e03131', 'stroke-width': 0.4 }); }
+      return s;
+    },
+  },
+  {
+    // A cherry tree in March and April: more blossom for every week the
+    // streak has run (up to 4).
+    id: 'blossom', layer: 'late',
+    when(data) { const m = (data.today || '').slice(5, 7); return m === '03' || m === '04' ? { n: Math.min(4, Math.floor((data.streak || 0) / 7)) } : null; },
+    say: (q) => (q.n ? `A cherry tree is ${['', 'starting to bloom', 'half in bloom', 'mostly in bloom', 'in full bloom'][q.n]}, more for every week of the streak.` : 'A cherry tree is in bud, waiting for a week-long streak to bloom.'),
+    draw(t, ctx, q, H) {
+      const x = H.streetSpot(t, ctx, H.W * 0.7, 12, 12);
+      if (x == null) return '';
+      H.mark(ctx, 'cherry tree', x - 11, 184, x + 11, 221.5);
+      const R = rng(hash('blossom:' + ctx.data.username)), bark = tone(t, '#6f4e37'), pinks = t.crisp ? t.win : ['#ffc9de', '#ffa8c9', '#ff8fb8', '#ffe3ee'], leaf = tone(t, '#74b816');
+      let s = E('path', { d: `M${x} 221.4q-0.6 -8 0.4 -14M${r1(x + 0.2)} 211q-4 -4 -7 -8M${r1(x + 0.2)} 209q3 -5 7 -9M${r1(x + 0.4)} 207q-1 -6 -1 -12`, stroke: bark, 'stroke-width': 1.7, fill: 'none', 'stroke-linecap': 'round' });
+      const tips = [[-7, 202], [7, 199], [-1, 194], [-4, 197], [4, 194], [0, 201], [-8, 199], [8, 203], [3, 189], [-4, 191]];
+      if (!q.n) return s + tips.map(([a, y]) => E('circle', { cx: r1(x + a), cy: y, r: 1, fill: leaf })).join('') + tips.slice(0, 6).map(([a, y]) => E('circle', { cx: r1(x + a + 1.6), cy: y - 1.4, r: 0.8, fill: pinks[2] })).join('');
+      const shown = tips.slice(0, 4 + q.n * 2 > 10 ? 10 : 2 + q.n * 2);
+      s += shown.map(([a, y], i) => E('circle', { cx: r1(x + a), cy: y, r: r1(2.4 + q.n * 0.5), fill: pinks[i % pinks.length] })).join('') + shown.map(([a, y], i) => E('circle', { cx: r1(x + a + R() * 3 - 1.5), cy: r1(y + R() * 3 - 1.5), r: 0.7, fill: '#ffffff' })).join('');
+      ctx.css.push('@keyframes petal{0%{transform:translate(0,0) rotate(0);opacity:1}85%{opacity:1}100%{transform:translate(9px,24px) rotate(300deg);opacity:0}}');
+      return s + Array.from({ length: q.n + 1 }, (_, i) => E('path', { d: `M${r1(x - 6 + i * 3.4)} ${197 + (i % 2) * 3}q1 -1 1.8 0q-0.8 1 -1.8 0z`, fill: pinks[1], class: 'fb', style: anim('petal', 5 + i, { delay: i * 1.7 }) + 'transform-box:fill-box' })).join('');
+    },
+  },
+  {
+    // Monsoon puddles on the road, July to September in India: one for each
+    // of the last 7 days without a contribution.
+    id: 'puddles', layer: 'late',
+    when(data) { const m = +(data.today || '').slice(5, 7), n = 7 - activeDays(data); return india(data) && m >= 7 && m <= 9 && n > 0 ? { n } : null; },
+    say: (q) => `${plural(q.n, 'monsoon puddle')} ${q.n === 1 ? 'lies' : 'lie'} on the road, one for each day without a contribution this week.`,
+    draw(t, ctx, q, H) {
+      const R = rng(hash('puddles:' + ctx.data.username)), c = t.crisp ? t.win[0] : t.mode === 'light' ? '#74b9e6' : '#4a76a8', shine = t.crisp ? t.win[t.win.length - 1] : '#dbeeff';
+      ctx.css.push('@keyframes ripple{0%{transform:scale(.2);opacity:.9}100%{transform:scale(1);opacity:0}}');
+      return Array.from({ length: q.n }, (_, i) => { const x = r1(H.W * ((i + 0.2 + R() * 0.6) / q.n)), y = i % 2 ? 227.4 : 240.6, rx = r1(9 + R() * 5); return E('path', { d: `M${r1(x - rx)} ${y}q0.6 -2.6 ${r1(rx * 0.7)} -2.4q${r1(rx * 0.6)} -1 ${r1(rx * 0.9)} 0.4q${r1(rx * 0.5)} 0.8 ${r1(rx * 0.3)} 2.2q-0.6 1.8 ${r1(-rx * 0.8)} 1.8q${r1(-rx * 0.9)} 0.8 ${r1(-rx * 1.1)} -2z`, fill: c, opacity: 0.85 }) + E('path', { d: `M${r1(x - rx * 0.5)} ${r1(y - 1)}h${r1(rx * 0.5)}`, stroke: shine, 'stroke-width': 0.6, opacity: 0.8 }) + E('ellipse', { cx: r1(x + rx * 0.1), cy: y, rx: r1(rx * 0.6), ry: 1.4, fill: 'none', stroke: shine, 'stroke-width': 0.5, style: `transform-box:fill-box;transform-origin:center;animation:ripple ${r1(1.4 + (i % 3) * 0.5)}s ease-out infinite;animation-delay:-${r1(R() * 2)}s` }); }).join('');
     },
   },
 ];
