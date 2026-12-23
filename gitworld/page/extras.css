@@ -5,6 +5,7 @@
 .zoombar { position: absolute; right: 10px; bottom: 10px; z-index: 3; display: flex; gap: 4px; }
 .zoombar button { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--text); font-size: 16px; line-height: 1; cursor: pointer; opacity: 0.88; }
 .zoombar button:hover { opacity: 1; border-color: var(--accent); }
+.zoombar .to3d { width: auto; padding: 0 11px; font-size: 13px; font-weight: 700; opacity: 1; border-color: var(--accent); }
 .zoombar button:disabled { opacity: 0.45; cursor: default; }
 
 .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }

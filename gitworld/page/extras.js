@@ -40,7 +40,9 @@ window.GitWorldTools = (api) => {
     ox = cx - ((cx - ox) / z) * next; oy = cy - ((cy - oy) / z) * next; z = next; place();
   };
   const zin = button('+', () => zoomAt(z * 1.5), { 'aria-label': T('Zoom in'), title: T('Zoom in') }), zout = button('−', () => zoomAt(z / 1.5), { 'aria-label': T('Zoom out'), title: T('Zoom out') }), zero = button('⟲', () => zoomAt(1), { 'aria-label': T('Reset zoom'), title: T('Reset zoom') });
-  stage.append(el('div', { class: 'zoombar' }, zero, zout, zin));
+  // (the 3D city has its own buttons; see city3d.js)
+  api.button3d = button('3D', () => { zoomAt(1); api.open3d(true); }, { class: 'to3d', 'aria-label': T('See the city in 3D'), title: T('See the city in 3D') });
+  stage.append(el('div', { class: 'zoombar' }, window.WebGLRenderingContext && api.button3d, zero, zout, zin));
   const at = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left - stage.clientLeft, e.clientY - r.top - stage.clientTop]; };
   stage.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); zoomAt(z * Math.exp(-e.deltaY / 120), ...at(e)); }, { passive: false });
   const fingers = new Map(); let moved = false, gap = 0;
@@ -68,7 +70,7 @@ window.GitWorldTools = (api) => {
   stage.addEventListener('dragstart', (e) => e.preventDefault());
   addEventListener('resize', () => { if (z > 1) place(); });
   document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !$('drawer').hidden) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !$('drawer').hidden || api.in3d()) return;
     if (e.key === '+' || e.key === '=') zoomAt(z * 1.5); else if (e.key === '-') zoomAt(z / 1.5); else if (e.key === '0') zoomAt(1);
   });
 
@@ -253,8 +255,8 @@ window.GitWorldTools = (api) => {
     panel.append(...head('Games', T('Four small games. Scores stay in this browser.')), el('div', { class: 'row' }, button(T('Find the cat'), start(findCat)), button(T('Quiz'), start(quiz)), button(T('Puzzle of the day'), start(puzzle)), button(T('Catch the coins'), start(coins))), result, area);
   }
   const sorry = (result) => { result.textContent = T('Not enough public repos on the street to play this one.'); return null; };
-  const layer = () => { const l = el('div', { class: 'play-layer' }); zoomer.append(l); return l; };
-  const quiet = (on) => { api.quiet = on; if (on) $('tip').hidden = true; };
+  const layer = () => { api.leave3d(); const l = el('div', { class: 'play-layer' }); zoomer.append(l); return l; };
+  const quiet = (on) => { api.quiet = on; if (on) { api.leave3d(); $('tip').hidden = true; } };
 
   // One small black cat hides in every theme, always in the same spot.
   function findCat(area, result) {

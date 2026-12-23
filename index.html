@@ -308,6 +308,7 @@
       $('city').src = src(name); $('city').alt = t.label + ' city';
       setPhone(narrow.matches);
       toNow();
+      if (three) dress3d();
       $('now').textContent = t.label;
       $('ownerTag').hidden = name !== owner;
       $('reset').hidden = name === owner;
@@ -377,7 +378,7 @@
     let spots = [];
     const selSpot = () => spots.find((x) => selected && x.b.name === selected);
     // (On a phone the card would cover the signs, so there it's the outline only.)
-    const hideTip = () => { const sp = selSpot(); if (sp && !$('hot').hidden && !narrow.matches) tipFor(sp.b, sp.el); else $('tip').hidden = true; };
+    const hideTip = () => { if (three) { $('tip').hidden = true; return; } const sp = selSpot(); if (sp && !$('hot').hidden && !narrow.matches) tipFor(sp.b, sp.el); else $('tip').hidden = true; };
     // What a screen reader hears on each building: the same facts as the card.
     function said(b, i, n) {
       const where = ' Building ' + (i + 1) + ' of ' + n + '.';
@@ -389,7 +390,7 @@
       return bits.filter(Boolean).join(', ') + '. Opens its details.' + where;
     }
     function hotspots() {
-      $('hint').textContent = matchMedia('(hover: none)').matches ? T('Tap a building with a name to see its details.') : T('Click a building with a name to see its details.');
+      hint();
       $('hint').hidden = !city.buildings.some((b) => !b.private);
       $('hot').replaceChildren();
       const map = narrow.matches && city.phone ? city.phone : { width: 900, buildings: city.buildings }, k = map.width / 100, v = (city.height || 260) / 100;
@@ -414,6 +415,45 @@
       for (const x of spots) x.el.classList.toggle('sel', x === sp);
       if (sp) { sp.el.tabIndex = 0; spots[0].el.tabIndex = sp === spots[0] ? 0 : -1; hideTip(); }
     }
+    // ---- The same city in 3D (gitworld/page/city3d.js), over the picture.
+    // It loads when someone asks for it: the button on the picture, or a link
+    // with view=3d. Games, the time-lapse and "Flat" go back to the picture.
+    let three = null, asking = 0;
+    const touch = matchMedia('(hover: none)').matches;
+    function hint() {
+      $('hint').textContent = three ? (touch ? T('Swipe sideways to turn the city, pinch to zoom, tap a building for its details.') : T('Drag to turn the city, click a building for its details. The buttons on the picture zoom.'))
+        : (touch ? T('Tap a building with a name to see its details.') : T('Click a building with a name to see its details.')) + (window.WebGLRenderingContext && window.GitWorldTools ? ' ' + T('Press 3D to see the city from every side.') : '');
+    }
+    const map3d = () => {
+      const m = narrow.matches && city.phone ? city.phone : { width: 900, buildings: city.buildings }, days = new Map(city.buildings.map((b) => [b.name, b.days]));
+      return { width: m.width, street: city.street, buildings: m.buildings.map((b) => (b.private ? b : { ...b, days: days.get(b.name) })) };
+    };
+    // the theme's colours in the light of the hour, and each wall's own
+    // colour, read from the flat picture
+    async function look3d(map) {
+      const [{ THEMES }, { atPhase }, { wallColours }] = await Promise.all([import('./gitworld/src/themes.mjs'), import('./gitworld/src/daynight.mjs'), import('./gitworld/src/scene3d.mjs')]);
+      const t = THEMES.find((x) => x.name === current), svg = await fetch(fileOf(current, map.width < 900) + bust).then((r) => (r.ok ? r.text() : '')).catch(() => '');
+      return [sky && current === sky.theme ? atPhase(t, info.phase) : t, wallColours(svg, map)];
+    }
+    async function dress3d() { const mine = ++asking; try { const look = await look3d(map3d()); if (three && mine === asking) three.setTheme(...look); } catch {} }
+    async function open3d(focus) {
+      if (three || !city) return;
+      const mine = ++asking, map = map3d(), was = current + narrow.matches, said3 = (s) => { $('status').className = 'status err'; $('status').textContent = s; };
+      try {
+        if (!$('when').hidden) backToNow();
+        const [{ open3d: start }, look] = await Promise.all([import('./gitworld/page/city3d.js'), look3d(map)]);
+        if (three || mine !== asking) return;
+        if (was !== current + narrow.matches) { open3d(focus); return; } // the theme or the width changed meanwhile
+        three = start({ stage: document.querySelector('.stage'), map, theme: look[0], fills: look[1], today: city.date, week: city.week, T, href: (b) => b.url, tip: tipFor, untip: () => { $('tip').hidden = true; },
+          still: () => document.documentElement.classList.contains('hc') || matchMedia('(prefers-reduced-motion: reduce)').matches,
+          pick: (b, el) => (tools && tools.onPick ? tools.onPick(b, el) : window.open(b.url, '_blank', 'noopener')),
+          onClose: (inside) => { three = null; $('hot').hidden = !$('when').hidden; hint(); hideTip(); updateHash(); if (inside && tools && tools.button3d) tools.button3d.focus({ preventScroll: true }); } });
+        if (!three) { said3(T("This browser can't show the city in 3D.")); return; }
+        $('hot').hidden = true; $('tip').hidden = true; hint(); updateHash();
+        if (selected) three.select(selected);
+        if (focus) three.focus();
+      } catch (e) { console.error(e); said3(T("The 3D city didn't load. Try refreshing.")); }
+    }
     // The keyboard tour: ← → (or ↑ ↓) to the next building, Home and End
     // to the ends of the street, Esc to step out.
     $('hot').addEventListener('keydown', (e) => {
@@ -430,6 +470,7 @@
       const sp = selSpot();
       for (const x of spots) x.el.classList.toggle('sel', x === sp);
       if (sp) { for (const x of spots) x.el.tabIndex = x === sp ? 0 : -1; }
+      if (three) three.select(selected);
       hideTip();
       updateHash();
     }
@@ -439,6 +480,7 @@
       const p = new URLSearchParams();
       if (current !== owner) p.set('theme', current);
       if (selected) p.set('repo', selected);
+      if (three) p.set('view', '3d');
       const h = p.toString();
       history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
     }
@@ -481,7 +523,7 @@
       stop();
       if (!city) return;
       $('tl').value = frames().length; $('tlLabel').textContent = T('Now');
-      $('when').hidden = true; $('hot').hidden = false;
+      $('when').hidden = true; $('hot').hidden = !!three;
       setPhone(narrow.matches);
       hideTip();
     }
@@ -489,6 +531,7 @@
     function frame(i) {
       const f = frames()[i];
       if (!f) { backToNow(); return; }
+      asking++; if (three) three.close();
       $('hot').hidden = true;
       hideTip();
       setPhone(false); // the time-lapse frames are the wide city
@@ -520,13 +563,14 @@
         const o = document.createElement('option'); o.value = n; $('repoNames').appendChild(o);
       }
       // Everything in the tools row (gitworld/page/extras.js).
-      tools = { T, lang, locale, info, city, bust, src, fileOf, still, narrow, ago, monthName, frames, hideTip, step, current: () => current, owner: () => owner, spots: () => spots, toNow: () => { if (!$('when').hidden) backToNow(); },
+      tools = { T, lang, locale, info, city, bust, src, fileOf, still, narrow, ago, monthName, frames, hideTip, step, current: () => current, owner: () => owner, spots: () => spots, open3d, leave3d: () => { asking++; if (three) three.close(); }, in3d: () => !!three, toNow: () => { if (!$('when').hidden) backToNow(); },
         refresh: () => { for (const x of cards) x.querySelector('img').src = src(x.dataset.name, true); show(current, true); } };
       if (window.GitWorldTools) window.GitWorldTools(tools);
       ready = true;
       if (want.get('repo')) { $('find').value = want.get('repo'); find(want.get('repo')); } else updateHash();
       // Turning a phone or resizing the window swaps the version.
-      narrow.addEventListener('change', () => { hideTip(); hotspots(); show(current, true); });
+      narrow.addEventListener('change', () => { const again = !!three; if (three) three.close(); hideTip(); hotspots(); show(current, true); if (again) open3d(); });
+      if (want.get('view') === '3d') open3d();
       if (frames().length) {
         $('tl').max = frames().length; $('tl').value = frames().length;
         $('tlRow').hidden = false;

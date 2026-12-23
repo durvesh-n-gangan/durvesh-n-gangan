@@ -8,6 +8,7 @@ import { atPhase, phaseAt } from '../src/daynight.mjs';
 import { selectThemes, localDate, localMinutes } from '../src/select.mjs';
 import { setBackdrop, hasBackdrop } from '../src/backdrops.mjs';
 import { cityMap } from '../src/summary.mjs';
+import { wallColours } from '../src/scene3d.mjs';
 
 const $ = (id) => document.getElementById(id);
 const saved = (k) => { try { return JSON.parse(localStorage.getItem('gitworld-' + k)); } catch { return null; } };
@@ -17,7 +18,7 @@ document.documentElement.lang = lang;
 const calm = !!saved('hc');
 document.documentElement.classList.toggle('hc', calm);
 for (const e of document.querySelectorAll('[data-t]')) e.textContent = T(e.textContent);
-for (const id of ['prev', 'next']) { $(id).title = T($(id).title); $(id).setAttribute('aria-label', $(id).title); }
+for (const id of ['prev', 'next', 'to3d']) { $(id).title = T($(id).title); $(id).setAttribute('aria-label', $(id).title); }
 
 let timezone = 'UTC';
 try { timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { /* keep UTC */ }
@@ -93,6 +94,8 @@ async function paint() {
   $('city').alt = new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('title')?.textContent || '';
   $('stage').classList.toggle('phone', small);
   spots(small);
+  lastSvg = svg;
+  if (three) three.setTheme(t, wallColours(svg, now.map3)); else if (want3d) open3d();
 }
 
 // ---- Buildings to hover, focus and click.
@@ -100,27 +103,52 @@ const ago = (iso) => {
   const d = Math.round((Date.parse(now.map.date) - Date.parse(iso)) / 864e5);
   return d <= 0 ? T('today') : d === 1 ? T('yesterday') : d < 45 ? T('{n} days ago', { n: d }) : d < 600 ? T('{n} months ago', { n: Math.round(d / 30) }) : T('{n} years ago', { n: Math.round(d / 365) });
 };
+const address = (b) => `https://github.com/${encodeURIComponent(now.data.username)}/${encodeURIComponent(b.name)}`;
+const factsOf = (b) => [[b.language, b.stars === 1 ? T('1 star') : T('{n} stars', { n: b.stars })].filter(Boolean).join(' · '), b.pushed && T('Last push {when}', { when: ago(b.pushed) })].filter(Boolean);
+function card(b, el) {
+  const tip = $('tip'), name = document.createElement('b');
+  name.textContent = b.name;
+  tip.replaceChildren(name, ...factsOf(b).map((f) => { const d = document.createElement('div'); d.textContent = f; return d; }));
+  tip.hidden = false;
+  const wrap = tip.parentElement.getBoundingClientRect(), r = el.getBoundingClientRect(), half = tip.offsetWidth / 2;
+  tip.style.left = Math.min(Math.max(r.left - wrap.left + r.width / 2, half), wrap.width - half) + 'px';
+  tip.style.top = r.top - wrap.top + 'px';
+}
+const noCard = () => { $('tip').hidden = true; };
 function spots(small) {
-  $('tip').hidden = true;
+  noCard();
   const map = small ? now.map.phone : { width: 900, buildings: now.map.buildings }, k = map.width / 100, v = now.map.height / 100;
   $('hot').replaceChildren(...map.buildings.map((b) => {
-    const a = document.createElement('a'), facts = [[b.language, b.stars === 1 ? T('1 star') : T('{n} stars', { n: b.stars })].filter(Boolean).join(' · '), b.pushed && T('Last push {when}', { when: ago(b.pushed) })].filter(Boolean);
-    a.href = `https://github.com/${encodeURIComponent(now.data.username)}/${encodeURIComponent(b.name)}`; a.target = '_blank'; a.rel = 'noopener';
-    a.setAttribute('aria-label', [b.name, ...facts].join(', '));
+    const a = document.createElement('a');
+    a.href = address(b); a.target = '_blank'; a.rel = 'noopener';
+    a.setAttribute('aria-label', [b.name, ...factsOf(b)].join(', '));
     Object.assign(a.style, { left: b.x / k + '%', top: b.y / v + '%', width: b.w / k + '%', height: b.h / v + '%' });
-    const show = () => {
-      const tip = $('tip'), name = document.createElement('b');
-      name.textContent = b.name;
-      tip.replaceChildren(name, ...facts.map((f) => { const d = document.createElement('div'); d.textContent = f; return d; }));
-      tip.hidden = false;
-      const wrap = tip.parentElement.getBoundingClientRect(), r = a.getBoundingClientRect(), half = tip.offsetWidth / 2;
-      tip.style.left = Math.min(Math.max(r.left - wrap.left + r.width / 2, half), wrap.width - half) + 'px';
-      tip.style.top = r.top - wrap.top + 'px';
-    }, hide = () => { $('tip').hidden = true; };
-    a.onmouseenter = a.onfocus = show; a.onmouseleave = a.onblur = hide;
+    a.onmouseenter = a.onfocus = () => card(b, a); a.onmouseleave = a.onblur = noCard;
     return a;
   }));
 }
+
+// ---- The same city in 3D (city3d.js), once someone asks for it.
+let three = null, want3d = false, lastSvg = '', asking = 0;
+const touch = matchMedia('(hover: none)').matches;
+const hint = () => { $('hint').textContent = !three ? '' : touch ? T('Swipe sideways to turn the city, pinch to zoom, tap a building for its details.') : T('Drag to turn the city, click a building to open it on GitHub. The buttons on the picture zoom.'); };
+$('to3d').hidden = !window.WebGLRenderingContext;
+function leave3d() { asking++; if (three) { const keep = want3d; three.close(); want3d = keep; } }
+async function open3d(focus) {
+  const mine = ++asking; want3d = true;
+  try {
+    const { open3d: start } = await import('./city3d.js');
+    if (mine !== asking || three || !now) return;
+    const { map } = now; now.map3 = { width: narrow.matches ? map.phone.width : 900, buildings: narrow.matches ? map.phone.buildings : map.buildings, street: map.street };
+    three = start({ stage: $('stage'), map: now.map3, theme: look(), fills: wallColours(lastSvg, now.map3), today: map.date, week: map.week, T, href: address, tip: card, untip: noCard,
+      still: () => calm || matchMedia('(prefers-reduced-motion: reduce)').matches,
+      onClose: (inside) => { three = null; want3d = false; $('hot').hidden = false; hint(); hash(); if (inside) $('to3d').focus({ preventScroll: true }); } });
+    if (!three) { want3d = false; say(T("This browser can't show the city in 3D."), true); return; }
+    $('hot').hidden = true; noCard(); hint(); hash();
+    if (focus) three.focus();
+  } catch (e) { console.error(e); want3d = false; say(T("The 3D city didn't load. Try refreshing."), true); }
+}
+$('to3d').onclick = () => open3d(true);
 
 // ---- Looking someone up.
 const say = (text, bad) => { $('status').textContent = text; $('status').hidden = !text; $('status').classList.toggle('err', !!bad); };
@@ -136,6 +164,7 @@ async function visit(name) {
     const answers = await lookUp(name);
     if (mine !== asked) return;
     const data = publicCity(answers, { timezone }), phone = { ...data, city_size: PHONE.buildings, width: PHONE.width };
+    leave3d(); // another street: the 3D one is built again from it
     now = { answers, data, phone, map: cityMap(data, null, phone) };
     const user = data.username;
     $('title').textContent = T("{user}'s city", { user }); document.title = $('title').textContent + ' · GitWorld';
@@ -162,11 +191,13 @@ async function copy(b, text, done) { try { await navigator.clipboard.writeText(t
 function hash() {
   const p = new URLSearchParams({ user: now.data.username });
   if (picked) p.set('theme', picked);
+  if (want3d) p.set('view', '3d');
   history.replaceState(null, '', '#' + p);
 }
 function open() {
   const p = new URLSearchParams(location.hash.slice(1));
   picked = THEMES.some((t) => t.name === p.get('theme')) ? p.get('theme') : null;
+  want3d = p.get('view') === '3d';
   if (p.get('user')) visit(p.get('user')); else $('user').focus();
 }
 const step = (d) => { const i = THEMES.findIndex((t) => t.name === themeName()); picked = THEMES[(i + d + THEMES.length) % THEMES.length].name; paint(); };
@@ -175,6 +206,6 @@ $('theme').onchange = (e) => { picked = e.target.value || null; paint(); };
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('copy').onclick = () => copy($('copy'), location.href, T('Link copied'));
-narrow.addEventListener('change', () => { if (now) paint(); });
+narrow.addEventListener('change', () => { if (now) { leave3d(); paint(); } });
 window.addEventListener('hashchange', open);
 open();

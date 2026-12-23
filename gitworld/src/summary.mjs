@@ -58,7 +58,7 @@ export function commitMessage(prev, next) {
 // city.json: where each building stands, for the page's hover cards and
 // links, in the finished picture's own units (y = 0 is its top edge).
 // Public repos get details; a private building is only a shape.
-const r1 = (v) => Math.round(v * 10) / 10;
+const r1 = (v) => Math.round(v * 10) / 10, levelOf = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4);
 export function cityMap(data, timelapse, phone) {
   // The last 26 weeks of commits, day by day, for the page's repo card.
   const from = new Date(Date.parse(data.today + 'T12:00:00Z') - 181 * 864e5).toISOString().slice(0, 10);
@@ -66,11 +66,17 @@ export function cityMap(data, timelapse, phone) {
   const info = (r, small) => r.private ? { private: true } : {
     name: r.name, url: `https://github.com/${data.username}/${r.name}`, language: r.language || null, stars: r.stars || 0,
     pushed: r.pushed_at ? r.pushed_at.slice(0, 10) : null, issues: r.open_issues || 0, ci: r.ci || null,
-    created: r.created_at ? r.created_at.slice(0, 10) : null, kb: r.size_kb || 0, commits: Object.values(r.day_counts || {}).reduce((a, n) => a + n, 0), ...(small ? {} : { days: days(r) }), color: r.language_color || null, ...(r.profile ? { profile: true } : {}),
+    created: r.created_at ? r.created_at.slice(0, 10) : null, kb: r.size_kb || 0, commits: Object.values(r.day_counts || {}).reduce((a, n) => a + n, 0), ...(small ? {} : { days: r.day_counts ? days(r) : null }), color: r.language_color || null, ...(r.profile ? { profile: true } : {}),
   };
+  // What the street shows in 3D: the lamps' levels for the last 6 days, the
+  // cars and the train's carriages. The flat picture shows the same counts.
+  const cal = (data.calendar || []).filter((d) => d.date <= data.today), now = cal.find((d) => d.date === data.today)?.count || 0;
+  const lamps = cal.slice(-6).map((d) => levelOf(d.count || 0)); while (lamps.length < 6) lamps.unshift(0);
+  const street = { lamps, cars: Math.min(4, now), train: Math.min(8, [...(data.repos || []), ...(data.private_towers || [])].filter((r) => !r.profile && r.days_since_push != null && r.days_since_push < 7).length), asleep: !data.public_only && now === 0 };
   const shown = new Set(layoutCity(data).filter((b) => !b.repo.private).map((b) => b.repo.name));
   return {
     height: HEIGHT, user: data.username, date: data.today, contributions: data.contributions || 0, week: (data.calendar || []).filter((d) => d.date <= data.today).slice(-7).reduce((n, d) => n + (d.count || 0), 0),
+    street,
     buildings: layoutCity(data).map((b) => ({ x: r1(b.x), y: r1(b.y - TOP), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo) })),
     // Public repos not on the street right now, so the page's search can
     // still say where they are (never a private repo).
