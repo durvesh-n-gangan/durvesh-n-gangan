@@ -58,20 +58,24 @@ export function commitMessage(prev, next) {
 // links. Public repos get details; a private building is only a shape.
 const r1 = (v) => Math.round(v * 10) / 10;
 export function cityMap(data, timelapse, phone) {
-  const info = (r) => r.private ? { private: true } : {
+  // The last 26 weeks of commits, day by day, for the page's repo card.
+  const from = new Date(Date.parse(data.today + 'T12:00:00Z') - 181 * 864e5).toISOString().slice(0, 10);
+  const days = (r) => Object.fromEntries(Object.entries(r.day_counts || {}).filter(([d, n]) => n > 0 && d >= from && d <= data.today).sort());
+  const info = (r, small) => r.private ? { private: true } : {
     name: r.name, url: `https://github.com/${data.username}/${r.name}`, language: r.language || null, stars: r.stars || 0,
-    pushed: r.pushed_at ? r.pushed_at.slice(0, 10) : null, issues: r.open_issues || 0, ci: r.ci || null, ...(r.profile ? { profile: true } : {}),
+    pushed: r.pushed_at ? r.pushed_at.slice(0, 10) : null, issues: r.open_issues || 0, ci: r.ci || null,
+    created: r.created_at ? r.created_at.slice(0, 10) : null, kb: r.size_kb || 0, commits: Object.values(r.day_counts || {}).reduce((a, n) => a + n, 0), ...(small ? {} : { days: days(r) }), color: r.language_color || null, ...(r.profile ? { profile: true } : {}),
   };
   const shown = new Set(layoutCity(data).filter((b) => !b.repo.private).map((b) => b.repo.name));
   return {
-    user: data.username, date: data.today,
+    user: data.username, date: data.today, contributions: data.contributions || 0, week: (data.calendar || []).filter((d) => d.date <= data.today).slice(-7).reduce((n, d) => n + (d.count || 0), 0),
     buildings: layoutCity(data).map((b) => ({ x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo) })),
     // Public repos not on the street right now, so the page's search can
     // still say where they are (never a private repo).
-    others: (data.repos || []).filter((r) => !shown.has(r.name)).sort((p, q) => String(q.pushed_at).localeCompare(String(p.pushed_at)))
+    others: (data.repos || []).filter((r) => !r.private && !shown.has(r.name)).sort((p, q) => String(q.pushed_at).localeCompare(String(p.pushed_at)))
       .map((r) => ({ name: r.name, url: `https://github.com/${data.username}/${r.name}`, pushed: r.pushed_at ? r.pushed_at.slice(0, 10) : null, ...(r.profile ? { profile: true } : {}) })),
     // The phone version: fewer buildings across a narrower picture.
-    ...(phone ? { phone: { width: phone.width, buildings: layoutCity(phone).map((b) => ({ x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo) })) } } : {}),
+    ...(phone ? { phone: { width: phone.width, buildings: layoutCity(phone).map((b) => ({ x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(210 - b.y), ...info(b.repo, true) })) } } : {}),
     timelapse,
   };
 }

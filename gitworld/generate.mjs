@@ -17,18 +17,21 @@
 //                                     README.md points here so browsers never
 //                                     show a stale copy (and gitworld-<mode>-phone-<hash>.svg,
 //                                     the phone version, for small screens)
+//   <output_dir>/cards/<repo>.svg     a card for each public repo
+//   <output_dir>/week.svg, badge.svg, strip.svg  the weekly card, the weather badge, the street on its own
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { THEMES } from './src/themes.mjs';
-import { render, describe, layoutCity, PHONE } from './src/render.mjs';
+import { render, describe, layoutCity, streetStrip, PHONE } from './src/render.mjs';
 import { fetchRaw, derive, privateCode, rawAsOf } from './src/data.mjs';
 import { demoRaw } from './src/demo.mjs';
 import { selectThemes, localDate, localHour } from './src/select.mjs';
 import { checkSvg } from './src/check.mjs';
 import { cityState, commitMessage, cityMap } from './src/summary.mjs';
 import { writePreview } from './src/preview.mjs';
+import { repoCard, weekCard, badge } from './src/extras.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -115,6 +118,27 @@ for (const [mode, name] of [['dark', pick.dark], ['light', pick.light]]) {
     liveFiles[mode + kind] = file;
   }
 }
+// The pictures that go with the city, in the live theme: a card for each
+// public repo, a weekly card, a weather badge and the street on its own.
+// The badge and the strip can sit in README.md too, so they also get a name
+// that changes with the picture.
+const liveTheme = THEMES.find((t) => t.name === pick.dark);
+const cardDir = join(out, 'cards');
+mkdirSync(cardDir, { recursive: true });
+const cards = [], extra = (file, draw) => {
+  try { const svg = draw(); checkSvg(file, svg); writeFileSync(join(out, file), svg); return svg; } catch (e) { failures.push(`${file}: ${e.message}`); return null; }
+};
+for (const r of data.repos || []) {
+  if (r.private || r.profile || !/^[\w.-]+$/.test(r.name)) continue;
+  if (extra(`cards/${r.name}.svg`, () => repoCard(liveTheme, r, data))) cards.push(`${r.name}.svg`);
+}
+for (const f of readdirSync(cardDir)) if (!cards.includes(f)) unlinkSync(join(cardDir, f));
+extra('week.svg', () => weekCard(liveTheme, data));
+for (const [name, svg] of [['badge', extra('badge.svg', () => badge(liveTheme, data))], ['strip', extra('strip.svg', () => streetStrip(liveTheme, data))]]) {
+  if (!svg) continue;
+  liveFiles[name] = `${name}-${createHash('sha1').update(svg).digest('hex').slice(0, 10)}.svg`;
+  writeFileSync(join(liveDir, liveFiles[name]), svg);
+}
 // Keep only the current versions.
 for (const f of readdirSync(liveDir)) if (!Object.values(liveFiles).includes(f)) unlinkSync(join(liveDir, f));
 // The time-lapse: the city at the end of each of the last 12 months, in
@@ -195,7 +219,8 @@ if (existsSync(readmePath) && liveFiles.dark && liveFiles.light && liveFiles['da
   const readme = readFileSync(readmePath, 'utf8');
   const esc = rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const next = readme.replace(new RegExp(`\\./${esc}/(?:live/)?gitworld-(dark|light)(-phone)?(?:-[0-9a-f]{10})?\\.svg`, 'g'),
-    (_, mode, kind) => `./${rel}/live/${liveFiles[mode + (kind || '')]}`);
+    (_, mode, kind) => `./${rel}/live/${liveFiles[mode + (kind || '')]}`)
+    .replace(new RegExp(`\\./${esc}/(?:live/)?(badge|strip)(?:-[0-9a-f]{10})?\\.svg`, 'g'), (all, name) => (liveFiles[name] ? `./${rel}/live/${liveFiles[name]}` : all));
   // The image's alt text describes the live city in words.
   const alt = describe(data, THEMES.find((t) => t.name === pick.dark)?.label) + ' Click to explore it and try other themes.';
   const next2 = next.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/gitworld-dark)`), (_, a, b) => a + alt.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);

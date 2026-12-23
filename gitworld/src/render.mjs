@@ -25,7 +25,9 @@ function mixHex(a, b, t) {
 }
 
 const CSS = `
-@media (prefers-reduced-motion:reduce){*{animation-play-state:paused!important}}
+@media (prefers-reduced-motion:reduce){*{animation-play-state:paused!important}[style*="neon"]{animation:none!important}}
+#still:target *{animation-play-state:paused!important}
+#still:target [style*="neon"]{animation:none!important}
 .fb{transform-box:fill-box;transform-origin:center}
 .tw{animation:tw 3s ease-in-out infinite}
 @keyframes tw{50%{opacity:.2}}
@@ -2603,6 +2605,23 @@ function drawMonsters(t, ctx) {
   return s;
 }
 
+// The street on its own, to close the bottom of a README: this month's
+// flowers, and today's cars and cyclists on the theme's road.
+export function streetStrip(themeIn, data) {
+  const t = resolveTheme(themeIn), keep = SCENE;
+  SCENE = { pieces: {} };
+  W = view.W = 900;
+  const ctx = { t, R: rng(hash('strip:' + data.username)), data, city: [], windows: [], defs: [], css: [], placed: [], keepOut: [] };
+  let s = GROUNDS[t.ground.type](ctx, t.ground);
+  if (t.road && ['road', 'bands', 'reflect'].includes(t.ground.type)) s += drawKerb(t, ctx);
+  if (t.road) s += drawFlowers(t, ctx) + (t.lane ? E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }) : '') + drawCyclists(t, ctx) + drawCars(t, ctx);
+  SCENE = keep;
+  const today = (data.calendar || []).find((d) => d.date === data.today)?.count || 0, title = `The street below ${data.username}'s GitWorld: ${today} contribution${today === 1 ? '' : 's'} today.`;
+  const tidy = (str) => str.replace(/(-?\d+\.\d\d)\d+/g, (m) => String(Math.round(+m * 100) / 100));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 203 900 48" width="900" height="48" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title><style>${CSS.split('\n').filter((l) => !l.startsWith('@keyframes') || /^@keyframes (carL|carR|spin)\{/.test(l)).join('\n') + ctx.css.join('')}</style>` +
+    E('clipPath', { id: 'frame' }, E('path', { d: 'M0 203H900V239A12 12 0 0 1 888 251H12A12 12 0 0 1 0 239Z' })) + `<g clip-path="url(#frame)">${s.replace(/<[^>]+>/g, tidy)}</g></svg>`;
+}
+
 // opts.width: draw the city that wide (the phone version is narrower); the
 // height stays 260.
 export function render(themeIn, data, opts = {}) {
@@ -2969,7 +2988,7 @@ function draw(themeIn, data) {
   const hb = billboardSpot(ctx);
   if (hb) mark(ctx, 'billboard', hb.x, hb.y, hb.x + hb.pw, hb.y + hb.ph);
   lastLayout = ctx.placed || [];
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(title)}"${t.crisp ? ' shape-rendering="crispEdges"' : ''}>` +
+  return `<svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(title)}"${t.crisp ? ' shape-rendering="crispEdges"' : ''}>` +
     `<title>${esc(title)}</title><style>${css}</style>` +
     (ctx.defs.length ? `<defs>${ctx.defs.join('')}</defs>` : '') +
     E('clipPath', { id: 'frame' }, E('rect', { width: W, height: H, rx: 12 })) +

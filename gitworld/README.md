@@ -33,14 +33,34 @@ Clicking the city on the profile opens `index.html` (served by GitHub Pages: Set
 
 Clicking the city opens its page on GitHub Pages (`index.html` in this repo). On it:
 
-- **Hover a building** to see the repo's name, language, stars, last push, open issues and checks; **click it** to open the repo. Private buildings say only "A private repo".
+- **Hover a building** to see the repo's name, language, stars, last push, open issues and checks; **click it** for its details: a calendar of the last 26 weeks, its commits, stars and checks, a button to open it on GitHub, and a trading card to save (common, rare from 10 commits in a year, epic from 40, legendary from 100). Ctrl- or Cmd-click goes straight to GitHub. Private buildings say only "A private repo".
 - **Replay the year** plays the city at the end of each of the last 12 months, in your configured theme; drag the slider to pick a month. Past months are rebuilt from your commit history: repos appear when you created them, and open issues and checks are left out, since GitHub keeps no history of them.
 - Try any theme; only you see it.
 - **Find a repo** by name (it suggests names as you type): its building gets an outline and its card. A public repo that isn't on the street right now gets a line saying so, with its last push and a link. Private repos can't be found.
 - **Share a view:** the address always holds the theme you're trying and the repo you found, like `#theme=noir&repo=AIFlow`, and **Copy link** copies it. Opening that link shows the same view.
-- **Keyboard tour:** Tab moves into the city as one stop; ← → (or ↑ ↓) walk from building to building, Home and End jump to the ends, Enter opens the repo and Esc steps out. Screen readers hear each building's details and its place on the street ("Building 3 of 14").
+- **Keyboard tour:** Tab moves into the city as one stop; ← → (or ↑ ↓) walk from building to building, Home and End jump to the ends, Enter shows the repo's details and Esc steps out. Screen readers hear each building's details and its place on the street ("Building 3 of 14").
+
+- **Zoom** with the + and − buttons (or keys; 0 resets), a trackpad pinch or two fingers, then drag to look around. **Full screen** drifts slowly from one end of the street to the other.
+- **Save a picture:** a desktop or phone wallpaper, or a postcard, in the theme on screen. **Compare dates** puts any two months side by side.
+- **Games:** find the cat hidden in each theme, a quiz answered by clicking buildings, a new ordering puzzle every day, and catching a coin for each contribution this week. Scores stay in the visitor's browser.
+- **High contrast, no motion** makes the page black and white with thick outlines and stands the city still. The page also speaks **Hindi and Marathi**.
+
+These tools live in `page/` (`extras.js`, `extras.css`, and `words.js` with the translations).
 
 The workflow writes what the page needs next to the images: `city.json` (where each building stands, with details for public repos only, plus the names of public repos not on the street, for the search) and `timelapse/` (one image per month).
+
+## Cards, badge and street strip
+
+The page's **Embed** button gives ready-made code for any of these, for a repo's README or a website. They redraw with the city, in the live theme:
+
+| Picture | File in `assets/gitworld/` |
+|---|---|
+| A card for each public repo | `cards/<repo>.svg` |
+| This week in numbers | `week.svg` |
+| A small weather badge | `badge.svg` |
+| The street on its own, as a divider | `strip.svg` |
+
+In this repo's own `README.md`, write `./assets/gitworld/badge.svg` or `./assets/gitworld/strip.svg`; the next redraw swaps in a name that changes with the picture, so GitHub never shows an old one.
 
 ## On phones
 

@@ -8,6 +8,10 @@ import { derive } from './src/data.mjs';
 import { demoRaw } from './src/demo.mjs';
 import { checkSvg } from './src/check.mjs';
 import { selectThemes } from './src/select.mjs';
+import { repoCard, weekCard, badge } from './src/extras.mjs';
+import { streetStrip } from './src/render.mjs';
+import { cityMap } from './src/summary.mjs';
+import { cityFor } from './pieces.cases.mjs';
 import { clashes, startPieceChecks } from './test.pieces.mjs';
 
 const pieces = startPieceChecks(); // run beside the rest
@@ -1159,6 +1163,44 @@ if (wet !== 'monsoon' || dry !== 'classic-blue') { fails++; console.error(`FAIL 
     if (!yml.includes(`          - ${t.name}\n`)) { fails++; console.error(`FAIL ${t.name} is missing from the workflow's theme list`); }
     if (!doc.includes('`' + t.name + '`')) { fails++; console.error(`FAIL ${t.name} is missing from gitworld/README.md`); }
   }
+}
+{
+  // The cards, the badge and the street strip: valid in every theme, no
+  // broken values, all text inside, and nothing about private repos.
+  const secret = 'top-secret-repo', bad = (what) => { fails++; console.error(`FAIL ${what}`); };
+  const days = [cityFor({ today: '2026-12-23' }), cityFor({ today: '2027-07-05', streak: 0, count: 0, tweak: (raw) => { raw.repos[0].name = 'a-very-long-repository-name-that-goes-on-and-on-and-on'; raw.repos[1].language = null; raw.repos[1].commit_days = []; } })];
+  let n = 0;
+  for (const d of days) {
+    d.repos.push({ ...d.repos[0], name: secret, private: true });
+    for (const t of THEMES) {
+      const all = { week: [weekCard(t, d), 420], badge: [badge(t, d), 0], strip: [streetStrip(t, d), 900] };
+      for (const r of d.repos.filter((x) => !x.private)) all['card ' + r.name] = [repoCard(t, r, d), 420];
+      for (const [what, [svg, wide]] of Object.entries(all)) {
+        n++;
+        try { checkSvg(what, svg); } catch (e) { bad(`${t.name} ${what}: ${e.message}`); }
+        if (/NaN|undefined|null|0-day streak/.test(svg.replace(/data:[^"]*/g, ''))) bad(`${t.name} ${what}: broken value`);
+        if (svg.includes(secret)) bad(`${t.name} ${what} names a private repo`);
+        if (what === 'strip') continue;
+        const width = wide || +svg.match(/viewBox="0 0 ([\d.]+)/)[1];
+        for (const [, x, size, anchor, s] of [...svg.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)].map((m) => [0, +(m[1].match(/(?:^| )x="([\d.]+)/) || [])[1], +(m[1].match(/font-size="([\d.]+)/) || [])[1], (m[1].match(/text-anchor="(\w+)/) || [])[1], m[2].replace(/&#?\w+;/g, '&')])) {
+          const w = s.length * size * 0.6, end = anchor === 'end' ? x : anchor === 'middle' ? x + w / 2 : x + w;
+          if (end > width - 4) bad(`${t.name} ${what}: "${s}" runs off the edge (${Math.round(end)} of ${width})`);
+        }
+      }
+    }
+    const map = JSON.stringify(cityMap(d, null, d)); if (map.includes(secret)) bad('city.json names a private repo');
+  }
+  console.log(`cards, badge and strip checked: ${n}`);
+  // The page: every translation keeps the {blanks} of its English line, both
+  // languages have the same lines, and each line is really used.
+  const win = {}; new Function('window', readFileSync(new URL('./page/words.js', import.meta.url), 'utf8'))(win);
+  const { hi, mr } = win.GitWorldWords, page = readFileSync(new URL('../index.html', import.meta.url), 'utf8') + readFileSync(new URL('./page/extras.js', import.meta.url), 'utf8'), blanks = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
+  for (const k of new Set([...Object.keys(hi), ...Object.keys(mr)])) {
+    if (!hi[k] || !mr[k]) bad(`page words: "${k}" is missing in ${hi[k] ? 'Marathi' : 'Hindi'}`);
+    else if (blanks(hi[k]) !== blanks(k) || blanks(mr[k]) !== blanks(k)) bad(`page words: "${k}" has different blanks`);
+    if (!page.includes(k) && !page.includes(k.replace(/'/g, "\\'"))) bad(`page words: "${k}" is not on the page any more`);
+  }
+  for (const [, k] of page.matchAll(/\bT\('((?:[^'\\]|\\.)+)'/g)) if (!hi[k.replace(/\\'/g, "'")]) bad(`page words: "${k}" has no translation`);
 }
 console.log(`auto theme dates checked: ${Object.keys(expect).length}`);
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }
