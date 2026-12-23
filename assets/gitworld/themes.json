@@ -4,7 +4,30 @@
   "live": {
     "dark": "winter-night",
     "light": "winter-night",
-    "reason": "configured theme"
+    "reason": "season: winter-night"
+  },
+  "sky": {
+    "theme": "winter-night",
+    "now": "day",
+    "timezone": "Asia/Kolkata",
+    "lights": {
+      "dawn": {
+        "label": "Winter dawn",
+        "mode": "dark"
+      },
+      "day": {
+        "label": "Winter day",
+        "mode": "light"
+      },
+      "dusk": {
+        "label": "Winter evening",
+        "mode": "dark"
+      },
+      "night": {
+        "label": "Winter night",
+        "mode": "dark"
+      }
+    }
   },
   "themes": [
     {
@@ -24,8 +47,8 @@
     },
     {
       "name": "winter-night",
-      "label": "Winter night",
-      "mode": "dark"
+      "label": "Winter day",
+      "mode": "light"
     },
     {
       "name": "diwali",
@@ -179,7 +202,7 @@
     }
   ],
   "state": {
-    "contributions": 251,
+    "contributions": 394,
     "streak": 1,
     "lamps": 3,
     "awake": true,
@@ -195,7 +218,7 @@
       "guarded-nl2sql"
     ],
     "privateCranes": 0,
-    "visit": "AIFlow",
+    "visit": "guarded-nl2sql",
     "issues": 0,
     "prs": 0
   },
