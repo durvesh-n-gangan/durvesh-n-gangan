@@ -137,6 +137,10 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Cricket (on the pavement) | On a Saturday or Sunday with contributions, where the pavement has room |
 | Monument (on the pavement) | The year you created your first repo (forks don't count), where the pavement has room |
 | Lighthouse (behind the city) | In January: dark until your first contribution of the new year, then its beam sweeps the sky for the rest of the month |
+| Christmas tree | 18 to 26 December: a bauble for each contribution in the last 7 days (up to 14); its star lights up once you've contributed today |
+| Makar Sankranti kites | 14 and 15 January: one for each repo pushed to in the last 30 days (up to 7), where the sky has room |
+| Indian flag | 26 January and 15 August: petals fall from it, one per contribution that day (up to 12) |
+| Dragon dance | Lunar New Year and the day after: longer for more active days in the last 7. Moving dates are listed in `src/pieces.mjs`; add or correct them in your config under `festival_dates` |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |

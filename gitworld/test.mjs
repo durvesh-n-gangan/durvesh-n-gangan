@@ -573,6 +573,21 @@ for (const [name, raw] of Object.entries(fixtures)) {
   console.log('round 15 checked: blimp, clock tower, workers, rainbow');
 }
 
+// Pairs of placed pieces whose boxes overlap in the last render.
+function clashes(L) {
+  const ownSign = (a, b) => a.kind === 'sign' && b.kind === 'rod' && b.x0 >= a.x0 && b.x1 <= a.x1 && Math.abs(b.y0 - a.y1) < 2, out = [];
+  const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['cricket', 'monument', 'chimney', 'water tank', 'cat', 'spire', 'rose window', 'scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+    const a = L[i], b = L[j];
+    if (ownSign(a, b) || ownSign(b, a)) continue;
+    if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
+    if ([a, b].some((q) => ['spire', 'chimney', 'water tank', 'cat'].includes(q.kind)) && [a, b].some((q) => q.kind === 'wheel' || q.kind === 'stadium' || q.kind === 'lighthouse')) continue; // both stand behind the buildings
+    const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+    if (ox > 0.4 && oy > 0.4) out.push([[a.kind, b.kind].sort().join(' × '), `${a.kind} ${a.x0}-${a.x1},${a.y0}-${a.y1} vs ${b.kind} ${b.x0}-${b.x1},${b.y0}-${b.y1}`]);
+  }
+  return out;
+}
+
 // Pieces placed in free space never cover one another: every theme, desktop
 // and phone, on an ordinary day, a busy 31 December with everything switched
 // on, and a city where every building has a name. Each piece records its box
@@ -602,23 +617,10 @@ for (const [name, raw] of Object.entries(fixtures)) {
     const d = derive(raw, { todayISO: '2026-12-17' }); d.weekly_goal = 20;
     scen.allPublic = d;
   }
-  const ownSign = (a, b) => a.kind === 'sign' && b.kind === 'rod' && b.x0 >= a.x0 && b.x1 <= a.x1 && Math.abs(b.y0 - a.y1) < 2;
   const found = new Map();
   for (const [sn, data] of Object.entries(scen)) for (const width of [900, 420]) for (const t of THEMES) {
     R.render(t, data, width === 900 ? {} : { width });
-    const L = R.lastLayout;
-    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const a = L[i], b = L[j];
-      if (ownSign(a, b) || ownSign(b, a)) continue;
-      const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['cricket', 'monument', 'chimney', 'water tank', 'cat', 'spire', 'rose window', 'scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
-      if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
-      if ([a, b].some((q) => ['spire', 'chimney', 'water tank', 'cat'].includes(q.kind)) && [a, b].some((q) => q.kind === 'wheel' || q.kind === 'stadium' || q.kind === 'lighthouse')) continue; // both stand behind the buildings
-      const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
-      if (ox > 0.4 && oy > 0.4) {
-        const key = [a.kind, b.kind].sort().join(' × ');
-        const list = found.get(key) || []; list.push(`${sn}/${width}/${t.name} (${a.kind} ${a.x0}-${a.x1},${a.y0}-${a.y1} vs ${b.kind} ${b.x0}-${b.x1},${b.y0}-${b.y1})`); found.set(key, list);
-      }
-    }
+    for (const [key, what] of clashes(R.lastLayout)) { const list = found.get(key) || []; list.push(`${sn}/${width}/${t.name} (${what})`); found.set(key, list); }
   }
   for (const [k, v] of found) { fails++; console.error(`FAIL ${v.length} overlaps of ${k}, e.g. ${v[0]}`); }
   console.log('overlaps checked: ' + Object.keys(scen).length * 2 * THEMES.length + ' renders');
@@ -1133,6 +1135,32 @@ for (const [name, raw] of Object.entries(fixtures)) {
   }
   bad(!(seen.cyclists?.size >= 20 && seen.cricket?.size >= 18 && seen.monument?.size >= 18 && seen.lighthouse?.size >= 18), `round 30 pieces missing: ${Object.entries(seen).map(([k, v]) => k + ' ' + v.size)}`);
   console.log(`round 30 checked: ${Object.entries(seen).map(([k, v]) => `${k} (${v.size} themes)`).join(', ')}`);
+}
+
+// The special-day pieces (pieces.mjs): each one shows on its day in most
+// themes, is gone when its reason is gone, is in the description only when
+// it's in the picture, and covers nothing.
+{
+  const { PIECES } = await import('./src/pieces.mjs'), { CASES, cityFor } = await import('./pieces.cases.mjs'), R = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const shown = [];
+  for (const p of PIECES) {
+    const cs = CASES[p.id];
+    if (!cs) { bad(true, `piece ${p.id} has no test case`); continue; }
+    let big = 0, small = 0;
+    const d = cityFor(cs.on);
+    for (const off of [].concat(cs.off)) { const o = cityFor(off); bad(render(THEMES[0], o).includes(`pc-${p.id}"`), `piece ${p.id} still shows after its reason is gone (${off.today})`); }
+    for (const t of THEMES) for (const width of [900, 420]) {
+      const svg = render(t, d, width === 900 ? {} : { width }), has = svg.includes(`class="pc-${p.id}"`), say = svg.match(/<title[^>]*>([^<]*)/)?.[1] || '', at = `${p.id} in ${t.name} ${width}`;
+      bad(has !== cs.words.test(say), `picture and words disagree: ${at}`);
+      if (has) width === 900 ? big++ : small++;
+      for (const [key, what] of clashes(R.lastLayout)) bad(true, `overlap of ${key} on the day of ${at} (${what})`);
+      try { checkSvg(at, svg); } catch (e) { bad(true, e.message); }
+    }
+    bad(big < (cs.min ?? 18), `piece ${p.id} shows in only ${big} themes`);
+    shown.push(`${p.id} ${big}+${small}`);
+  }
+  console.log(`round 31+ checked, pieces (themes on desktop + phone): ${shown.join(', ')}`);
 }
 
 const cfg = { theme: 'classic-blue', light_theme: 'github-light', auto: { festivals: true, seasons: true } };

@@ -75,6 +75,7 @@ if (cfg.buildings) data.city_size = cfg.buildings;
 if (!opt('--date')) data.hour = localHour(cfg.timezone || 'Asia/Kolkata');
 data.timezone = cfg.timezone || 'Asia/Kolkata';
 if (cfg.weekly_goal) data.weekly_goal = cfg.weekly_goal;
+if (cfg.festival_dates) data.festival_dates = cfg.festival_dates;
 const out = join(root, cfg.output_dir || 'assets/gitworld');
 const rel = (cfg.output_dir || 'assets/gitworld').replace(/^\.?\/*/, ''); // as written in links
 mkdirSync(join(out, 'themes', 'phone'), { recursive: true });

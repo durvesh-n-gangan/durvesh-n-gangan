@@ -2,6 +2,7 @@
 import { E, anim, pick, rng, hash, textW, twinkle, clamp, esc, r1, view, sx } from './svg.mjs';
 import { FEATURES, GROUNDS, SIGN, roofTaken, CRANE_SLOT, heatParts, billboardSpot } from './features.mjs';
 import { backdrop } from './backdrops.mjs';
+import { PIECES } from './pieces.mjs';
 
 export const H = 260, GY = 210;
 let W = 900; // the picture's width while render() runs (see view in svg.mjs)
@@ -300,6 +301,11 @@ function extras(data, scene = {}) {
   if (scene.monument !== false && founded(data)) out.push(`A stone monument reads ${founded(data)}, the year of the first repo.`);
   const lh = scene.lighthouse === false ? null : lighthouse(data);
   if (lh) out.push(lh.lit ? 'A lighthouse sweeps its beam for the first contribution of the new year.' : 'A dark lighthouse waits for the first contribution of the new year.');
+  // the special-day pieces, only the ones this picture has room for
+  for (const p of PIECES) {
+    const q = scene.pieces ? scene.pieces[p.id] : p.when(data, city0);
+    if (q) out.push(p.say(q));
+  }
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   // a city without a street (underwater) has nothing standing on it
@@ -477,7 +483,8 @@ const STAR_SLOT = '<g class="star-slot"/>';
 // Where the sun, moon or planet actually landed (with their glow).
 const discs = (ctx) => Object.entries(ctx.spots || {}).filter(([, q]) => q && !q.none && q.r).map(([k, q]) => ({ x: q.x, y: q.y, r: q.r * (k === 'planet' ? 2.8 : 1.9) + 4 }));
 function lowSpot(t, ctx, half, up) {
-  const ds = discs(ctx);
+  const ds = discs(ctx), hb = billboardSpot(ctx);
+  const board = hb ? [{ x0: hb.x, x1: hb.x + hb.pw, y0: hb.y, y1: GY }] : [];
   // only where buildings stand in front of it, never out on the street
   const left = Math.min(...ctx.city.map((b) => b.x)), right = Math.max(...ctx.city.map((b) => b.x + b.w));
   let best = null;
@@ -485,7 +492,7 @@ function lowSpot(t, ctx, half, up) {
     if (ds.some((q) => Math.abs(cx - q.x) < half + q.r)) continue;
     if ((ctx.backSpots || []).some(([a, b]) => cx + half > a - 8 && cx - half < b + 8)) continue;
     const top = Math.min(...ctx.city.filter((b) => b.x < cx + half && b.x + b.w > cx - half).map((b) => b.y), GY);
-    if ([...(ctx.signBoxes || []), ...(ctx.signPoles || [])].some((q) => q.x1 > cx - half - 2 && q.x0 < cx + half + 2 && q.y1 > top - up - 2 && q.y0 < top)) continue;
+    if ([...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...board].some((q) => q.x1 > cx - half - 2 && q.x0 < cx + half + 2 && q.y1 > top - up - 2 && q.y0 < top)) continue;
     if (top >= GY) continue;
     if (!best || top > best.top) best = { cx, top };
   }
@@ -664,7 +671,7 @@ function drawBlimp(t, ctx) {
   // keeps below the top labels and clear of anything else in the top row
   // (like the colour legend). With no such lane it bobs in the open patch of
   // sky that suits it best, in front, instead.
-  const top = (ctx.placed || []).filter((q) => q.kind === 'label').concat((ctx.keepOut || []).filter((q) => q.y0 < 30));
+  const top = (ctx.placed || []).filter((q) => q.kind === 'label').concat((ctx.keepOut || []).filter((q) => q.y0 < 60 && q.y1 - q.y0 < 20));
   let lane = null;
   for (let cy = 44; cy <= 70; cy += 2) {
     const y0 = cy - ry - 2, y1 = cy + ry + 3.2 * k + 2;
@@ -798,9 +805,9 @@ function drawWheel(t, ctx) {
   const n = Math.min(16, made);
   if (!n || !ctx.city?.length) return '';
   const R0 = W < 900 ? 24 : 32;
-  const best = lowSpot(t, ctx, R0, R0 + 4);
+  const best = lowSpot(t, ctx, R0, R0 + 8);
   if (!best) return '';
-  claimBack(ctx, best, R0, 2 * R0 + 6, 'wheel');
+  claimBack(ctx, best, R0, R0 + 8, 'wheel');
   const cx = best.cx, cy = r1(best.top - 4), night = t.mode !== 'light';
   const steel = night ? mixHex(t.far, '#ffffff', 0.32) : mixHex(t.far, '#000000', 0.25), lampC = t.lamp || '#ffe08a';
   let legs = E('path', { d: `M${r1(cx - R0 * 0.55)} ${GY}L${cx} ${cy}L${r1(cx + R0 * 0.55)} ${GY}`, stroke: steel, 'stroke-width': 1.6, fill: 'none' });
@@ -1023,8 +1030,7 @@ export function chaiCups(data) {
   return Math.min(8, (data.calendar || []).find((d) => d.date === data.today)?.count || 0);
 }
 function drawChai(t, ctx) {
-  const STREET = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post']);
-  const busy = (ctx.placed || []).filter((q) => STREET.has(q.kind) && q.y1 > 200).map((q) => [q.x0 - 3, q.x1 + 3]);
+  const busy = (ctx.placed || []).filter((q) => STREET_KINDS.has(q.kind) && q.y1 > 200).map((q) => [q.x0 - 3, q.x1 + 3]);
   for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
   const want = W * 0.42;
   let x = null;
@@ -1057,7 +1063,7 @@ function drawChai(t, ctx) {
 
 // A free spot on the pavement near `want`, clear of the lamps, signals,
 // stalls and the rest; L and R are how far the piece reaches left and right.
-const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman', 'ice cream', 'bus stop', 'bins', 'parcels', 'cricket', 'monument']);
+const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman', 'ice cream', 'bus stop', 'bins', 'parcels', 'cricket', 'monument', 'christmas tree', 'tricolour']);
 function streetSpot(t, ctx, want, L, R) {
   const busy = (ctx.placed || []).filter((q) => STREET_KINDS.has(q.kind) && q.y1 > 186).map((q) => [q.x0 - 3, q.x1 + 3]);
   for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
@@ -1162,7 +1168,7 @@ function drawKite(t, ctx) {
     for (let dy = 26; dy <= 80 && !best; dy += 4) for (let dx = 10; dx <= 64 && !best; dx += 4) {
       const kx = r1(ax + side * dx), ky = r1(ay - dy);
       if (kx < 10 || kx > W - 10 || ky < 34) continue;
-      if (hit(kx - 5, ky - 6, kx + 5, ky + 14)) continue;
+      if (hit(kx - 5.5, ky - 6.5, kx + 5.5, ky + 17.5)) continue;
       best = { ax, ay, kx, ky, side };
     }
     if (best) break;
@@ -1839,20 +1845,40 @@ function drawTank(t, ctx) {
 // Your initials as a constellation in the night themes, where the sky has
 // room for them.
 const STAR_LETTERS = { A: '0,6 2,0 4,6|1,3.6 3,3.6', B: '0,6 0,0 3,1 3,2.4 0,3 3.6,4.4 3,6 0,6', C: '4,1 2,0 0,2 0,4 2,6 4,5', D: '0,6 0,0 3,1 4,3 3,5 0,6', E: '4,0 0,0 0,6 4,6|0,3 3,3', F: '4,0 0,0 0,6|0,3 3,3', G: '4,1 2,0 0,2 0,4 2,6 4,5 4,3 2.4,3', H: '0,0 0,6|4,0 4,6|0,3 4,3', I: '2,0 2,6', J: '4,0 4,4.6 2,6 0,5', K: '0,0 0,6|4,0 0,3.4 4,6', L: '0,0 0,6 4,6', M: '0,6 0,0 2,3 4,0 4,6', N: '0,6 0,0 4,6 4,0', O: '2,0 0,2 0,4 2,6 4,4 4,2 2,0', P: '0,6 0,0 4,0.8 4,2.6 0,3.4', Q: '2,0 0,2 0,4 2,6 4,4 4,2 2,0|2.6,4 4.4,6.4', R: '0,6 0,0 4,0.8 4,2.6 0,3.4 4,6', S: '4,0.6 1.6,0 0,1.6 4,4.2 2.4,6 0,5.2', T: '0,0 4,0|2,0 2,6', U: '0,0 0,4.6 2,6 4,4.6 4,0', V: '0,0 2,6 4,0', W: '0,0 1,6 2,3 3,6 4,0', X: '0,0 4,6|4,0 0,6', Y: '0,0 2,3 4,0|2,3 2,6', Z: '0,0 4,0 0,6 4,6' };
+// A free place in the sky for a w x h box, as near x = want as possible:
+// clear of the sun and moon, signs, boards, the top labels and the towers.
+function skySpot(t, ctx, w, h, want, ys = [34, 40, 46, 52, 58]) {
+  const ds = discs(ctx), tr = ctx.topRow, bl = ctx.billboard ? [{ x0: ctx.billboard.x, x1: ctx.billboard.x + ctx.billboard.pw, y0: ctx.billboard.y, y1: ctx.billboard.y + 27 }] : [];
+  const keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || []), ...bl, ...(ctx.placed || []).filter((q) => q.y0 < 150 && !(q.kind === 'blimp' && ctx.blimpLane)), ...(ctx.city || []).map((b) => ({ x0: b.x, x1: b.x + b.w, y0: b.y - 14, y1: GY }))];
+  for (const y of ys) for (let d = 0; d < W; d += 6) for (const cx of [want + d, want - d]) {
+    const x = cx - w / 2, box = { x0: x - 6, x1: x + w + 6, y0: y - 3, y1: y + h + 3 };
+    if (box.x0 < 8 || box.x1 > W - 8 || (box.y0 < 28 && (box.x0 < tr.left || box.x1 > tr.right))) continue;
+    if (keep.some((q) => q.x1 > box.x0 && q.x0 < box.x1 && q.y1 > box.y0 && q.y0 < box.y1) || ds.some((q) => q.x + q.r > box.x0 && q.x - q.r < box.x1 && q.y + q.r > box.y0 && q.y - q.r < box.y1)) continue;
+    return { x: r1(x), y };
+  }
+  return null;
+}
+
+// The special-day pieces (pieces.mjs) of one layer.
+const HELP = { get W() { return W; }, GY, streetSpot, lowSpot, claimBack, roofX, skySpot, discs, mark, roofTaken, atScale: (x, k) => atScale(x, k), up: (y, k) => up(y, k), mix: (a, b, k) => mixHex(a, b, k) };
+function drawPieces(t, ctx, layer) {
+  let s = '';
+  for (const p of PIECES) {
+    if (p.layer !== layer || (['street', 'moving'].includes(layer) && !t.road)) continue;
+    const q = p.when(ctx.data, ctx.city || []), out = q && p.draw(t, ctx, q, HELP);
+    if (!out) continue;
+    SCENE.pieces[p.id] = q;
+    s += E('g', { class: 'pc-' + p.id }, out);
+  }
+  return s;
+}
+
 function drawConstellation(t, ctx) {
   SCENE.stars = false;
   const name = [...initials(ctx.data.username)].filter((c) => STAR_LETTERS[c]).join('');
   if (!name || t.mode === 'light' || t.crisp || !t.stars) return '';
   const K = W < 900 ? 2.6 : 3.4, lw = 4 * K, gap = 2.4 * K, w = name.length * (lw + gap) - gap, h = 6 * K;
-  const ds = discs(ctx), tr = ctx.topRow, bl = ctx.billboard ? [{ x0: ctx.billboard.x, x1: ctx.billboard.x + ctx.billboard.pw, y0: ctx.billboard.y, y1: ctx.billboard.y + 27 }] : [];
-  const keep = [...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.keepOut || []), ...(ctx.boards || []), ...bl, ...(ctx.placed || []).filter((q) => q.y0 < 150 && q.kind !== 'blimp'), ...(ctx.city || []).map((b) => ({ x0: b.x, x1: b.x + b.w, y0: b.y - 14, y1: GY }))];
-  let at = null;
-  for (const y of [34, 40, 46, 52, 58]) for (let d = 0; d < W / 2 && !at; d += 6) for (const cx of [W * 0.62 + d, W * 0.62 - d]) {
-    const x = cx - w / 2, box = { x0: x - 6, x1: x + w + 6, y0: y - 3, y1: y + h + 3 };
-    if (box.x0 < 8 || box.x1 > W - 8 || (box.y0 < 28 && (box.x0 < tr.left || box.x1 > tr.right))) continue;
-    if (keep.some((q) => q.x1 > box.x0 && q.x0 < box.x1 && q.y1 > box.y0 && q.y0 < box.y1) || ds.some((q) => q.x + q.r > box.x0 && q.x - q.r < box.x1 && q.y + q.r > box.y0 && q.y - q.r < box.y1)) continue;
-    at = { x, y }; break;
-  }
+  const at = skySpot(t, ctx, w, h, W * 0.62);
   if (!at) return '';
   SCENE.stars = true;
   const R = rng(hash('constellation:' + name)), dots = new Map();
@@ -1969,7 +1995,7 @@ function drawLighthouse(t, ctx) {
   const lh = lighthouse(ctx.data);
   SCENE.lighthouse = false;
   if (!lh || !ctx.city?.length) return '';
-  const k = W < 900 ? 0.85 : 1, half = 8 * k, spot = lowSpot(t, ctx, half, 46 * k) || lowSpot(t, ctx, half * 0.8, 34 * k);
+  const k = W < 900 ? 0.85 : 1, half = 8 * k, spot = lowSpot(t, ctx, half, 46 * k);
   if (!spot) return '';
   SCENE.lighthouse = true;
   claimBack(ctx, spot, half, 46 * k, 'lighthouse');
@@ -2238,8 +2264,7 @@ export function headline(data) {
   return n ? `${n} yesterday` : 'quiet day';
 }
 function drawNewspaper(t, ctx) {
-  const STREET = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown']);
-  const busy = (ctx.placed || []).filter((q) => STREET.has(q.kind) && q.y1 > 190).map((q) => [q.x0 - 3, q.x1 + 3]);
+  const busy = (ctx.placed || []).filter((q) => STREET_KINDS.has(q.kind) && q.y1 > 190).map((q) => [q.x0 - 3, q.x1 + 3]);
   for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
   // the box, with the headline board mounted on top of it
   const text = headline(ctx.data), bw = r1(Math.max(14, text.length * 2.2 + 3)), hw = bw / 2, want = W * 0.62;
@@ -2362,8 +2387,7 @@ export function repoPlaque(data) {
   return { m, total, metal: { 10: '#c2814a', 25: '#c9d0d8', 50: '#e6b84a', 100: '#dff3ff' }[m], unveil: fresh > 0 && total - fresh < m };
 }
 function drawTown(t, ctx) {
-  const STREET = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper']);
-  const busy = (ctx.placed || []).filter((q) => STREET.has(q.kind) && q.y1 > 186).map((q) => [q.x0 - 3, q.x1 + 3]);
+  const busy = (ctx.placed || []).filter((q) => STREET_KINDS.has(q.kind) && q.y1 > 186).map((q) => [q.x0 - 3, q.x1 + 3]);
   for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
   const pop = nextMilestone(ctx.data).total, bw = r1(Math.max(30, String(pop).length * 3.4 + 20)), want = W - bw - 14;
   let x0 = null;
@@ -2553,7 +2577,7 @@ export function render(themeIn, data, opts = {}) {
 function draw(themeIn, data) {
   lastLayout = [];
   const t = resolveTheme(themeIn);
-  SCENE = { weather: t.weather !== false, rain: !ownWeather(t), road: !!t.road };
+  SCENE = { weather: t.weather !== false, rain: !ownWeather(t), road: !!t.road, pieces: {} };
   const R = rng(hash(data.username + ':' + t.name));
   GOAL_ON = !!weekProgress(data);
   const city = layoutCity(data).map((b) => ({ ...b }));
@@ -2861,7 +2885,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawBusStop(t, ctx), drawBins(t, ctx), drawParcels(t, ctx), drawCricket(t, ctx), drawMonument(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawCyclists(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawPieces(t, ctx, 'street'), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawBusStop(t, ctx), drawBins(t, ctx), drawParcels(t, ctx), drawCricket(t, ctx), drawMonument(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawPieces(t, ctx, 'moving'), drawCyclists(t, ctx), drawCars(t, ctx));
   }
   p.push(layer('front'), drawDrizzle(t, ctx));
   p.push(yearEndFireworks(t, ctx), BANNER_SLOT); // street banners go in once the signs are placed
@@ -2871,7 +2895,7 @@ function draw(themeIn, data) {
   // Cranes are sized by where the name signs landed, so they're drawn now,
   // into the spot their layer kept for them.
   const wi = p.indexOf(WHEEL_SLOT);
-  if (wi >= 0) p[wi] = drawCable(t, ctx) + drawWheel(t, ctx) + drawStadium(t, ctx) + drawClock(t, ctx) + drawVane(t, ctx) + drawLighthouse(t, ctx);
+  if (wi >= 0) p[wi] = drawCable(t, ctx) + drawWheel(t, ctx) + drawStadium(t, ctx) + drawClock(t, ctx) + drawVane(t, ctx) + drawLighthouse(t, ctx) + drawPieces(t, ctx, 'back');
   const sb = drawSignBoards(t, ctx), li = p.indexOf(SIGN_LEGS);
   if (li >= 0) p[li] = sb.legs;
   const bi = p.indexOf(BANNER_SLOT);
@@ -2884,9 +2908,10 @@ function draw(themeIn, data) {
   p.push(sb.panels, ctx.blimpLane ? '' : blimp, SPIRE_SLOT, drawComet(t, ctx), drawBirthFireworks(t, ctx));
   const lights = drawLights(t, ctx);
   const spire = drawSpire(t, ctx), chimneys = drawChimneys(t, ctx);
-  p[p.indexOf(SPIRE_SLOT)] = spire + drawTank(t, ctx) + drawCat(t, ctx);
+  p[p.indexOf(SPIRE_SLOT)] = spire + drawTank(t, ctx) + drawCat(t, ctx) + drawPieces(t, ctx, 'roof');
   p[p.indexOf(KITE_SLOT)] = chimneys + lights + drawKite(t, ctx);
-  p[p.indexOf(STAR_SLOT)] = drawConstellation(t, ctx);
+  const skyPieces = drawPieces(t, ctx, 'sky');
+  p[p.indexOf(STAR_SLOT)] = skyPieces + drawConstellation(t, ctx);
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 

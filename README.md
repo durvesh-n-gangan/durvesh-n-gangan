@@ -110,6 +110,7 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **Kids play cricket** on the pavement on weekend days I contribute.
 - **A stone monument** carries the year of my first repo.
 - **A lighthouse** stands behind the city in January, lit by my first contribution of the new year.
+- **Festivals and holidays** bring their own things: a Christmas tree with a bauble for each contribution that week, kites on Makar Sankranti, the Indian flag on 26 January and 15 August, a dragon dance for Lunar New Year.
 - **Morning fog** hangs over the city on a morning before my first contribution of the day, and clears once I commit.
 - **Fireworks** go up over a repo on the day I create it.
 - **A town sign** at the edge of the city gives its population: my contributions this year. Under it, a plaque for 10, 25, 50 or 100 repos, unveiled the week I pass the mark.
