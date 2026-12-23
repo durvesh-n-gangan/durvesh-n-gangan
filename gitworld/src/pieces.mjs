@@ -1,3 +1,4 @@
+// © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // Things that turn up in the city on special days or when something special
 // happens. Each piece is one entry:
 //   id     its class in the picture (pc-<id>)

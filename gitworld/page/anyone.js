@@ -1,3 +1,4 @@
+// © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // city.html: any GitHub user as a city. It asks GitHub's public API for what
 // everyone may see (no key, nothing is sent anywhere else) and draws the city
 // right here with the same code the workflow uses (../src).

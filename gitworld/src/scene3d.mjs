@@ -1,3 +1,4 @@
+// © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // The city in 3D, as plain shapes: which box stands where, in which colour.
 // Built from city.json (or the same map made on city.html) and a theme.
 // Nothing here draws or touches the page, so test.three.mjs can check it;

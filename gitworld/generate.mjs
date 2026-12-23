@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // GitWorld generator.
 //
 //   node gitworld/generate.mjs                 real data (needs GITHUB_TOKEN), config theme

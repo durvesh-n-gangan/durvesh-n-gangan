@@ -1,3 +1,4 @@
+// © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // The city in 3D, over the flat picture: drag to turn it, zoom, click a
 // building. index.html and city.html load this when someone presses "3D".
 // src/scene3d.mjs says what stands where; this file draws it with WebGL, which

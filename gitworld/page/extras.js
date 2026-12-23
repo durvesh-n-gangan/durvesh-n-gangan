@@ -1,3 +1,4 @@
+// © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // The city page's tools: repo details, zoom, full screen, pictures to save,
 // two dates side by side, four small games, embed code, and a high-contrast
 // mode without motion. index.html calls GitWorldTools(api) once the city is in.
