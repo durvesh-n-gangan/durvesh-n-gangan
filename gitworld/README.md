@@ -5,16 +5,6 @@ Everything is one script: `generate.mjs` plus the files in `src/`. No packages t
 
 © 2026 Durvesh Niranjan Gangan. All rights reserved. You're welcome to look, but please don't copy or reuse this code without my permission (see [LICENSE](../LICENSE)).
 
-## Settings on GitHub
-
-1. In `gitworld.config.json`, set `"username"` to your GitHub username.
-2. On GitHub, go to the repo's **Settings → Actions → General → Workflow permissions** and choose **Read and write permissions**, so the workflow can save the images.
-3. Open the **Actions** tab, pick **GitWorld city**, and click **Run workflow**. From then on it redraws itself every hour.
-
-### Optional: private repos and full details
-
-Without a personal key, the city only knows your public repos. To add your private repos as unnamed towers (with blinking antennas when they have open issues), create a fine-grained token at **Settings → Developer settings → Personal access tokens → Fine-grained tokens**: repository access **All repositories**, permission **Issues: Read-only** (Metadata read-only is added automatically). Save it in this repo under **Settings** (the repo's own Settings tab, not your account settings) **→ Secrets and variables → Actions → New repository secret** as `GITWORLD_TOKEN`; the page is `https://github.com/<you>/<you>/settings/secrets/actions/new`. Traffic lights on private buildings also need the key to read checks (add **Commit statuses** and **Actions**, both read-only); without them private buildings simply get no light. Private repo names, code and commits are never drawn; set `"private_repos": false` in the config to turn this off. Pick the longest expiration GitHub offers (or "No expiration"). If the key expires or is deleted, the city keeps updating with your public repos and the Actions run shows a warning until you replace the secret.
-
 ## Switch themes
 
 | What you want | How |
@@ -33,9 +23,9 @@ Without a personal key, the city only knows your public repos. To add your priva
 
 With `"daynight": true`, the live city changes with the clock in your `timezone`: dawn from 6:00, day from 8:00, dusk from 17:00 and night from 19:00. Only the light changes (sky, sun or moon, stars, walls, windows and signs); every building keeps its place. The five season themes have these lights: `winter-night`, `sakura-dusk`, `monsoon`, `autumn` and `pastel-day` (`src/daynight.mjs`, with their skies painted by `art/paint.py`). Festival themes and all the others always look the same.
 
-The picture on GitHub changes when the workflow redraws it, and GitHub often starts timed runs late, so the profile can be behind the real sky, sometimes by hours. `.github/workflows/sky.yml` asks for four extra redraws a day to keep that short (its times are for India; change them if you live elsewhere). The city page doesn't have this delay: all four pictures are saved each time, and the page picks one by the clock.
+The picture on GitHub changes when the workflow redraws it, and GitHub often starts timed runs late, so the profile can be behind the real sky, sometimes by hours. `.github/workflows/sky.yml` asks for four extra redraws a day to keep that short (its times are for India). The city page doesn't have this delay: all four pictures are saved each time, and the page picks one by the clock.
 
-Clicking the city on the profile opens `index.html` (served by GitHub Pages: Settings → Pages → Deploy from a branch → main, root). Visitors can search and scroll through every theme there; it changes only their own view and resets when they leave.
+Clicking the city on the profile opens `index.html` (served by GitHub Pages). Visitors can search and scroll through every theme there; it changes only their own view and resets when they leave.
 
 ## The city page
 
@@ -273,20 +263,3 @@ List public repos by name. **Your config file is public**, so list a private rep
 ```bash
 node gitworld/generate.mjs --hide-code my-private-repo
 ```
-
-## Run it on your computer
-
-```bash
-node gitworld/generate.mjs --demo                    # sample data, no token needed
-node gitworld/generate.mjs --demo --theme cyberpunk  # make cyberpunk the live theme
-node gitworld/generate.mjs --demo --date 2026-11-08  # see what Diwali day looks like
-GITHUB_TOKEN=... node gitworld/generate.mjs          # your real data
-```
-
-Then run `python3 -m http.server` in the repo folder and open `http://localhost:8000/gallery.html`.
-
-`node gitworld/test.mjs` renders every theme for an empty account, a busy one, and the sample one, and checks the festival dates.
-
-## Add your own theme
-
-Copy any theme in `src/themes.mjs`, give it a new `name`, change the colors, and pick features from `src/features.mjs`. A theme can also set `backdrop: '<name>'` (a painting in `gitworld/art/`), `rich: false` to stay flat, `weather: false` for no rain or clouds (space, underwater), or `events: { tram: false }` (`tram`, `subway`, `kaiju`, `dragon`, `rocket`) to switch a big moment off. Add the name to the dropdown in `.github/workflows/gitworld.yml` if you want it there too.
