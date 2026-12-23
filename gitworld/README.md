@@ -3,17 +3,13 @@
 Draws an animated city from your GitHub activity, in 34 switchable themes.
 Everything is one script: `generate.mjs` plus the files in `src/`. No packages to install.
 
-## Set up (once)
+© 2026 Durvesh Niranjan Gangan. All rights reserved. You're welcome to look, but please don't copy or reuse this code without my permission (see [LICENSE](../LICENSE)).
 
-**The short way:** open the [city page for any GitHub user](https://durvesh-n-gangan.github.io/durvesh-n-gangan/city.html), type your username and follow the four steps under the picture. You add one file (`page/starter.yml`, filled in for you); its first run copies this folder and the two pages into your profile repo, writes a config and adds the picture to the top of your README (`setup.mjs`).
+## Settings on GitHub
 
-**By hand:**
-
-1. On GitHub, create a public repo named exactly like your username (for example `octocat/octocat`). GitHub shows its `README.md` on your profile.
-2. Put this whole folder in that repo.
-3. In `gitworld.config.json`, set `"username"` to your GitHub username.
-4. On GitHub, go to the repo's **Settings → Actions → General → Workflow permissions** and choose **Read and write permissions**, so the workflow can save the images.
-5. Open the **Actions** tab, pick **GitWorld city**, and click **Run workflow**. From then on it redraws itself every hour.
+1. In `gitworld.config.json`, set `"username"` to your GitHub username.
+2. On GitHub, go to the repo's **Settings → Actions → General → Workflow permissions** and choose **Read and write permissions**, so the workflow can save the images.
+3. Open the **Actions** tab, pick **GitWorld city**, and click **Run workflow**. From then on it redraws itself every hour.
 
 ### Optional: private repos and full details
 

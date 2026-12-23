@@ -54,7 +54,7 @@ async function lookUp(name) {
   };
   const [repos, seen] = await Promise.all([ask(`${u}/repos?type=owner&sort=pushed&per_page=100`), latest().catch(() => ({ events: null, more: false }))]);
   const answers = {
-    at: Date.now(), user: pick(user, ['login', 'type', 'created_at', 'followers', 'public_repos']), more: seen.more,
+    at: Date.now(), user: pick(user, ['login', 'created_at', 'followers', 'public_repos']), more: seen.more,
     repos: repos.map((r) => pick(r, ['name', 'full_name', 'fork', 'private', 'stargazers_count', 'size', 'pushed_at', 'created_at', 'language', 'archived', 'homepage', 'default_branch'])),
     events: seen.events && seen.events.map((e) => ({ type: e.type, created_at: e.created_at, repo: { name: e.repo?.name }, payload: { ...pick(e.payload, ['action', 'ref_type']), release: { tag_name: e.payload?.release?.tag_name || null } } })),
   };
@@ -81,7 +81,7 @@ async function painting(name) {
 async function paint() {
   const mine = ++turn, t = look(), { data, phone } = now;
   $('theme').value = picked || '';
-  hash(); links();
+  hash();
   try { await painting(t.backdrop); } catch (e) { say(e.message, true); return; }
   if (mine !== turn) return; // they already chose something else
   const small = narrow.matches, svg = small ? render(t, phone, { width: PHONE.width }) : render(t, data);
@@ -146,7 +146,6 @@ async function visit(name) {
     $('note').textContent = (!n ? T('No public repos yet, so the street is empty.') : more ? T('The {n} most recently pushed of {all} public repos stand here.', { n: now.map.buildings.length, all: data.total_repos }) : T('Every public repo stands here.')) + ' ' +
       (data.covered ? T('Cars, lamps and the train go by public activity GitHub still lists (the last {n} days).', { n: data.covered }) : T('Recent activity could not be read this time.')) + ' ' + T('Private repos and yearly contributions are never shown here.');
     $('view').hidden = false;
-    $('make').hidden = answers.user.type === 'Organization'; // (an organisation has no profile repo of this kind)
     say('');
     await paint();
   } catch (e) {
@@ -156,23 +155,8 @@ async function visit(name) {
   } finally { if (mine === asked) $('go').disabled = false; }
 }
 
-// ---- The guide, filled in for the person on screen.
-let starter = '';
-fetch(new URL('./starter.yml', import.meta.url)).then((r) => (r.ok ? r.text() : '')).then((s) => { starter = s; if (now) links(); }).catch(() => {});
-const file = () => starter.replace('__THEME__', picked || 'seasons').replace('__TIMEZONE__', /^[\w+\-/]+$/.test(timezone) ? timezone : 'UTC');
-function links() {
-  const user = now.data.username, home = `https://github.com/${user}/${user}`, own = now.answers.repos.find((r) => r.name.toLowerCase() === user.toLowerCase());
-  $('makeTitle').textContent = `Are you ${user}? Put the full city on your profile`;
-  $('repoHave').hidden = !own; $('repoMake').hidden = !!own;
-  $('repoHave').textContent = `✓ You already have ${user}/${user}.`;
-  $('newRepo').href = 'https://github.com/new?' + new URLSearchParams({ name: user, visibility: 'public', description: 'My GitHub profile' });
-  $('newFile').href = `${home}/new/${encodeURIComponent(own?.default_branch || 'main')}?` + new URLSearchParams({ filename: '.github/workflows/gitworld.yml', value: file() });
-  $('runs').href = home + '/actions';
-  $('secret').href = home + '/settings/secrets/actions/new';
-}
 const flash = (b, text) => { const was = b.dataset.was || (b.dataset.was = b.textContent); b.textContent = text; setTimeout(() => { b.textContent = was; }, 1800); };
 async function copy(b, text, done) { try { await navigator.clipboard.writeText(text); flash(b, done); } catch { window.prompt(b.textContent, text); } }
-$('copyFile').onclick = () => (starter ? copy($('copyFile'), file(), 'Copied') : flash($('copyFile'), 'Still loading, try again'));
 
 // ---- The address holds the view: #user=octocat&theme=noir
 function hash() {

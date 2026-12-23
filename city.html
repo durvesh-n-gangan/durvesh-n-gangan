@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GitWorld: any GitHub user as a city</title>
-<meta name="description" content="Type a GitHub username and see their public repos as an animated city. Then put one on your own profile.">
+<meta name="description" content="Type a GitHub username and see their public repos as an animated city.">
 <style>
   :root {
     --bg: #0d1117; --panel: #161b22; --raised: #1c2128; --text: #e6edf3; --muted: #8b949e;
@@ -28,8 +28,8 @@
   input, select { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
   .who input { width: 240px; max-width: 100%; }
   input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
-  button, .btn { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; text-decoration: none; display: inline-block; }
-  button:hover, .btn:hover { border-color: var(--accent); }
+  button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; text-decoration: none; display: inline-block; }
+  button:hover { border-color: var(--accent); }
   .main { font-weight: 600; color: #fff; background: #238636; border-color: rgba(240, 246, 252, 0.1); }
   .main:hover { background: #2ea043; }
   button:disabled { opacity: 0.6; cursor: default; }
@@ -50,19 +50,7 @@
   .tag { font-size: 12px; color: var(--accent); background: var(--accent-bg); border-radius: 999px; padding: 2px 10px; }
   .bar button:last-child { margin-left: auto; }
   .note { color: var(--muted); font-size: 13px; margin: 0; }
-  .make { margin-top: 28px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-  .make h2 { font-size: 17px; margin: 0 0 4px; }
-  .make > p { margin: 0 0 12px; color: var(--muted); }
-  .make ol { margin: 0; padding: 0; list-style: none; counter-reset: n; }
-  .make li { position: relative; padding: 0 0 16px 38px; counter-increment: n; }
-  .make li::before { content: counter(n); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); font-weight: 600; font-size: 13px; text-align: center; line-height: 24px; }
-  .make h3 { font-size: 14px; margin: 0 0 2px; line-height: 24px; }
-  .make li p { margin: 0 0 8px; color: var(--muted); }
-  .make li b, .make code { color: var(--text); }
-  .make code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; overflow-wrap: anywhere; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .have { color: var(--good); }
-  @media (max-width: 600px) { .who input { flex: 1; min-width: 150px; } .who label { width: 100%; } .bar select { flex: 1 1 200px; }  .make { padding: 16px 14px; } }
+  @media (max-width: 600px) { .who input { flex: 1; min-width: 150px; } .who label { width: 100%; } .bar select { flex: 1 1 200px; } }
 </style>
 <link rel="stylesheet" href="gitworld/page/extras.css">
 </head>
@@ -97,27 +85,6 @@
       <button id="copy" type="button" data-t>Copy link</button>
     </div>
     <p class="note" id="note"></p>
-  </section>
-
-  <section class="make" id="make" hidden>
-    <h2 id="makeTitle"></h2>
-    <p>The full city also has your yearly contributions, your streak and every window lit on the days you coded. It takes about five minutes, costs nothing, and then redraws itself about every hour.</p>
-    <ol>
-      <li><h3>Have a profile repo</h3>
-        <p id="repoHave" class="have" hidden></p>
-        <div id="repoMake"><p>GitHub shows the README of a public repo named exactly like you on your profile. On the page that opens, keep it <b>Public</b>, turn on <b>Add README</b>, and create it. Already have one? Skip this step.</p>
-        <div class="row"><a class="btn" id="newRepo" target="_blank" rel="noopener">Create the repo on GitHub ↗</a></div></div></li>
-      <li><h3>Add one file</h3>
-        <p>Copy the file, then open the new-file page on GitHub. It should be named <code>.github/workflows/gitworld.yml</code>. If the file is empty there, paste what you copied. Then press <b>Commit changes</b>.</p>
-        <div class="row"><button class="main" id="copyFile" type="button">Copy the file</button><a class="btn" id="newFile" target="_blank" rel="noopener">Open the new-file page ↗</a></div></li>
-      <li><h3>Wait about two minutes</h3>
-        <p>The first run starts by itself. It copies the GitWorld code from <a href="https://github.com/durvesh-n-gangan/durvesh-n-gangan" target="_blank" rel="noopener">durvesh-n-gangan's repo</a> into yours and adds the picture to the top of your README. Nothing else in your README changes.</p>
-        <div class="row"><a class="btn" id="runs" target="_blank" rel="noopener">Watch it run ↗</a></div></li>
-      <li><h3>Optional: add your private repos</h3>
-        <p>They stand in the city as buildings without a name. Their height and lit windows still hint at how big and busy they are. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a key on GitHub</a> with access to <b>All repositories</b> and one permission, <b>Issues: Read-only</b>. Save it in your profile repo as a secret named <code>GITWORLD_TOKEN</code>. Never paste the key on this page or anywhere else.</p>
-        <div class="row"><a class="btn" id="secret" target="_blank" rel="noopener">Open the secret page ↗</a></div></li>
-    </ol>
-    <p>To change the theme later, open <b>Actions → GitWorld city → Run workflow</b>. Everything else you can set is in the <a href="https://github.com/durvesh-n-gangan/durvesh-n-gangan/tree/main/gitworld#readme" target="_blank" rel="noopener">guide</a>.</p>
   </section>
 </main>
 <script src="gitworld/page/words.js"></script>

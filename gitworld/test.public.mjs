@@ -63,24 +63,8 @@ const seenFiles = new Set(), walk = (url) => {
 };
 walk(new URL('./page/anyone.js', import.meta.url));
 bad(seenFiles.size < 10, `city.html: only ${seenFiles.size} files found`);
-// the set-up: a stranger's repo gets the code, a config and the picture, once
-const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path'), { spawnSync } = await import('node:child_process');
-const yml = readFileSync(new URL('./page/starter.yml', import.meta.url), 'utf8'), dir = mkdtempSync(join(tmpdir(), 'gitworld-new-'));
-bad(!yml.includes('"__THEME__"') || !yml.includes('"__TIMEZONE__"') || encodeURIComponent(yml).length > 6000, 'starter: the file for others is wrong or too long for a link');
-const run = (cwd, args, env = {}) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: '', GITHUB_REPOSITORY_OWNER: 'some-one', GITHUB_REPOSITORY: 'some-one/some-one', ...env } });
-const setup = new URL('./setup.mjs', import.meta.url).pathname, read = (f) => readFileSync(join(dir, f), 'utf8');
-writeFileSync(join(dir, 'README.md'), '# Hello\n');
-const first = run(dir, [setup, dir], { START_THEME: 'noir', TIMEZONE: 'Europe/Paris' });
-bad(first.status !== 0, 'starter: ' + first.stderr);
-const cfg2 = JSON.parse(read('gitworld.config.json')), top = read('README.md');
-bad(cfg2.username !== 'some-one' || cfg2.theme !== 'noir' || cfg2.auto.seasons || cfg2.timezone !== 'Europe/Paris', 'starter: the config is wrong');
-bad(!top.endsWith('\n\n# Hello\n') || !top.includes('city.html#user=some-one'), 'starter: the README lost something');
-bad(/og:(title|url|image|description)" content="[^"]/.test(read('index.html').replace(/og:image:[^>]*>/g, '')), "starter: the page keeps someone else's link preview");
-bad(run(dir, ['gitworld/setup.mjs', '--theme', 'seasons']).status !== 0 || !JSON.parse(read('gitworld.config.json')).auto.seasons || run(dir, ['gitworld/setup.mjs', '--theme', 'nope']).status === 0, 'starter: changing the theme');
-const drawn = run(dir, ['gitworld/generate.mjs', '--demo', '--date', '2026-12-23']);
-bad(drawn.status !== 0 || !/live\/gitworld-dark-[0-9a-f]{10}\.svg/.test(read('README.md')), 'starter: the first drawing failed: ' + drawn.stderr);
-run(dir, [setup, dir]);
-bad(read('README.md').match(/<picture>/g).length !== 1 || !JSON.parse(read('gitworld.config.json')).auto.seasons, 'starter: a second run changed something');
-rmSync(dir, { recursive: true, force: true }); // (the temporary folder made above)
-console.log(`round 58 checked: a city for anyone, ${n} pictures, ${seenFiles.size} files, set-up`);
+// the code isn't for others to copy (LICENSE), so no page may offer it
+const page = readFileSync(new URL('../city.html', import.meta.url), 'utf8') + readFileSync(new URL('../index.html', import.meta.url), 'utf8') + readFileSync(new URL('./page/anyone.js', import.meta.url), 'utf8');
+bad(/starter\.yml|setup\.mjs|\/new\/main|on your profile<|github\.com\/new/.test(page), 'a page invites people to copy the code');
+console.log(`round 58 checked: a city for anyone, ${n} pictures, ${seenFiles.size} files`);
 if (fails) process.exitCode = 1;
