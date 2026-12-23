@@ -576,12 +576,12 @@ for (const [name, raw] of Object.entries(fixtures)) {
 // Pairs of placed pieces whose boxes overlap in the last render.
 function clashes(L) {
   const ownSign = (a, b) => a.kind === 'sign' && b.kind === 'rod' && b.x0 >= a.x0 && b.x1 <= a.x1 && Math.abs(b.y0 - a.y1) < 2, out = [];
-  const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['cricket', 'monument', 'chimney', 'water tank', 'cat', 'spire', 'rose window', 'scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
+  const DISC = new Set(['sun', 'moon', 'planet', 'earth']), DEPTH = new Set(['pie', 'cricket', 'monument', 'chimney', 'water tank', 'cat', 'spire', 'rose window', 'scaffold', 'laundry', 'kite', 'snowman', 'fountain', 'busker', 'lamp', 'house no', 'new sign', 'misses you', 'chai', 'initials', 'cleaner', 'elevator', 'open sign', 'countdown', 'newspaper', 'recap', 'finish', 'rod', 'signal', 'stall', 'walk light', 'meter', 'goal', 'goal post', 'scooter']);
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
     const a = L[i], b = L[j];
     if (ownSign(a, b) || ownSign(b, a)) continue;
     if ((DISC.has(a.kind) && DEPTH.has(b.kind)) || (DISC.has(b.kind) && DEPTH.has(a.kind))) continue; // the disc is far behind
-    if ([a, b].some((q) => ['spire', 'chimney', 'water tank', 'cat'].includes(q.kind)) && [a, b].some((q) => q.kind === 'wheel' || q.kind === 'stadium' || q.kind === 'lighthouse')) continue; // both stand behind the buildings
+    if ([a, b].some((q) => ['spire', 'chimney', 'water tank', 'cat', 'pie'].includes(q.kind)) && [a, b].some((q) => q.kind === 'wheel' || q.kind === 'stadium' || q.kind === 'lighthouse')) continue; // both stand behind the buildings
     const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
     if (ox > 0.4 && oy > 0.4) out.push([[a.kind, b.kind].sort().join(' × '), `${a.kind} ${a.x0}-${a.x1},${a.y0}-${a.y1} vs ${b.kind} ${b.x0}-${b.x1},${b.y0}-${b.y1}`]);
   }

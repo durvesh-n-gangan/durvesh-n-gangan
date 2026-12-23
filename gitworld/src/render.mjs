@@ -1063,7 +1063,7 @@ function drawChai(t, ctx) {
 
 // A free spot on the pavement near `want`, clear of the lamps, signals,
 // stalls and the rest; L and R are how far the piece reaches left and right.
-const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman', 'ice cream', 'bus stop', 'bins', 'parcels', 'cricket', 'monument', 'christmas tree', 'tricolour']);
+const STREET_KINDS = new Set(['lamp', 'signal', 'walk light', 'meter', 'stall', 'scooter', 'goal', 'goal post', 'chai', 'countdown', 'newspaper', 'town sign', 'fountain', 'busker', 'snowman', 'ice cream', 'bus stop', 'bins', 'parcels', 'cricket', 'monument']);
 function streetSpot(t, ctx, want, L, R) {
   const busy = (ctx.placed || []).filter((q) => STREET_KINDS.has(q.kind) && q.y1 > 186).map((q) => [q.x0 - 3, q.x1 + 3]);
   for (const m of monsterXs(t, ctx)) busy.push([m - 9, m + 9]);
@@ -1859,11 +1859,26 @@ function skySpot(t, ctx, w, h, want, ys = [34, 40, 46, 52, 58]) {
   return null;
 }
 
+// A free place on a tower's front for something w x h, near the middle and
+// no lower than `low` (above the street lamps).
+function wallSpot(ctx, b, w, h, low = 150) {
+  const list = [...(ctx.placed || []), ...(ctx.signBoxes || []), ...(ctx.signPoles || []), ...(ctx.boards || []).filter((q) => !q.back)];
+  for (let y = b.y + 10; y + h <= low; y += 3) for (const f of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+    const x = r1(b.x + (b.w - w) * f);
+    if (x < b.x + 1 || x + w > b.x + b.w - 1) continue;
+    if (!list.some((q) => q.x1 > x - 1 && q.x0 < x + w + 1 && q.y1 > y - 1 && q.y0 < y + h + 1)) return { x, y: r1(y) };
+  }
+  return null;
+}
+
 // The special-day pieces (pieces.mjs) of one layer.
-const HELP = { get W() { return W; }, GY, streetSpot, lowSpot, claimBack, roofX, skySpot, discs, mark, roofTaken, atScale: (x, k) => atScale(x, k), up: (y, k) => up(y, k), mix: (a, b, k) => mixHex(a, b, k) };
+const HELP = { get W() { return W; }, GY, streetSpot, lowSpot, claimBack, roofX, skySpot, wallSpot, discs, roofTaken, GOAL: () => GOAL_ON,
+  // (anything standing on the pavement joins the list the others keep clear of)
+  mark(ctx, kind, x0, y0, x1, y1) { if (y1 > 200) STREET_KINDS.add(kind); mark(ctx, kind, x0, y0, x1, y1); },
+  atScale: (x, k) => atScale(x, k), up: (y, k) => up(y, k), mix: (a, b, k) => mixHex(a, b, k) };
 function drawPieces(t, ctx, layer) {
   let s = '';
-  for (const p of PIECES) {
+  for (const p of [...PIECES].sort((a, b) => !!b.first - !!a.first)) {
     if (p.layer !== layer || (['street', 'moving'].includes(layer) && !t.road)) continue;
     const q = p.when(ctx.data, ctx.city || []), out = q && p.draw(t, ctx, q, HELP);
     if (!out) continue;
@@ -2907,9 +2922,10 @@ function draw(themeIn, data) {
   if (ctx.blimpLane) p[bsi] = blimp; else p[bsi] = '';
   p.push(sb.panels, ctx.blimpLane ? '' : blimp, SPIRE_SLOT, drawComet(t, ctx), drawBirthFireworks(t, ctx));
   const lights = drawLights(t, ctx);
-  const spire = drawSpire(t, ctx), chimneys = drawChimneys(t, ctx);
-  p[p.indexOf(SPIRE_SLOT)] = spire + drawTank(t, ctx) + drawCat(t, ctx) + drawPieces(t, ctx, 'roof');
-  p[p.indexOf(KITE_SLOT)] = chimneys + lights + drawKite(t, ctx);
+  // (special-day pieces get their roof before the everyday tank and cat)
+  const spire = drawSpire(t, ctx), roofPieces = drawPieces(t, ctx, 'roof'), chimneys = drawChimneys(t, ctx);
+  p[p.indexOf(SPIRE_SLOT)] = spire + drawTank(t, ctx) + drawCat(t, ctx) + roofPieces;
+  p[p.indexOf(KITE_SLOT)] = chimneys + lights + drawKite(t, ctx) + drawPieces(t, ctx, 'front');
   const skyPieces = drawPieces(t, ctx, 'sky');
   p[p.indexOf(STAR_SLOT)] = skyPieces + drawConstellation(t, ctx);
   const ci = p.findIndex((x) => x.includes(CRANE_SLOT));

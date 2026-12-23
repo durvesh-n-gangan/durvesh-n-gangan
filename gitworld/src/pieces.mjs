@@ -2,7 +2,9 @@
 // happens. Each piece is one entry:
 //   id     its class in the picture (pc-<id>)
 //   layer  where it's drawn: 'sky', 'back' (behind the towers), 'roof',
-//          'street' (needs a road) or 'moving' (crosses the street)
+//          'front' (on the towers, behind the name signs), 'street' (needs a
+//          road) or 'moving' (crosses the street)
+//   first  true for a one-day piece that gets its place before the others
 //   when   what it shows, from your data, or null when it isn't there
 //   draw   the drawing, or '' when there's no free room for it
 //   say    the sentence for the picture's description
@@ -33,6 +35,21 @@ export const todayCount = (data) => (data.calendar || []).find((d) => d.date ===
 const weekCount = (data) => (data.calendar || []).slice(-7).reduce((a, d) => a + (d.count || 0), 0);
 const plural = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
 const TRI = ['#ff9933', '#ffffff', '#138808'];
+const activeDays = (data) => (data.calendar || []).slice(-7).filter((d) => d.count > 0).length;
+const SKIN = ['#c68642', '#8d5524', '#e0ac69', '#a86b3c'];
+const nameOf = (b) => (b.repo.private ? 'a private repo' : b.repo.name);
+const real = (b) => b.repo && !b.repo.profile && !b.small;
+// colours for a piece: pixel themes only have their own few
+const tone = (t, c, k = 0) => (t.crisp ? (k ? t.win[t.win.length - 1] : t.dwin || t.win[0]) : c);
+// a small standing person, feet on the pavement, `f` = 1 facing right
+function person(cx, shirt, skin, { legs = '#2b3a55', hair = '#1b1410', skirt = '', f = 1 } = {}) {
+  return (skirt ? E('path', { d: `M${r1(cx - 1.8)} 213.6h3.6l3 6.6q-4.8 1.6 -9.6 0z`, fill: skirt }) + E('path', { d: `M${r1(cx - 1.4)} 220v1.2h${1.2 * f}M${r1(cx + 1.4)} 220v1.2h${1.2 * f}`, stroke: skin, 'stroke-width': 0.9, fill: 'none' })
+    : E('path', { d: `M${r1(cx - 1)} 214v7h${1.2 * f}M${r1(cx + 1)} 214v7h${1.2 * f}`, stroke: legs, 'stroke-width': 1.4, fill: 'none' })) +
+    E('rect', { x: r1(cx - 2), y: 209, width: 4, height: 5.6, rx: 1.1, fill: shirt }) + E('circle', { cx: r1(cx), cy: 206.8, r: 2.1, fill: skin }) + E('path', { d: `M${r1(cx - 2.2)} 206.8a2.2 2.2 0 0 1 4.4 0q-2.2 -1.4 -4.4 0z`, fill: hair });
+}
+// a clay lamp with its flame
+const diya = (x, y, lit) => E('path', { d: `M${r1(x - 2)} ${r1(y - 1.4)}h4q-0.4 1.6 -2 1.6t-2 -1.6z`, fill: '#b5562c' }) + (lit ? E('path', { d: `M${r1(x)} ${r1(y - 5)}q1.6 2 0 3.6q-1.6 -1.6 0 -3.6z`, fill: '#ffd43b', class: 'tw', style: 'animation-duration:1.3s' }) : '');
+const heart = (x, y, k) => `M${r1(x)} ${r1(y + 3 * k)}C${r1(x - 4 * k)} ${r1(y)} ${r1(x - 2.6 * k)} ${r1(y - 3 * k)} ${r1(x)} ${r1(y - 1 * k)}C${r1(x + 2.6 * k)} ${r1(y - 3 * k)} ${r1(x + 4 * k)} ${r1(y)} ${r1(x)} ${r1(y + 3 * k)}z`;
 
 export const PIECES = [
   {
@@ -139,6 +156,280 @@ export const PIECES = [
         E('path', { d: 'M4 192q-6 1 -6 7q0 7 7 7.6l4 -2l7.6 1.2q2 -1.4 0.4 -2.8l-6 -1.6l7 -1.4q2.4 -2.4 -0.6 -3.8l-5.4 -0.6q-3 -4 -8 -3.6z', fill: red }) + E('path', { d: 'M3 192.6q-4 -4 -8 -3.4q3 1.6 4 5zM7 192.4q-1 -5 -5 -6.6q1.4 3 1.6 6.4z', fill: gold }) +
         E('circle', { cx: 8, cy: 195.8, r: 1.9, fill: '#ffffff' }) + E('circle', { cx: 8.6, cy: 195.8, r: 0.9, fill: '#111827' }) + E('path', { d: 'M9.4 202.4l1 -1.6l1 1.6l1 -1.6l1 1.6', stroke: '#ffffff', 'stroke-width': 0.7, fill: 'none' }) + E('path', { d: 'M16 198.6q4 -0.6 5 2.4M6 206q2 4 5 3.4', stroke: gold, 'stroke-width': 0.8, fill: 'none', 'stroke-linecap': 'round' }));
       return E('g', { style: anim('carL', 34, { delay: 15 }) }, legs + body + head);
+    },
+  },
+  {
+    // Ganesh Chaturthi and the 10 days after: Ganesha in a small pandal, with
+    // a lamp lit for each of the last 7 days you contributed on.
+    id: 'ganesh', layer: 'street',
+    when(data) { const d = daysFrom(data, 'ganesh-chaturthi'); return d != null && d >= 0 && d <= 10 ? { n: activeDays(data) } : null; },
+    say: (q) => `Ganesha sits in a pandal on the pavement for Ganesh Chaturthi, with ${q.n} of 7 lamps lit for the days contributed on this week.`,
+    draw(t, ctx, q, H) {
+      const x = H.streetSpot(t, ctx, H.W * 0.45, 18, 18);
+      if (x == null) return '';
+      H.mark(ctx, 'ganesh', x - 17, 178, x + 17, 221.5);
+      const red = tone(t, '#c92a2a'), gold = tone(t, '#ffc53d', 1), skin = tone(t, '#f08c5a', 1), dhoti = tone(t, '#f59f00'), P = (dx, dy) => `${r1(x + dx)} ${r1(dy)}`;
+      // the pandal: two posts, a scalloped canopy, a marigold garland, a back cloth
+      let s = E('rect', { x: r1(x - 14), y: 187, width: 28, height: 31, fill: tone(t, '#7c1d3f') }) + E('path', { d: `M${P(-14, 187)}v31M${P(14, 187)}v31`, stroke: gold, 'stroke-width': 1.6 }) +
+        E('path', { d: `M${P(-17, 188)}Q${P(-9, 183)} ${P(0, 178.4)}Q${P(9, 183)} ${P(17, 188)}q-2.1 3.4 -4.25 0q-2.1 3.4 -4.25 0q-2.1 3.4 -4.25 0q-2.1 3.4 -4.25 0q-2.1 3.4 -4.25 0q-2.1 3.4 -4.25 0q-2.1 3.4 -4.25 0q-2.1 3.4 -4.25 0z`, fill: red }) + E('path', { d: `M${P(-17, 188)}Q${P(-9, 183)} ${P(0, 178.4)}Q${P(9, 183)} ${P(17, 188)}`, stroke: gold, 'stroke-width': 0.8, fill: 'none' });
+      for (let i = 0; i <= 8; i++) { const u = i / 8; s += E('circle', { cx: r1(x - 12.6 + 25.2 * u), cy: r1(191 + 4 * 4 * u * (1 - u) * 0.6), r: 1.1, fill: i % 2 ? gold : '#ff922b' }); }
+      s += E('rect', { x: r1(x - 10), y: 214.6, width: 20, height: 2.2, rx: 0.6, fill: gold }) + E('path', { d: `M${P(-17, 221.4)}v-4.6h34v4.6z`, fill: tone(t, '#3b2314') });
+      // Ganesha, seated: folded legs, round belly, large ears, curled trunk, crown
+      s += E('ellipse', { cx: x, cy: 212.6, rx: 8, ry: 2.8, fill: dhoti }) + E('ellipse', { cx: x, cy: 208.8, rx: 5, ry: 4.6, fill: skin }) + E('path', { d: `M${P(-4.4, 206.6)}q-3.6 1 -3.4 4.2M${P(4.4, 206.6)}q3.6 0 3.4 -2.6`, stroke: skin, 'stroke-width': 1.9, fill: 'none', 'stroke-linecap': 'round' }) +
+        E('ellipse', { cx: r1(x - 4.8), cy: 201.8, rx: 2.9, ry: 3.4, fill: skin }) + E('ellipse', { cx: r1(x + 4.8), cy: 201.8, rx: 2.9, ry: 3.4, fill: skin }) + E('ellipse', { cx: r1(x - 4.8), cy: 202, rx: 1.6, ry: 2.2, fill: H.mix('#f08c5a', '#7a2a1a', 0.35) }) + E('ellipse', { cx: r1(x + 4.8), cy: 202, rx: 1.6, ry: 2.2, fill: H.mix('#f08c5a', '#7a2a1a', 0.35) }) +
+        E('circle', { cx: x, cy: 201.6, r: 3.9, fill: skin }) + E('path', { d: `M${P(0, 202.6)}q-0.6 5 -2.8 5.4q-2 0 -1.4 -1.8`, stroke: H.mix('#f08c5a', '#7a2a1a', 0.18), 'stroke-width': 1.9, fill: 'none', 'stroke-linecap': 'round' }) +
+        E('path', { d: `M${P(1.4, 204.4)}l1.8 1.4`, stroke: '#ffffff', 'stroke-width': 0.9, 'stroke-linecap': 'round' }) + E('path', { d: `M${P(-1.9, 201.4)}h0.9M${P(1, 201.4)}h0.9`, stroke: '#2a1a10', 'stroke-width': 0.8 }) + E('path', { d: `M${P(0, 198.6)}v1.8`, stroke: red, 'stroke-width': 0.7 }) +
+        E('path', { d: `M${P(-3.4, 198.8)}l0.6 -3.4l1.4 1.2l1.4 -3l1.4 3l1.4 -1.2l0.6 3.4z`, fill: gold }) + E('circle', { cx: r1(x + 7.6), cy: 207.4, r: 1.2, fill: '#fff3bf' });
+      for (let i = 0; i < 7; i++) s += diya(x - 13.8 + i * 4.6, 221.2, i < q.n);
+      return s;
+    },
+  },
+  {
+    // Garba on the nine nights of Navratri, skirts in that night's colour:
+    // one dancer for each of the last 7 days you contributed on, 2 at least.
+    id: 'garba', layer: 'street',
+    when(data) { const d = daysFrom(data, 'navratri'); return d != null && d >= 0 && d <= 8 ? { n: clamp(activeDays(data), 2, 5), night: d + 1 } : null; },
+    say: (q) => `${q.n} dancers in this night's colour do the garba on the pavement for night ${q.night} of Navratri.`,
+    draw(t, ctx, q, H) {
+      let n = q.n, x = null;
+      for (; n >= 2 && x == null; n--) x = H.streetSpot(t, ctx, H.W * 0.4, n * 6 + 1, n * 6 + 1);
+      if (x == null) return '';
+      q.n = ++n;
+      H.mark(ctx, 'garba', x - n * 6, 198, x + n * 6, 221.5);
+      ctx.css.push('@keyframes garba{0%,100%{transform:translateX(-1.6px) rotate(-7deg)}50%{transform:translateX(1.6px) rotate(7deg)}}@keyframes sticks{0%,60%,100%{transform:rotate(-24deg)}80%{transform:rotate(14deg)}}');
+      const cols = ['#f59f00', '#2f9e44', '#868e96', '#ff922b', '#f8f9fa', '#e03131', '#1971c2', '#e64980', '#7048e8'], c = tone(t, cols[q.night - 1], 1), top = tone(t, H.mix(cols[q.night - 1], '#000000', 0.3));
+      let s = '';
+      for (let i = 0; i < n; i++) {
+        const cx = r1(x - (n - 1) * 6 + i * 12), f = i % 2 ? -1 : 1;
+        const stick = (side) => E('g', { style: `transform-box:view-box;transform-origin:${r1(cx + side * 1.8)}px 210.4px;animation:sticks 1.2s ease-in-out infinite${side < 0 ? ' reverse' : ''}` }, E('path', { d: `M${r1(cx + side * 1.8)} 210.4l${side * 2.2} -3.4`, stroke: SKIN[i % 4], 'stroke-width': 1.1, 'stroke-linecap': 'round' }) + E('path', { d: `M${r1(cx + side * 4)} 207.4l${side * 0.6} -6`, stroke: '#e8c07a', 'stroke-width': 0.8 }));
+        s += E('g', { style: `transform-box:view-box;transform-origin:${cx}px 221px;animation:garba 1.2s ease-in-out infinite;animation-delay:-${r1((i % 2) * 0.6)}s` },
+          person(cx, top, SKIN[i % 4], { skirt: c, f }) + E('path', { d: `M${r1(cx - 4)} 218.8q4 1.4 8 0`, stroke: t.crisp ? t.win[0] : '#ffd43b', 'stroke-width': 0.7, fill: 'none' }) + stick(1) + stick(-1));
+      }
+      return s;
+    },
+  },
+  {
+    // A lit gate for Durga Puja (the last days of Navratri and Dussehra):
+    // the more you contributed this week, the more of its bulbs are lit.
+    id: 'durga', layer: 'street',
+    when(data) { const d = daysFrom(data, 'navratri'); return d != null && d >= 5 && d <= 9 ? { n: Math.min(24, weekCount(data)) } : null; },
+    say: (q) => `A gate of lights stands for Durga Puja, ${q.n} of its 24 bulbs lit for this week's contributions.`,
+    draw(t, ctx, q, H) {
+      const x = H.streetSpot(t, ctx, H.W * 0.68, 17, 17);
+      if (x == null) return '';
+      H.mark(ctx, 'durga puja', x - 16, 176, x + 16, 221.5);
+      const wood = tone(t, '#9c2f4a'), gold = tone(t, '#ffd43b', 1), off = t.crisp ? t.dwin || t.win[0] : '#5b4636', lamp = ['#ffd43b', '#ff6b6b', '#63e6be', '#74c0fc'];
+      let s = E('path', { d: `M${r1(x - 16)} 221.4V194Q${x} 172 ${r1(x + 16)} 194V221.4h-6.4V199Q${x} 184 ${r1(x - 9.6)} 199V221.4z`, fill: wood }) + E('path', { d: `M${r1(x - 17)} 221.4h8.4v-1.8h-8.4zM${r1(x + 8.6)} 221.4h8.4v-1.8h-8.4z`, fill: gold }) +
+        // the trident on top, and a drum either side of the way in
+        E('path', { d: `M${x} 184.4V176.6M${r1(x - 2.6)} 177.4q0 3.4 2.6 3.4t2.6 -3.4`, stroke: gold, 'stroke-width': 0.9, fill: 'none' });
+      for (let i = 0; i < 24; i++) {
+        const a = i / 23, up = a < 0.3 || a > 0.7, u = a < 0.3 ? a / 0.3 : a > 0.7 ? (1 - a) / 0.3 : (a - 0.3) / 0.4;
+        const px = up ? x + (a < 0.3 ? -12.8 : 12.8) : x - 12.8 + 25.6 * u, py = up ? 218 - u * 21 : 196.4 - 4 * u * (1 - u) * 9.6, lit = i < q.n;
+        s += E('circle', { cx: r1(px), cy: r1(py), r: 1, fill: lit ? (t.crisp ? gold : lamp[i % 4]) : off, class: lit && i % 2 ? 'tw' : undefined, style: lit && i % 2 ? `animation-duration:${r1(1 + (i % 3) * 0.4)}s` : undefined });
+      }
+      // dhak drummer in the gateway
+      return s + person(x - 1, tone(t, '#ffffff', 1), SKIN[1], { legs: tone(t, '#e8590c') }) + E('rect', { x: r1(x + 0.8), y: 211, width: 5.4, height: 4, rx: 1.6, fill: tone(t, '#e03131') }) + E('path', { d: `M${r1(x + 1.6)} 211v4M${r1(x + 5.4)} 211v4`, stroke: gold, 'stroke-width': 0.6 });
+    },
+  },
+  {
+    // Raksha Bandhan: a rakhi tied round the two repos pushed to most recently.
+    id: 'rakhi', layer: 'front',
+    when(data, city) {
+      if (daysFrom(data, 'raksha-bandhan') !== 0) return null;
+      const two = city.filter((b) => real(b) && b.w >= 20 && b.repo.days_since_push != null).sort((a, b) => a.repo.days_since_push - b.repo.days_since_push || a.x - b.x).slice(0, 2);
+      return two.length === 2 ? { two } : null;
+    },
+    say: (q) => (q.two.length === 1 ? `A rakhi is tied round ${nameOf(q.two[0])}, one of the two repos pushed to most recently, for Raksha Bandhan.` : `Matching rakhis are tied round ${q.two.every((b) => b.repo.private) ? 'two private repos' : q.two.map(nameOf).join(' and ')}, the two repos pushed to most recently, for Raksha Bandhan.`),
+    draw(t, ctx, q, H) {
+      const at = q.two.map((b) => { const c = ctx.city.find((o) => o.x === b.x) || b; return [c, H.wallSpot(ctx, c, 14, 14, 165), b]; }).filter(([, p]) => p);
+      if (!at.length) return '';
+      q.two = at.map((o) => o[2]);
+      const red = tone(t, '#e03131', 1), gold = tone(t, '#ffd43b', 1), pink = tone(t, '#f06595');
+      return at.map(([b, p]) => {
+        const cx = r1(p.x + 7), cy = r1(p.y + 7);
+        H.mark(ctx, 'rakhi', p.x, p.y, p.x + 14, p.y + 14);
+        return E('path', { d: `M${b.x} ${r1(cy - 0.9)}h${b.w}v1.8h-${b.w}z`, fill: red }) + E('path', { d: `M${b.x} ${cy}h${b.w}`, stroke: gold, 'stroke-width': 0.5, 'stroke-dasharray': '1.6 1.4' }) +
+          Array.from({ length: 10 }, (_, i) => { const a = (i * Math.PI) / 5; return E('circle', { cx: r1(cx + Math.cos(a) * 4.6), cy: r1(cy + Math.sin(a) * 4.6), r: 1.9, fill: i % 2 ? pink : red }); }).join('') +
+          E('circle', { cx, cy, r: 4, fill: gold }) + E('circle', { cx, cy, r: 2.4, fill: tone(t, '#2f9e44') }) + E('circle', { cx, cy, r: 1.1, fill: '#ffffff', class: 'tw', style: 'animation-duration:2s' });
+      }).join('');
+    },
+  },
+  {
+    // Eid lanterns under a crescent on Eid al-Fitr and the day after, and on
+    // Eid al-Adha: one lit for each of the last 7 days you contributed on.
+    id: 'eid', layer: 'street',
+    when(data) { const f = daysFrom(data, 'eid'), a = daysFrom(data, 'eid-al-adha'); return f === 0 || f === 1 || a === 0 ? { n: activeDays(data) } : null; },
+    say: (q) => `Eid lanterns hang under a crescent on the pavement, ${q.n} of 7 lit for the days contributed on this week.`,
+    draw(t, ctx, q, H) {
+      const x = H.streetSpot(t, ctx, H.W * 0.5, 24, 24);
+      if (x == null) return '';
+      H.mark(ctx, 'eid lanterns', x - 23, 171, x + 23, 221.5);
+      const green = tone(t, '#0b7a5b'), gold = tone(t, '#ffd43b', 1), glow = t.crisp ? gold : '#ffe8a3', off = t.crisp ? t.dwin || t.win[0] : '#4a5568', c = ['#e8590c', '#7048e8', '#0c8599', '#e64980'];
+      let s = E('path', { d: `M${r1(x - 22)} 221.4V190M${r1(x + 22)} 221.4V190`, stroke: green, 'stroke-width': 2 }) + E('path', { d: `M${r1(x - 24.6)} 221.6h5.2v-2h-5.2zM${r1(x + 19.4)} 221.6h5.2v-2h-5.2z`, fill: gold }) +
+        E('path', { d: `M${r1(x - 23)} 191q4 -6 11.5 -6t11.5 -4.6q4 4.6 11.5 4.6t11.5 6v2.4q-4 -5.6 -11.5 -5.6t-11.5 -3.6q-4 3.6 -11.5 3.6t-11.5 5.6z`, fill: green }) +
+        // the crescent and star over the middle
+        E('path', { d: `M${r1(x + 1.4)} 171.2a4.2 4.2 0 1 0 2.8 6.8a3.6 3.6 0 1 1 -2.8 -6.8z`, fill: gold }) + E('path', { d: `M${r1(x + 4.4)} 172.4l0.6 1.3 1.4 .1-1 .9 .3 1.4-1.3-.7-1.3 .7 .3-1.4-1-.9 1.4-.1z`, fill: gold });
+      for (let i = 0; i < 7; i++) {
+        const lx = r1(x - 18 + i * 6), drop = [3, 9, 5, 12, 5, 9, 3][i], y0 = [188.4, 187, 186.6, 183.6, 186.6, 187, 188.4][i], y = r1(y0 + drop), lit = i < q.n;
+        s += E('path', { d: `M${lx} ${y0}V${y}`, stroke: gold, 'stroke-width': 0.4 }) + (lit && !t.crisp ? E('circle', { cx: lx, cy: r1(y + 4), r: 4.4, fill: glow, opacity: 0.3, class: 'tw', style: `animation-duration:${r1(2 + (i % 3) * 0.6)}s` }) : '') +
+          E('path', { d: `M${r1(lx - 1)} ${y}h2l1.4 2l-0.8 4h-3.2l-0.8 -4z`, fill: lit ? (t.crisp ? gold : c[i % 4]) : off }) + E('path', { d: `M${r1(lx - 0.7)} ${r1(y + 2.2)}h1.4v2.8h-1.4z`, fill: lit ? glow : off }) + E('path', { d: `M${lx} ${r1(y + 6)}v1.8`, stroke: gold, 'stroke-width': 0.6 });
+      }
+      return s;
+    },
+  },
+  {
+    // Pongal, 14 to 17 January: a clay pot boiling over on a wood fire, more
+    // the more you've contributed today, with sugarcane either side.
+    id: 'pongal', layer: 'street',
+    when: (data) => (md(data) >= '01-14' && md(data) <= '01-17' ? { n: todayCount(data) } : null),
+    say: (q) => `A pot of pongal ${q.n ? `boils over for today's ${plural(q.n, 'contribution')}` : "warms on the fire, waiting for today's first contribution"}, between stalks of sugarcane.`,
+    draw(t, ctx, q, H) {
+      const x = H.streetSpot(t, ctx, H.W * 0.3, 13, 13);
+      if (x == null) return '';
+      H.mark(ctx, 'pongal', x - 12.5, 184, x + 12.5, 221.5);
+      const cane = tone(t, '#6b8e23'), leaf = tone(t, '#2f9e44', 1), clay = tone(t, '#b5562c'), foam = t.crisp ? t.win[t.win.length - 1] : '#fffaf0', k = Math.min(1, q.n / 8);
+      let s = '';
+      for (const f of [-1, 1]) s += E('path', { d: `M${r1(x + f * 10)} 221.4L${r1(x + f * 7.6)} 192`, stroke: cane, 'stroke-width': 1.8 }) + E('path', { d: [214, 207, 200].map((y) => `M${r1(x + f * (10 - (221.4 - y) * 0.082) - 1)} ${y}h2`).join(''), stroke: H.mix('#6b8e23', '#000000', 0.4), 'stroke-width': 0.6 }) +
+        E('path', { d: `M${r1(x + f * 7.6)} 192.6q${f * 1} -6 ${f * 5} -7.4M${r1(x + f * 7.6)} 192.6q${-f * 2} -6 ${-f * 5} -5.6M${r1(x + f * 7.6)} 192.6q0 -5 ${f * 0.6} -8.4`, stroke: leaf, 'stroke-width': 1.1, fill: 'none', 'stroke-linecap': 'round' });
+      s += E('path', { d: `M${r1(x - 6)} 220.6l12 -1.6M${r1(x - 6)} 219l12 1.6`, stroke: '#6b4a2b', 'stroke-width': 1.6, 'stroke-linecap': 'round' }) + E('path', { d: `M${r1(x - 4)} 219q-1 -3 1 -4.6q0.4 1.8 1.6 1q0.4 -1.8 1.4 -2.6q0.8 1.6 2 1.6q1.6 1.8 0.6 4.6z`, fill: '#ff922b', class: 'tw', style: 'animation-duration:0.9s' }) +
+        E('path', { d: `M${r1(x - 5.6)} 206h11.2q3 7 -1.8 9.8h-7.6q-4.8 -2.8 -1.8 -9.8z`, fill: clay }) + E('path', { d: `M${r1(x - 6)} 204.4h12v1.8h-12z`, fill: H.mix('#b5562c', '#ffffff', 0.25) }) + E('path', { d: `M${r1(x - 6)} 210.6l2 -1.6l2 1.6l2 -1.6l2 1.6l2 -1.6l2 1.6`, stroke: '#ffffff', 'stroke-width': 0.6, fill: 'none' });
+      if (q.n) s += E('path', { d: `M${r1(x - 6)} 204.6q-0.4 ${r1(-2 - 3 * k)} 3 ${r1(-2 - 2 * k)}q3 ${r1(-2 - k)} 5 0q4 0 4 ${r1(2 + 2 * k)}v${r1(1 + 6 * k)}q-1.2 1.4 -2 0v${r1(-4 * k)}h-8.4v${r1(5 * k)}q-1 1.2 -1.8 0z`, fill: foam }) +
+        [-2.4, 0.4, 3].map((d, i) => E('path', { d: `M${r1(x + d)} ${r1(199 - 3 * k)}q1.4 -2 0 -4t0 -3.6`, stroke: foam, 'stroke-width': 0.6, fill: 'none', opacity: 0.7, class: 'tw', style: `animation-duration:${1.6 + i * 0.4}s` })).join('');
+      return s;
+    },
+  },
+  {
+    // Onam: a flower carpet, one ring of petals for each of the last 7 days
+    // you contributed on, with a brass lamp beside it.
+    id: 'onam', layer: 'street',
+    when(data) { const d = daysFrom(data, 'onam'); return d != null && d >= -1 && d <= 1 ? { n: activeDays(data) } : null; },
+    say: (q) => `A flower carpet for Onam lies on the pavement, ${q.n ? `${plural(q.n, 'ring')} wide for the days contributed on this week` : 'only just begun: no contributions this week'}.`,
+    draw(t, ctx, q, H) {
+      const k = Math.max(1, q.n), step = H.W < 900 ? 1.3 : 2.4, rx = 5 + k * step, x = H.streetSpot(t, ctx, H.W * 0.42, rx + 9, rx + 1);
+      if (x == null) return '';
+      H.mark(ctx, 'onam', x - rx - 8.6, 198, x + rx, 221.5);
+      const c = t.crisp ? t.win : ['#ffd43b', '#e8590c', '#ffffff', '#d6336c', '#ffa94d', '#7048e8', '#2f9e44'], brass = tone(t, '#d4a017', 1);
+      let s = '';
+      for (let i = k; i >= 0; i--) {
+        const a = (5 + i * step) * (i ? 1 : 0.8), b = a * 0.24, n = 10 + i * 4;
+        s += E('ellipse', { cx: x, cy: 217, rx: r1(a), ry: r1(b), fill: c[i % c.length] });
+        if (i) s += Array.from({ length: n }, (_, j) => { const u = (j * 2 * Math.PI) / n; return E('circle', { cx: r1(x + Math.cos(u) * (a - 0.7)), cy: r1(217 + Math.sin(u) * (b - 0.2)), r: 0.7, fill: H.mix(c[i % c.length], '#ffffff', 0.4) }); }).join('');
+      }
+      const lx = r1(x - rx - 5);
+      return s + E('path', { d: `M${lx} 219.6V202M${r1(lx - 3.4)} 220.8h6.8M${r1(lx - 3)} 208h6`, stroke: brass, 'stroke-width': 1.3, 'stroke-linecap': 'round' }) + E('path', { d: `M${r1(lx - 3)} 203.4h6q-0.6 1.8 -3 1.8t-3 -1.8z`, fill: brass }) + [-2.4, 0, 2.4].map((d, i) => E('path', { d: `M${r1(lx + d)} 199.4q1.2 1.8 0 3.6q-1.2 -1.8 0 -3.6z`, fill: '#ff922b', class: 'tw', style: `animation-duration:${1.1 + i * 0.3}s` })).join('');
+    },
+  },
+  {
+    // Valentine's Day: hearts rise from the repo you've committed to most in
+    // the last 30 days, and from any repo that got a star in the last 14.
+    id: 'hearts', layer: 'front',
+    when(data, city) {
+      if (md(data) !== '02-14') return null;
+      const end = Date.parse(data.today), n = (b) => Object.entries(b.repo.day_counts || {}).reduce((a, [d, c]) => { const k = (end - Date.parse(d)) / 864e5; return a + (k >= 0 && k < 30 ? c : 0); }, 0);
+      const best = city.filter(real).map((b) => [b, n(b)]).filter((q) => q[1] > 0).sort((a, b) => b[1] - a[1])[0]?.[0];
+      const star = city.filter((b) => real(b) && b !== best && b.repo.last_starred_at && end - Date.parse(b.repo.last_starred_at) < 14 * 864e5);
+      return best || star.length ? { best, star } : null;
+    },
+    say: (q) => `Hearts rise for Valentine's Day from ${[q.best && `${nameOf(q.best)}, the repo with the most commits this past month`, q.star.length && `${plural(q.star.length, 'repo')} with a new star`].filter(Boolean).join(', and from ')}.`,
+    draw(t, ctx, q, H) {
+      ctx.css.push('@keyframes heartup{0%{transform:translate(0,0) scale(.5);opacity:0}15%{opacity:1}70%{opacity:1}100%{transform:translate(4px,-34px) scale(1.1);opacity:0}}');
+      const c = t.crisp ? t.win : ['#ff4d6d', '#ff8fab', '#e5383b'];
+      return [q.best, ...q.star].filter(Boolean).map((b) => Array.from({ length: 6 }, (_, i) => E('path', { d: heart(b.x + b.w * (0.14 + 0.144 * i), b.y - 5, 1.1 + (i % 3) * 0.3), fill: c[i % c.length], class: 'fb', style: anim('heartup', 4.2, { timing: 'ease-out', delay: r1((i * 4.2 * 5) / 6) }) })).join('')).join('');
+    },
+  },
+  {
+    // April Fools' Day: a rubber duck as big as a bus swims up the road, with
+    // a duckling behind it for each contribution today (up to 5).
+    id: 'duck', layer: 'moving',
+    when: (data) => (md(data) === '04-01' ? { n: Math.min(5, todayCount(data)) } : null),
+    say: (q) => `A giant rubber duck swims up the road for April Fools' Day${q.n ? `, followed by ${plural(q.n, 'duckling')} for today's contributions` : ''}.`,
+    draw(t, ctx, q) {
+      const y = tone(t, '#ffd43b', 1), wing = tone(t, '#f5b700'), bill = tone(t, '#ff7a1a');
+      const duck = (cx, k, d) => E('g', { transform: `translate(${r1(cx)} 233) scale(${k})` }, E('g', { style: `animation:bob 1.6s ease-in-out infinite;animation-delay:-${d}s` },
+        E('path', { d: 'M-15 -7q-3 -4 -1 -6q4 3 9 1.4q8 -2 13 0q8 3 6 9q-2 5 -12 5h-6q-9 0 -9 -9.4z', fill: y }) + E('circle', { cx: 6, cy: -16, r: 7, fill: y }) + E('path', { d: 'M12 -17.6q5 -0.6 6.6 1q-1.6 2.6 -6.6 2.4z', fill: bill }) + E('circle', { cx: 8, cy: -18, r: 1.3, fill: '#1b1410' }) + E('circle', { cx: 8.4, cy: -18.4, r: 0.4, fill: '#ffffff' }) + E('path', { d: 'M-8 -6q6 -5 11 0q-1 5 -6 5q-4 0 -5 -5z', fill: wing })) +
+        E('path', { d: 'M-17 2.4q4 -2.4 8 0t8 0t8 0t8 0', stroke: t.crisp ? t.win[0] : '#7fc8f8', 'stroke-width': 1, fill: 'none', opacity: 0.9 }));
+      // the duck leads, the ducklings swim behind it
+      return E('g', { style: anim('carL', 30, { delay: 14 }) }, Array.from({ length: q.n }, (_, i) => duck(-26 - i * 10, 0.36, r1(i * 0.3))).join('') + duck(0, 1.15, 0));
+    },
+  },
+  {
+    // Pi Day: a pie cools on the roof of your oldest repo.
+    id: 'pie', layer: 'roof',
+    when(data, city) {
+      if (md(data) !== '03-14') return null;
+      const list = city.filter((b) => real(b) && b.w >= 24 && b.repo.created_at).sort((a, b) => Date.parse(a.repo.created_at) - Date.parse(b.repo.created_at));
+      return list.length ? { list } : null;
+    },
+    say: (q) => `A pie cools on the roof of ${nameOf(q.on || q.list[0])}, ${!q.on || q.on === q.list[0] ? 'the oldest repo' : 'the oldest repo with room on its roof'}, for Pi Day.`,
+    draw(t, ctx, q, H) {
+      const K = H.W < 900 ? 0.72 : 1;
+      for (const o of q.list) {
+        const b = ctx.city.find((c) => c.x === o.x) || o;
+        if (H.roofTaken(ctx, b)) continue;
+        const at = H.roofX(ctx, b, 9.4 * K, [17 * K, 14 * K], [0.62, 0.7, 0.5, 0.38, 0.78, 0.3, 0.22]);
+        if (!at) continue;
+        q.on = o;
+        const { x, base } = at, y = base, small = (g) => (K === 1 ? g : E('g', { transform: `translate(${r1(x * (1 - K))} ${r1(y * (1 - K))}) scale(${K})` }, g)), crust = tone(t, '#e0a04a', 1), dark = tone(t, '#b87333');
+        H.mark(ctx, 'pie', x - 9.4 * K, y - 14 * K, x + 9.4 * K, y);
+        return small(E('path', { d: `M${r1(x - 9)} ${r1(y - 5)}h18l-2.6 5h-12.8z`, fill: t.crisp ? t.win[0] : '#adb5bd' }) + E('path', { d: `M${r1(x - 9)} ${r1(y - 5)}q1 -5.4 9 -5.8q8 0.4 9 5.8z`, fill: crust }) +
+          E('path', { d: `M${r1(x - 9.4)} ${r1(y - 5)}${'q1.2 -2 2.35 0'.repeat(8)}`, fill: dark, stroke: dark, 'stroke-width': 0.6 }) +
+          E('path', { d: `M${r1(x - 2.6)} ${r1(y - 8.4)}q0.6 -1.2 1.6 -1h3.8M${r1(x - 1)} ${r1(y - 9.4)}v3M${r1(x + 1.4)} ${r1(y - 9.4)}v2.2q0 0.8 1 0.6`, stroke: '#5b3415', 'stroke-width': 0.8, fill: 'none', 'stroke-linecap': 'round' }) +
+          [-3, 0.4, 3.6].map((d, i) => E('path', { d: `M${r1(x + d)} ${r1(y - 11.6)}q1 -1.2 0 -2.4`, stroke: '#ffffff', 'stroke-width': 0.5, fill: 'none', opacity: 0.7, class: 'tw', style: `animation-duration:${1.6 + i * 0.4}s` })).join(''));
+      }
+      return '';
+    },
+  },
+  {
+    // Programmers' Day, the 256th day of the year: a board of 8 lights shows
+    // today's contributions in binary.
+    id: 'binary', layer: 'street', first: true,
+    when(data) { const day = data.today || ''; return day && Math.round((Date.parse(day) - Date.parse(day.slice(0, 4) + '-01-01')) / 864e5) === 255 ? { n: Math.min(255, todayCount(data)) } : null; },
+    say: (q) => `For Programmers' Day, a board of 8 lights shows today's ${plural(q.n, 'contribution')} in binary: ${q.n.toString(2).padStart(8, '0')}.`,
+    draw(t, ctx, q, H) {
+      const K = H.W < 900 ? 0.76 : 1, x = H.streetSpot(t, ctx, H.W * 0.45, 25 * K, 25 * K);
+      if (x == null) return '';
+      H.mark(ctx, 'binary board', x - 24.4 * K, H.up(187, K), x + 24.4 * K, 221.5);
+      const bits = q.n.toString(2).padStart(8, '0'), on = t.crisp ? t.win[t.win.length - 1] : '#3ddc84', off = t.crisp ? t.dwin || t.win[0] : '#1f2d3a', frame = t.crisp ? t.win[0] : '#8b949e', bg = t.crisp ? '#0f380f' : '#0b0f14';
+      return E('g', { transform: H.atScale(x, K) }, E('path', { d: `M${r1(x - 16)} 221.4V206M${r1(x + 16)} 221.4V206`, stroke: frame, 'stroke-width': 1.6 }) + E('rect', { x: r1(x - 24), y: 187.4, width: 48, height: 19, rx: 1.8, fill: bg, stroke: frame, 'stroke-width': 0.8 }) +
+        [...bits].map((b, i) => E('circle', { cx: r1(x - 19.25 + i * 5.5), cy: 193.4, r: 2, fill: b === '1' ? on : off, class: b === '1' ? 'tw' : undefined, style: b === '1' ? 'animation-duration:2.4s' : undefined }) + E('text', { x: r1(x - 19.25 + i * 5.5), y: 203.6, 'font-family': 'monospace', 'font-size': 6, 'font-weight': 700, fill: b === '1' ? on : frame, 'text-anchor': 'middle' }, b)).join(''));
+    },
+  },
+  {
+    // Earth Day: a planter with a globe, and a sapling for each repo pushed
+    // to in the last 30 days (up to 6).
+    id: 'earthday', layer: 'street',
+    when(data, city) { return md(data) === '04-22' ? { n: Math.min(6, city.filter((b) => real(b) && b.repo.days_since_push != null && b.repo.days_since_push <= 30).length) } : null; },
+    say: (q) => `A planter with a globe marks Earth Day${q.n ? `, with ${plural(q.n, 'sapling')} for the repos pushed to in the last 30 days` : ''}.`,
+    draw(t, ctx, q, H) {
+      const half = 7 + q.n * 3, x = H.streetSpot(t, ctx, H.W * 0.42, half, half);
+      if (x == null) return '';
+      H.mark(ctx, 'earth day', x - half, 195, x + half, 221.5);
+      const leaf = [tone(t, '#40c057', 1), tone(t, '#2f9e44', 1)], sea = t.crisp ? t.win[0] : '#339af0';
+      let s = E('path', { d: `M${r1(x - half + 0.6)} 215h${r1(2 * half - 1.2)}l-1.4 6.4h${r1(-2 * half + 4)}z`, fill: tone(t, '#a9714b') }) + E('path', { d: `M${r1(x - half)} 214h${r1(2 * half)}v1.8h${r1(-2 * half)}z`, fill: H.mix('#a9714b', '#000000', 0.25) });
+      s += E('path', { d: `M${x} 214v-3.6`, stroke: '#6b4a2b', 'stroke-width': 1.2 }) + E('circle', { cx: x, cy: 204.4, r: 6.4, fill: sea }) + E('path', { d: `M${r1(x - 5)} 201q2 -2.6 5 -2.2q1.6 2 -0.4 3.2q-2.4 0.4 -2 2.8q-2.2 0.4 -2.6 -3.8zM${r1(x + 1.4)} 203.4q2.6 -1.6 4.6 0q-0.2 4 -3.4 5.6q-2 -2.4 -1.2 -5.6zM${r1(x - 3.4)} 208q2 -0.8 2.6 1.4l-0.8 0.8z`, fill: leaf[0] });
+      for (let i = 0; i < q.n; i++) {
+        const sx = r1(x + (i % 2 ? 1 : -1) * (9.6 + Math.floor(i / 2) * 6)), h = 6 + (i % 3) * 1.4;
+        s += E('path', { d: `M${sx} 214v${r1(-h)}`, stroke: '#5c7a29', 'stroke-width': 0.9 }) + E('path', { d: `M${sx} ${r1(214 - h)}q-3.6 -0.4 -3.4 -3.4q3.4 0 3.4 3.4q0 -3.8 3.6 -4q0 3.6 -3.6 4z`, fill: leaf[i % 2] }) + E('path', { d: `M${sx} ${r1(214 - h * 0.45)}q2.4 -0.2 2.6 -2.2q-2.4 0 -2.6 2.2z`, fill: leaf[1] });
+      }
+      return s;
+    },
+  },
+  {
+    // October's pumpkin patch: a pumpkin for every 5 contributions this month,
+    // up to 6. (The Halloween theme has pumpkins of its own.)
+    id: 'patch', layer: 'street',
+    when(data) { const m = (data.today || '').slice(0, 7); if (m.slice(5) !== '10') return null; const n = Math.min(6, Math.floor((data.calendar || []).filter((d) => d.date.startsWith(m)).reduce((a, d) => a + (d.count || 0), 0) / 5)); return n ? { n } : null; },
+    say: (q) => `${plural(q.n, 'pumpkin')} ${q.n === 1 ? 'has' : 'have'} grown on the pavement this October, one for every 5 contributions.`,
+    draw(t, ctx, q, H) {
+      if (t.features.some((f) => (Array.isArray(f) ? f[0] : f) === 'pumpkins')) return '';
+      const row = Math.ceil(q.n / 2) + (q.n > 2 ? 1 : 0), cols = Math.min(q.n, row), half = cols * 4.4 + 1.5, x = H.streetSpot(t, ctx, H.W * 0.36, half, half);
+      if (x == null) return '';
+      H.mark(ctx, 'pumpkins', x - half, q.n > cols ? 206 : 212, x + half, 221.5);
+      const o = tone(t, '#f3722c', 1), dk = tone(t, '#d4551a'), one = (cx, cy, k) => E('ellipse', { cx: r1(cx), cy: r1(cy), rx: r1(4.2 * k), ry: r1(3.4 * k), fill: o }) + E('path', { d: `M${r1(cx)} ${r1(cy - 3.4 * k)}v${r1(6.8 * k)}M${r1(cx - 1 * k)} ${r1(cy - 3.2 * k)}q-2.4 3.2 0 6.4M${r1(cx + 1 * k)} ${r1(cy - 3.2 * k)}q2.4 3.2 0 6.4`, stroke: dk, 'stroke-width': 0.6, fill: 'none' }) + E('path', { d: `M${r1(cx)} ${r1(cy - 3.2 * k)}q0 -1.6 1.4 -2`, stroke: '#4f772d', 'stroke-width': 1.1, fill: 'none', 'stroke-linecap': 'round' });
+      let s = '';
+      for (let i = cols; i < q.n; i++) s += one(x + (i - cols - (q.n - cols - 1) / 2) * 8.8, 212.4, 0.92);
+      for (let i = 0; i < cols; i++) s += one(x + (i - (cols - 1) / 2) * 8.8, 217.8, 1);
+      return s;
     },
   },
 ];

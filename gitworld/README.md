@@ -141,6 +141,19 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Makar Sankranti kites | 14 and 15 January: one for each repo pushed to in the last 30 days (up to 7), where the sky has room |
 | Indian flag | 26 January and 15 August: petals fall from it, one per contribution that day (up to 12) |
 | Dragon dance | Lunar New Year and the day after: longer for more active days in the last 7. Moving dates are listed in `src/pieces.mjs`; add or correct them in your config under `festival_dates` |
+| Ganesh Chaturthi | From the day until 10 days after: Ganesha in a pandal, a lamp lit for each active day in the last 7 |
+| Garba | The nine nights of Navratri: a dancer for each active day in the last 7 (2 to 5), in that night's colour |
+| Durga Puja gate | Days 6 to 10 of Navratri: up to 24 bulbs lit, one per contribution in the last 7 days |
+| Rakhi | Raksha Bandhan: tied round the two repos pushed to most recently |
+| Eid lanterns | Eid al-Fitr and the day after, and Eid al-Adha: one of 7 lit for each active day in the last 7 |
+| Pongal pot | 14 to 17 January: boils over higher the more you contribute that day |
+| Onam flower carpet | Thiruvonam and the days either side: a ring for each active day in the last 7 |
+| Hearts | 14 February: from the repo you committed to most in the last 30 days, and any repo with a new star |
+| Rubber duck | 1 April: a duckling follows for each contribution that day (up to 5) |
+| Pie (on a roof) | 14 March: on your oldest repo with room on its roof |
+| Binary board | The 256th day of the year: that day's contributions in binary |
+| Earth Day planter | 22 April: a sapling for each repo pushed to in the last 30 days (up to 6) |
+| Pumpkins (on the pavement) | October: one for every 5 contributions this month (up to 6) |
 | Morning fog | Before noon (your time zone) on a day with no contributions yet; it clears with your first commit |
 | Fireworks over a repo | On the day you create it, above its name sign (up to 3 repos) |
 | Town sign (right edge of the pavement) | "POP." is your contributions this year; the plaque under it is the most repos you've passed (10 bronze, 25 silver, 50 gold, 100 platinum), with its red cover pulled back the week a new repo takes you past it |
