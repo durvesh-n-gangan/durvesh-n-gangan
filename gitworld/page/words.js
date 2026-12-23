@@ -2,6 +2,7 @@
 // without a translation simply stays in English. {n}, {name}... are filled in.
 window.GitWorldWords = {
   hi: {
+    'Click a building with a name to see its details.': 'नाम वाली किसी इमारत पर क्लिक करके उसकी जानकारी देखें।', 'Tap a building with a name to see its details.': 'नाम वाली किसी इमारत पर टैप करके उसकी जानकारी देखें।', 'Previous theme': 'पिछली थीम',
     'Keyboard:': 'कीबोर्ड:', 'into the city, then': 'से शहर में जाएँ, फिर', 'to walk from building to building,': 'से एक इमारत से दूसरी पर जाएँ,', 'for its details,': 'से उसकी जानकारी,', 'to zoom.': 'से ज़ूम।', 'No public repo matches that.': 'ऐसा कोई सार्वजनिक रेपो नहीं मिला।', '{name} is building {i} of {n}, counting from the left.': '{name} बाईं ओर से {n} में से {i} नंबर की इमारत है।',
     '← Back to profile': '← प्रोफ़ाइल पर वापस', '▶ Replay the year': '▶ पूरा साल देखें', '❚❚ Pause': '❚❚ रोकें', 'Now': 'अभी', 'Find a repo': 'रेपो खोजें', 'Copy link': 'लिंक कॉपी करें', 'Link copied': 'लिंक कॉपी हो गया',
     "Owner's pick": 'मालिक की पसंद', "Back to the owner's pick": 'मालिक की पसंद पर लौटें', 'Use on my profile': 'मेरी प्रोफ़ाइल पर लगाएँ', 'Search themes': 'थीम खोजें', 'No theme matches that.': 'ऐसी कोई थीम नहीं मिली।',
@@ -22,6 +23,7 @@ window.GitWorldWords = {
     'Not enough public repos on the street to play this one.': 'इस खेल के लिए सड़क पर पर्याप्त सार्वजनिक रेपो नहीं हैं।', 'Show the city on your own website or README. It updates by itself.': 'शहर को अपनी वेबसाइट या README पर दिखाएँ। यह अपने आप अपडेट होता है।', 'What to show': 'क्या दिखाना है', 'The city': 'पूरा शहर', 'This week': 'यह हफ़्ता', 'Weather badge': 'मौसम बैज', 'Street strip': 'सड़क पट्टी', 'Card for {name}': '{name} का कार्ड', 'For a README (Markdown)': 'README के लिए (Markdown)', 'For a website (HTML)': 'वेबसाइट के लिए (HTML)', 'Copy': 'कॉपी करें', 'Copied': 'कॉपी हो गया',
   },
   mr: {
+    'Click a building with a name to see its details.': 'नाव असलेल्या इमारतीवर क्लिक करून तिची माहिती पाहा.', 'Tap a building with a name to see its details.': 'नाव असलेल्या इमारतीवर टॅप करून तिची माहिती पाहा.', 'Previous theme': 'मागील थीम',
     'Keyboard:': 'कीबोर्ड:', 'into the city, then': 'ने शहरात जा, मग', 'to walk from building to building,': 'ने एका इमारतीवरून दुसरीवर जा,', 'for its details,': 'ने तिची माहिती,', 'to zoom.': 'ने झूम.', 'No public repo matches that.': 'असा सार्वजनिक रेपो सापडला नाही.', '{name} is building {i} of {n}, counting from the left.': '{name} ही डावीकडून {n} पैकी {i} क्रमांकाची इमारत आहे.',
     '← Back to profile': '← प्रोफाइलवर परत', '▶ Replay the year': '▶ संपूर्ण वर्ष पाहा', '❚❚ Pause': '❚❚ थांबवा', 'Now': 'आता', 'Find a repo': 'रेपो शोधा', 'Copy link': 'लिंक कॉपी करा', 'Link copied': 'लिंक कॉपी झाली',
     "Owner's pick": 'मालकाची निवड', "Back to the owner's pick": 'मालकाच्या निवडीवर परत', 'Use on my profile': 'माझ्या प्रोफाइलवर वापरा', 'Search themes': 'थीम शोधा', 'No theme matches that.': 'अशी थीम सापडली नाही.',

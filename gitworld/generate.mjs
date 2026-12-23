@@ -82,6 +82,8 @@ if (cfg.festival_dates) data.festival_dates = cfg.festival_dates;
 // Your own touches: the gate's name and motto, your birthday (MM-DD), repos
 // that always get a building, and what the walker wears.
 for (const k of ['city_name', 'motto', 'birthday', 'pin', 'walker']) if (cfg[k]) data[k] = cfg[k];
+// The everyday things on the pavement take turns unless you ask for them all.
+data.street = cfg.street === 'full' ? 'full' : 'calm';
 const out = join(root, cfg.output_dir || 'assets/gitworld');
 const rel = (cfg.output_dir || 'assets/gitworld').replace(/^\.?\/*/, ''); // as written in links
 mkdirSync(join(out, 'themes', 'phone'), { recursive: true });

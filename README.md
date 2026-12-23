@@ -10,7 +10,15 @@
 
 ### Hi, I'm Durvesh Niranjan Gangan
 
-- Reach me: https://www.linkedin.com/in/durvesh-n-gangan/
+I build AI tools and web apps. Some of what I've made:
+
+- **[AIFlow](https://github.com/durvesh-n-gangan/AIFlow)**: build AI pipelines by dragging blocks onto a canvas, then run them in the browser, from an API or on a schedule (Python, Django)
+- **[guarded-nl2sql](https://github.com/durvesh-n-gangan/guarded-nl2sql)**: ask a database questions in plain English; the SQL is checked before it runs, so data is hard to damage by accident (Python, in progress)
+- **[AWS_Route53_Clone](https://github.com/durvesh-n-gangan/AWS_Route53_Clone)**: a working copy of the Route 53 console for managing DNS records ([live demo](https://aws-route53-clone-fawn.vercel.app), TypeScript, FastAPI)
+- **[Everyday-Object-Catalog](https://github.com/durvesh-n-gangan/Everyday-Object-Catalog)**: deep learning that recognises everyday objects, describes them and finds them from text (PyTorch)
+- **[Floating-Timer](https://github.com/durvesh-n-gangan/Floating-Timer)**: a countdown timer that floats over any web page (Chrome extension)
+
+Reach me on [LinkedIn](https://www.linkedin.com/in/durvesh-n-gangan/).
 
 <details>
 <summary>How this city works</summary>
@@ -123,6 +131,7 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **A town sign** at the edge of the city gives its population: my contributions this year. Under it, a plaque for 10, 25, 50 or 100 repos, unveiled the week I pass the mark.
 - **A countdown board** hangs from a street lamp: contributions to go to my next milestone this year ("34 to 250").
 - **OPEN 24/7 signs** light up on repos I've committed to 7 days running.
+- **Taking turns:** so the pavement stays easy to read, the everyday things swap places each day. One day it's the city gate, the fountain, the newspaper box and the pets; the next it's the bus stop, the monument, the busker, the bins and the mascot. Anything about today is always there.
 - **The newspaper box** has yesterday's news: a new star if one came in the last 14 days, otherwise how many contributions I made yesterday.
 - **An elevator** runs up and down my busiest repo this week, faster the busier the week.
 - **Joggers** run along the pavement while my streak lasts: one, two from a week, three from two weeks, faster the longer it gets.

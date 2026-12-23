@@ -793,7 +793,7 @@ for (const [name, raw] of Object.entries(fixtures)) {
   bad(R20.nextMilestone({ today: '2026-12-17', calendar: [{ date: '2026-01-01', count: 250 }] }).next !== 300, 'a milestone reached moves on to the next');
   bad(R20.headline({ today: '2026-12-17', calendar: cal }) !== '16 yesterday', 'headline: yesterday\'s count');
   bad(R20.headline({ today: '2026-12-17', calendar: cal, new_star_days: 3 }) !== '★ new star!', 'headline: a new star leads');
-  bad(R20.headline({ today: '2026-12-18', calendar: cal }) !== 'quiet day', 'headline: nothing yesterday');
+  bad(R20.headline({ today: '2026-12-18', calendar: cal }) !== '0 yesterday', 'headline: nothing yesterday');
   const run = (days, from = 0) => Object.fromEntries(Array.from({ length: days }, (_, k) => [new Date(Date.parse('2026-12-17T12:00:00Z') - (k + from) * 864e5).toISOString().slice(0, 10), 1]));
   bad(!R20.openAllWeek({ day_counts: run(7) }, '2026-12-17'), 'open 24/7: 7 days to today');
   bad(!R20.openAllWeek({ day_counts: run(7, 1) }, '2026-12-17'), 'open 24/7: 7 days to yesterday (nothing yet today)');
@@ -1201,6 +1201,38 @@ if (wet !== 'monsoon' || dry !== 'classic-blue') { fails++; console.error(`FAIL 
     if (!page.includes(k) && !page.includes(k.replace(/'/g, "\\'"))) bad(`page words: "${k}" is not on the page any more`);
   }
   for (const [, k] of page.matchAll(/\bT\('((?:[^'\\]|\\.)+)'/g)) if (!hi[k.replace(/\\'/g, "'")]) bad(`page words: "${k}" has no translation`);
+}
+// A calm street: the everyday things take turns, half one day and half the
+// next, in the picture and in its words; nothing overlaps on either day.
+{
+  const R55 = await import('./src/render.mjs'), { clashes } = await import('./test.pieces.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const KEYS = { gate: ['pc-gate', 'city gate'], fountain: ['fountain', 'fountain'], newspaper: ['newspaper', 'newspaper'], pets: ['pc-pets', 'the biggest public repo, and'], busstop: ['busstop', 'bus stop'], monument: ['monument', 'monument'], busker: ['busker', 'busker'], bins: ['bins', 'The bins'], mascot: ['pc-mascot', 'the mascot of'] };
+  const seen = new Set();
+  let shown = 0;
+  for (const day of ['2026-12-23', '2026-12-24', '2026-12-31', '2027-01-01', '2027-04-10']) {
+    const raw = demoRaw(day); raw.repos.forEach((r, i) => { r.open_issues = 0; r.created_at = `202${5 - (i % 3)}-03-01T00:00:00Z`; });
+    for (const r of raw.private || []) r.open_issues = 0;
+    const d = derive(raw, { todayISO: day }); d.street = 'calm'; d.new_star_days = null;
+    const off = R55.offDuty(d);
+    for (const t of THEMES) for (const width of [undefined, 420]) {
+      const svg = render(t, d, width ? { width } : {}), say = svg.match(/<title[^>]*>([^<]*)/)?.[1] || '', at = `${t.name} ${width || 900} on ${day}`;
+      for (const [k, [cls, w]] of Object.entries(KEYS)) {
+        const has = svg.includes(`class="${cls}"`);
+        bad(off.has(k) && (has || say.includes(w)), `${k} is off duty but shows in ${at}`);
+        if (has) { seen.add(k); shown++; }
+      }
+      for (const [key, what] of clashes(R55.lastLayout)) bad(true, `overlap of ${key} on a calm street in ${at} (${what})`);
+    }
+    bad(![4, 5].includes(off.size) && !openCount(d), `calm street: ${off.size} off on ${day}`);
+    const next = new Date(Date.parse(day) + 864e5).toISOString().slice(0, 10), other = R55.offDuty({ ...d, today: next });
+    bad(!openCount(d) && Object.keys(KEYS).some((k) => off.has(k) === other.has(k)), `calm street: they don't take turns after ${day}`);
+    bad(R55.offDuty({ ...d, today: day, new_star_days: 2 }).has('newspaper') || R55.offDuty({ ...d, today: next, new_star_days: 2 }).has('newspaper'), 'a new star keeps the newspaper out');
+    bad(R55.offDuty({ ...d, street: 'full' }).size, 'a full street shows everyone');
+  }
+  function openCount(d) { return R55.openIssues(d); }
+  bad(seen.size < Object.keys(KEYS).length, `calm street: only ${[...seen]} ever show`);
+  console.log(`round 55 checked: a calm street, ${shown} pieces in turns`);
 }
 console.log(`auto theme dates checked: ${Object.keys(expect).length}`);
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }

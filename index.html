@@ -36,10 +36,10 @@
   .stage img { width: 100%; height: 100%; display: block; }
   /* phones get the narrow city, which keeps its names readable */
   .stage.phone { aspect-ratio: 420 / 260; }
-  .stage button.nav { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%;
-    border: 1px solid var(--line); background: var(--raised); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; opacity: 0.85; }
-  .stage button.nav:hover { opacity: 1; border-color: var(--accent); }
-  .stage .prev { left: 10px; } .stage .next { right: 10px; }
+  .navs { display: flex; gap: 6px; }
+  button.nav { width: 32px; height: 32px; padding: 0 0 2px; border-radius: 50%; border: 1px solid var(--line); background: var(--raised); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; }
+  button.nav:hover { border-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
 
   .bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 14px 0 12px; }
   .now { font-size: 18px; font-weight: 600; }
@@ -76,7 +76,6 @@
   .owner button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; }
   .owner a { color: var(--accent); }
   .stagewrap { position: relative; }
-  .stage button.nav { z-index: 2; }
   .hot { position: absolute; inset: 0; z-index: 1; }
   .hot a, .hot span { position: absolute; display: block; border-radius: 3px; outline-offset: -2px; }
   .hot span { cursor: default; }
@@ -126,11 +125,10 @@
         <div class="hot" id="hot" role="group" aria-label="Buildings, left to right. Use the arrow keys to walk along the street; Enter shows a repo's details."></div>
       </div>
       <div class="when" id="when" hidden></div>
-      <button class="nav prev" id="prev" aria-label="Previous theme">‹</button>
-      <button class="nav next" id="next" aria-label="Next theme">›</button>
     </div>
     <div class="tip" id="tip" role="tooltip" hidden></div>
   </div>
+  <div class="hint" id="hint" hidden></div>
   <div class="tl" id="tlRow" hidden>
     <button class="play" id="play" data-t>▶ Replay the year</button>
     <input type="range" id="tl" min="0" max="12" value="12" step="1" aria-label="Month to show">
@@ -150,6 +148,7 @@
   <div class="keys"><span data-t>Keyboard:</span> <kbd>Tab</kbd> <span data-t>into the city, then</span> <kbd>←</kbd> <kbd>→</kbd> <span data-t>to walk from building to building,</span> <kbd>Enter</kbd> <span data-t>for its details,</span> <kbd>+</kbd> <kbd>−</kbd> <span data-t>to zoom.</span></div>
 
   <div class="bar">
+    <span class="navs"><button class="nav" id="prev" aria-label="Previous theme" title="Previous theme">‹</button><button class="nav" id="next" aria-label="Next theme" title="Next theme">›</button></span>
     <span class="now" id="now"></span>
     <span class="tag" id="ownerTag" data-t hidden>Owner's pick</span>
     <button class="reset" id="reset" data-t hidden>Back to the owner's pick</button>
@@ -197,6 +196,7 @@
   document.documentElement.lang = lang;
   if (saved('hc')) document.documentElement.classList.add('hc');
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = T(e.textContent);
+  for (const id of ['prev', 'next']) { $(id).title = T($(id).title); $(id).setAttribute('aria-label', $(id).title); }
   for (const id of ['find', 'q']) { $(id).placeholder = T($(id).placeholder); }
   fetch('assets/gitworld/themes.json', { cache: 'no-store' }).then((r) => r.json()).then((info) => {
     const themes = info.themes;
@@ -366,6 +366,8 @@
       return bits.filter(Boolean).join(', ') + '. Opens its details.' + where;
     }
     function hotspots() {
+      $('hint').textContent = matchMedia('(hover: none)').matches ? T('Tap a building with a name to see its details.') : T('Click a building with a name to see its details.');
+      $('hint').hidden = !city.buildings.some((b) => !b.private);
       $('hot').replaceChildren();
       const map = narrow.matches && city.phone ? city.phone : { width: 900, buildings: city.buildings }, k = map.width / 100;
       spots = map.buildings.map((b, i, all) => {

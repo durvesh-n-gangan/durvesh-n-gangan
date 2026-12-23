@@ -201,7 +201,7 @@ export function describe(data, label, scene = SCENES.get(data)?.get(label) || {}
 // The rest of what the city shows, in words: only the parts on screen today.
 // Private repos are counted, never named.
 function extras(data, scene = {}) {
-  const out = [], y = (data.today || '').slice(0, 4), todayN = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
+  const off = offDuty(data), out = [], y = (data.today || '').slice(0, 4), todayN = (data.calendar || []).find((d) => d.date === data.today)?.count || 0;
   const plural = (k, one, many = one + 's') => `${k} ${k === 1 ? one : many}`;
   const rec = data.today ? yearRecap(data) : null;
   if (rec) out.push(`A banner sums up ${rec.year}: ${plural(rec.total, 'contribution')}, a best streak of ${rec.best} days${rec.created ? `, ${plural(rec.created, 'new repo')}` : ''}${rec.top ? `, busiest repo ${rec.top}` : ''}.`);
@@ -237,7 +237,7 @@ function extras(data, scene = {}) {
   else out.push(`A board on a street lamp counts down to the next milestone: ${ms.left} to ${ms.next} contributions this year.`);
   const open = city0.filter((b) => b.repo && openAllWeek(b.repo, data.today) && b.w >= 30);
   if (open.length) out.push(`${open.length === 1 ? 'An OPEN 24/7 sign hangs on ' + (open[0].repo.private ? 'a private repo' : open[0].repo.name) : `OPEN 24/7 signs hang on ${open.length} repos`}, committed to 7 days running.`);
-  out.push(`The newspaper headline reads "${headline(data)}".`);
+  if (!off.has('newspaper')) out.push(`The newspaper headline reads "${headline(data)}".`);
   const bw = busiestThisWeek(city0, data.today);
   if (bw) out.push(`An elevator runs up ${bw.b.repo.private ? 'a private repo' : bw.b.repo.name}, the busiest this week (${plural(bw.n, 'commit')}).`);
   if (foggy(data)) out.push('Morning fog hangs over the city until the first contribution of the day.');
@@ -248,8 +248,8 @@ function extras(data, scene = {}) {
   const sm = snowman(data);
   if (sm) out.push(`A snowman stands on the pavement for the ${data.streak}-day streak${sm.k >= 7 ? ', in a top hat' : ''}.`);
   const fw = fountainWeek(data);
-  out.push(fw ? `A fountain sprays for the ${plural(fw, 'contribution')} of the last 7 days.` : 'The fountain is still after a quiet week.');
-  if ((data.streak || 0) > 0) out.push(`A busker plays guitar, with ${plural(Math.min(data.streak, 10), 'coin')} in the case.`);
+  if (!off.has('fountain')) out.push(fw ? `A fountain sprays for the ${plural(fw, 'contribution')} of the last 7 days.` : 'The fountain is still after a quiet week.');
+  if ((data.streak || 0) > 0 && !off.has('busker')) out.push(`A busker plays guitar, with ${plural(Math.min(data.streak, 10), 'coin')} in the case.`);
   const nr = newestRepo(city0);
   if (nr) out.push(`A kite flies from ${nr.repo.private ? 'a private repo' : nr.repo.name}, the newest repo.`);
   const dz = scene.rain === false ? 0 : drizzle(data);
@@ -265,9 +265,9 @@ function extras(data, scene = {}) {
   const ld = laundry(city0);
   if (ld.length) { const k = ld.reduce((a, q) => a + q.n, 0); out.push(`${ld.length === 1 ? 'A washing line hangs' : `${ld.length} washing lines hang`} out ${plural(k, 'shirt')}, one for each open pull request.`); }
   const sl = sinceLastPush(data);
-  if (sl != null) out.push(`The bus stop timetable shows the last push ${sl === 0 ? 'today' : sl === 1 ? 'yesterday' : `${sl} days ago`}.`);
+  if (sl != null && !off.has('busstop')) out.push(`The bus stop timetable shows the last push ${sl === 0 ? 'today' : sl === 1 ? 'yesterday' : `${sl} days ago`}.`);
   const oi = openIssues(data);
-  out.push(oi ? `The bins hold ${plural(oi, 'open issue')}${oi >= 10 ? ' and are overflowing' : ''}.` : 'The bins are empty: no open issues.');
+  if (!off.has('bins')) out.push(oi ? `The bins hold ${plural(oi, 'open issue')}${oi >= 10 ? ' and are overflowing' : ''}.` : 'The bins are empty: no open issues.');
   const shopsLit = city0.filter((b) => b.repo && !b.small && shopLit(b.repo, data.today)).length;
   out.push(`Each tower has a shop on its ground floor under an awning in its language colour${shopsLit ? `; ${plural(shopsLit, 'shop is', 'shops are')} lit for repos committed to today` : ''}.`);
   const pc = parcels(city0, data.today);
@@ -303,12 +303,12 @@ function extras(data, scene = {}) {
   const cy = cyclists(data);
   if (cy) out.push(`${cy === 1 ? 'A cyclist rides' : `${cy} cyclists ride`} along the kerb, for today's contributions after the first 4.`);
   if (scene.cricket ?? cricketDay(data)) out.push('Kids play cricket on the pavement: a weekend day with contributions.');
-  if (scene.monument !== false && founded(data)) out.push(`A stone monument reads ${founded(data)}, the year of the first repo.`);
+  if (scene.monument !== false && founded(data) && !off.has('monument')) out.push(`A stone monument reads ${founded(data)}, the year of the first repo.`);
   const lh = scene.lighthouse === false ? null : lighthouse(data);
   if (lh) out.push(lh.lit ? 'A lighthouse sweeps its beam for the first contribution of the new year.' : 'A dark lighthouse waits for the first contribution of the new year.');
   // the special-day pieces, only the ones this picture has room for
   for (const p of PIECES) {
-    const q = scene.pieces ? scene.pieces[p.id] : p.when(data, city0);
+    const q = off.has(p.id) ? null : scene.pieces ? scene.pieces[p.id] : p.when(data, city0);
     if (q) out.push(p.say(q));
   }
   const jg = joggers(data);
@@ -1885,10 +1885,23 @@ const HELP = { get W() { return W; }, GY, streetSpot, lowSpot, claimBack, roofX,
   // (anything standing on the pavement joins the list the others keep clear of)
   mark(ctx, kind, x0, y0, x1, y1) { if (y1 > 200) STREET_KINDS.add(kind); mark(ctx, kind, x0, y0, x1, y1); },
   atScale: (x, k) => atScale(x, k), up: (y, k) => up(y, k), mix: (a, b, k) => mixHex(a, b, k) };
+
+// A calm street: the things that stand there every day (none of them about
+// today) take turns, one group a day, so each has room to be seen. Something
+// with news stays whatever the day: a new star, or open issues. "street": "full" in the config shows everyone every day.
+const SHIFTS = [['gate', 'fountain', 'newspaper', 'pets'], ['busstop', 'monument', 'busker', 'bins', 'mascot']];
+export function offDuty(data) {
+  if (data.street !== 'calm' || !data.today) return new Set();
+  const off = new Set(SHIFTS[(Math.round(Date.parse(data.today) / 864e5) + 1) % 2]);
+  if (data.new_star_days != null && data.new_star_days <= 14) off.delete('newspaper');
+  if (openIssues(data)) off.delete('bins');
+  return off;
+}
+
 function drawPieces(t, ctx, layer) {
   let s = '';
   for (const p of [...PIECES].sort((a, b) => !!b.first - !!a.first)) {
-    if (p.layer !== layer || (['street', 'late', 'moving', 'under'].includes(layer) && !t.road)) continue;
+    if (p.layer !== layer || (['street', 'late', 'moving', 'under'].includes(layer) && !t.road) || ctx.off.has(p.id)) continue;
     const q = p.when(ctx.data, ctx.city || []), out = q && p.draw(t, ctx, q, HELP);
     if (!out) continue;
     SCENE.pieces[p.id] = q;
@@ -2285,7 +2298,7 @@ export function headline(data) {
   if (data.new_star_days != null && data.new_star_days <= 14) return '★ new star!';
   const T = Date.parse((data.today || '2000-01-01') + 'T12:00:00Z'), y = new Date(T - 864e5).toISOString().slice(0, 10);
   const n = (data.calendar || []).find((d) => d.date === y)?.count || 0;
-  return n ? `${n} yesterday` : 'quiet day';
+  return `${n} yesterday`;
 }
 function drawNewspaper(t, ctx) {
   const busy = (ctx.placed || []).filter((q) => STREET_KINDS.has(q.kind) && q.y1 > 190).map((q) => [q.x0 - 3, q.x1 + 3]);
@@ -2611,7 +2624,7 @@ export function streetStrip(themeIn, data) {
   const t = resolveTheme(themeIn), keep = SCENE;
   SCENE = { pieces: {} };
   W = view.W = 900;
-  const ctx = { t, R: rng(hash('strip:' + data.username)), data, city: [], windows: [], defs: [], css: [], placed: [], keepOut: [] };
+  const ctx = { t, R: rng(hash('strip:' + data.username)), data, city: [], windows: [], defs: [], css: [], placed: [], keepOut: [], off: offDuty(data) };
   let s = GROUNDS[t.ground.type](ctx, t.ground);
   if (t.road && ['road', 'bands', 'reflect'].includes(t.ground.type)) s += drawKerb(t, ctx);
   if (t.road) s += drawFlowers(t, ctx) + (t.lane ? E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }) : '') + drawCyclists(t, ctx) + drawCars(t, ctx);
@@ -2639,6 +2652,8 @@ function draw(themeIn, data) {
   const css0 = W === 900 ? [] : [`@keyframes tram{from{transform:translateX(${W + 20}px)}to{transform:translateX(-200px)}}`, `@keyframes drift{from{transform:translateX(-260px)}to{transform:translateX(${W + 260}px)}}`, `@keyframes carL{from{transform:translateX(-80px)}to{transform:translateX(${W + 80}px)}}`, `@keyframes carR{from{transform:translateX(${W + 80}px)}to{transform:translateX(-80px)}}`];
   const ctx = { t, R, data, city, windows: [], defs: [], css: css0, skyAt: (y) => t.sky[clamp(Math.floor((y / GY) * t.sky.length), 0, t.sky.length - 1)] };
   ctx.streakBlimp = streakText(data);
+  ctx.off = offDuty(data);
+  const duty = (name, draw) => (ctx.off.has(name) ? '' : draw(t, ctx)); // see SHIFTS
   ctx.wind = t.weather === false ? 0 : windLevel(data);
   ctx.spireOn = mostCommits(ctx.city || [])?.b;
   ctx.eclipse = t.weather !== false && eclipse(data);
@@ -2941,7 +2956,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawPieces(t, ctx, 'street'), drawChai(t, ctx), drawCountdown(t, ctx), drawNewspaper(t, ctx), drawTown(t, ctx), drawFountain(t, ctx), drawBusker(t, ctx), drawSnowman(t, ctx), drawIceCream(t, ctx), drawBusStop(t, ctx), drawBins(t, ctx), drawParcels(t, ctx), drawCricket(t, ctx), drawMonument(t, ctx), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawPieces(t, ctx, 'moving'), drawCyclists(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawPieces(t, ctx, 'street'), drawChai(t, ctx), drawCountdown(t, ctx), duty('newspaper', drawNewspaper), drawTown(t, ctx), duty('fountain', drawFountain), duty('busker', drawBusker), drawSnowman(t, ctx), drawIceCream(t, ctx), duty('busstop', drawBusStop), duty('bins', drawBins), drawParcels(t, ctx), drawCricket(t, ctx), duty('monument', drawMonument), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawPieces(t, ctx, 'moving'), drawCyclists(t, ctx), drawCars(t, ctx));
   }
   if (t.road && !p.some((q) => typeof q === 'string' && q.includes('class="subway"'))) p.push(drawPieces(t, ctx, 'under'));
   if (t.road) p.push(drawPieces(t, ctx, 'late'));
