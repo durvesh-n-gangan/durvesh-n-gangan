@@ -44,8 +44,9 @@ window.GitWorldTools = (api) => {
   stage.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); zoomAt(z * Math.exp(-e.deltaY / 120), ...at(e)); }, { passive: false });
   const fingers = new Map(); let moved = false, gap = 0;
   stage.addEventListener('pointerdown', (e) => {
+    if (!fingers.size) moved = false; // whatever came before, this may be a plain click
     if (e.target.closest('.zoombar, .nav, .play-layer canvas')) return;
-    fingers.set(e.pointerId, at(e)); moved = false;
+    fingers.set(e.pointerId, at(e));
     if (fingers.size === 2) { const [a, b] = [...fingers.values()]; gap = Math.hypot(a[0] - b[0], a[1] - b[1]); }
   });
   addEventListener('pointermove', (e) => {
@@ -298,7 +299,7 @@ window.GitWorldTools = (api) => {
     result.textContent = T('Move the basket with the mouse, a finger or the arrow keys. {n} coins fall, one for each contribution this week (12 to 40).', { n: total });
     let x = 0.5, got = 0, gone = 0, sent = 0, t = 0, was = 0, raf = 0, over = false, keys = 0; const drops = [], every = 20 / total;
     const move = (e) => { const r = canvas.getBoundingClientRect(); x = Math.min(0.96, Math.max(0.04, (e.clientX - r.left) / r.width)); };
-    const key = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (e.key === 'Escape' && e.type === 'keydown') { finish(); return; } if (!d) return; e.preventDefault(); e.stopPropagation(); keys = e.type === 'keydown' ? d : keys === d ? 0 : keys; };
+    const key = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (e.key === 'Escape' && e.type === 'keydown') { finish(); return; } if (!d) return; e.preventDefault(); e.stopPropagation(); if (e.type === 'keydown' && !e.repeat) x = Math.min(0.96, Math.max(0.04, x + d * 0.03)); keys = e.type === 'keydown' ? d : keys === d ? 0 : keys; };
     canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerdown', move); document.addEventListener('keydown', key, true); document.addEventListener('keyup', key, true);
     const done = () => { cancelAnimationFrame(raf); document.removeEventListener('keydown', key, true); document.removeEventListener('keyup', key, true); l.remove(); quiet(false); };
     function finish() { if (over) return; over = true; done(); const best = Math.max(got, store.get('coins', 0)); store.set('coins', best); result.textContent = T('You caught {n} of {all} coins. Best: {best}.', { n: got, all: total, best }); area.replaceChildren(button(T('Play again'), () => { area.replaceChildren(); again = coins(area, result); })); }
