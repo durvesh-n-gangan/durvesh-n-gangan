@@ -142,7 +142,6 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 
 **The labels**
 - **The small badge under the city** gives its weather: sunnier the busier my week, with my streak.
-- **The strip of street** at the bottom of this page is the same road, with the same cars and flowers.
 - **Top left:** my total contributions over the last year.
 - **Top right:** changes with the theme, for example my current streak or my repository count.
 
@@ -168,5 +167,3 @@ This city is my GitHub account, redrawn every hour from my real activity. Here's
 - **Sharing the city page** link (on WhatsApp, LinkedIn, X…) shows a picture of the city, refreshed every week.
 
 </details>
-
-<a href="https://durvesh-n-gangan.github.io/durvesh-n-gangan/"><img src="./assets/gitworld/live/strip-003a65751b.svg" alt="The street of my city, with today's traffic" width="100%"></a>
