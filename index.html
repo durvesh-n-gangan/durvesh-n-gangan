@@ -60,7 +60,7 @@
   .card span { display: block; padding: 6px 2px 2px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .empty { color: var(--muted); padding: 18px 2px; }
   .note { color: var(--muted); font-size: 12px; margin-top: 4px; }
-  .anyone { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 22px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .anyone { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
   .anyone label { font-weight: 600; margin-right: auto; }
   .anyone input { font: inherit; width: 220px; max-width: 100%; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
   .anyone input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
@@ -133,6 +133,11 @@
     <div class="tip" id="tip" role="tooltip" hidden></div>
   </div>
   <div class="hint" id="hint" hidden></div>
+  <form class="anyone" id="anyone" action="city.html">
+    <label for="anyUser" data-t>See any GitHub user as a city</label>
+    <input id="anyUser" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="octocat">
+    <button class="copy" data-t>Show city</button>
+  </form>
   <div class="tl" id="tlRow" hidden>
     <button class="play" id="play" data-t>▶ Replay the year</button>
     <input type="range" id="tl" min="0" max="12" value="12" step="1" aria-label="Month to show">
@@ -166,12 +171,6 @@
 
   <div class="strip" id="strip" role="group" aria-label="Themes"></div>
   <div class="note" id="visitorNote">Trying a theme here changes nothing on the profile. It's just for you, and resets when you leave.</div>
-
-  <form class="anyone" id="anyone" action="city.html">
-    <label for="anyUser" data-t>See any GitHub user as a city</label>
-    <input id="anyUser" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="octocat">
-    <button class="copy" data-t>Show city</button>
-  </form>
 
   <footer>
     <button class="link" id="ownerToggle">I'm the owner</button>
