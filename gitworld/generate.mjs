@@ -73,6 +73,9 @@ if (!useDemo && !username) fail('No username: set "username" in gitworld.config.
 
 const hide = Array.isArray(cfg.hide) ? cfg.hide : [];
 const raw = useDemo ? demoRaw(today) : await fetchRaw(username, process.env.GITHUB_TOKEN, { includePrivate: cfg.private_repos !== false, privateToken: process.env.GITWORLD_TOKEN || '', hide });
+// Visitors you'd rather not show ("hide_visitors": ["name"] in the config).
+const noVisit = new Set((Array.isArray(cfg.hide_visitors) ? cfg.hide_visitors : []).map((s) => String(s).toLowerCase()));
+raw.stargazers = cfg.visitors === false ? [] : (raw.stargazers || []).filter((g) => !noVisit.has(g.login.toLowerCase()));
 const data = derive(raw, { todayISO: today, learning: cfg.learning || '', hide });
 // How many buildings stand in the city: your most recently pushed repos.
 if (cfg.buildings) data.city_size = cfg.buildings;

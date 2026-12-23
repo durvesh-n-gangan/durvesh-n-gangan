@@ -194,6 +194,7 @@ Nothing is made up: if the data isn't there, that detail is left out.
 | Tumbleweeds | No contributions for 30 days |
 | Flying saucer | A contribution on a Friday the 13th |
 | Star plate | Each repo with stars |
+| Visitors | The last 5 people who starred one of your public repos, one after another: each walks to that repo's building, throws a star up its wall and its windows turn gold. The name shows only while they stand there (long ones are shortened). A star on your profile repo, or on a repo without a building in the picture, lights the whole city. Your own stars don't count. `"hide_visitors": ["name"]` in the config leaves someone out; `"visitors": false` turns them off |
 | Solar panels (on a roof) | Repos with 5 stars or more |
 | Gold tower | Repos with 100 stars or more |
 | Version plate | Each repo's latest release tag; a NEW! banner hangs for a week after it |

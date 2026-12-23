@@ -1279,6 +1279,44 @@ if (wet !== 'monsoon' || dry !== 'classic-blue') { fails++; console.error(`FAIL 
   bad(seen.size < Object.keys(KEYS).length, `calm street: only ${[...seen]} ever show`);
   console.log(`round 55 checked: a calm street, ${shown} pieces in turns`);
 }
+// Visitors: whoever starred a repo walks in, one name at a time.
+{
+  const { guestPlan, shortName, MAX_GUESTS } = await import('./src/guests.mjs'), { stargazersOf, rawAsOf } = await import('./src/data.mjs'), RR = await import('./src/render.mjs');
+  const bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const day = '2026-12-23', raw = demoRaw(day), G = (login, repo, at) => ({ login, repo, at: `2026-12-${at}T10:00:00Z` });
+  const city = (stargazers, extra = {}) => ({ ...derive({ ...raw, stargazers }, { todayISO: day, ...extra }), street: 'calm' });
+  const five = [G('one', 'web-app', '01'), G('two', raw.username, '02'), G('a-very-long-user-name-indeed', 'ml-notebooks', '03'), G('four', 'gone-repo', '04'), G('five', 'portfolio', '05'), G('six', 'dsa-practice', '06'), G('FIVE', 'web-app', '07'), G(raw.username, 'web-app', '08')];
+  // GitHub's answer, a refusal, and odd names
+  const nodes = [{ name: 'a', stargazers: { edges: [{ starredAt: '2026-12-01T00:00:00Z', node: { login: 'x-1' } }, { starredAt: '2026-12-01T00:00:00Z', node: { login: '"><b>' } }, null, { starredAt: null, node: null }] } }, null, { name: 'b', stargazers: null }];
+  bad(JSON.stringify(stargazersOf({ data: { user: { repositories: { nodes } } } })) !== '[{"login":"x-1","repo":"a","at":"2026-12-01T00:00:00Z"}]', 'visitors: GitHub\'s answer is misread');
+  for (const no of [null, {}, { data: null }, { data: { user: { repositories: { nodes: [null, { name: 'a', stargazers: null }] } } } }]) bad(stargazersOf(no) !== null, 'visitors: a refusal is not seen as one');
+  bad(stargazersOf({ data: { user: { repositories: { nodes: [{ name: 'a', stargazers: { edges: [] } }] } } } })?.length !== 0, 'visitors: no stars is not a refusal');
+  bad(shortName('exactly-14-abc') !== 'exactly-14-abc' || [...shortName('a-very-long-user-name-indeed')].length !== 14, 'visitors: long names are not shortened');
+  bad(city(five, { hide: ['portfolio', 'dsa-practice'] }).stargazers.some((g) => ['portfolio', 'dsa-practice'].includes(g.repo)), 'visitors: a hidden repo still has some');
+  bad(rawAsOf({ ...raw, stargazers: five }, '2026-12-03').stargazers.length !== 3, 'visitors: they come before they starred');
+  let shown = 0;
+  for (const t of THEMES) for (const width of [undefined, 420]) {
+    const opt = width ? { width } : {}, at = `${t.name} ${width || 900}`, none = render(t, city([]), opt);
+    bad(/guest|goldwin/.test(none) || none !== render(t, { ...city([]), stargazers: undefined }, opt), `visitors without stars in ${at}`);
+    const svg = render(t, city(five), opt), say = svg.match(/<title[^>]*>([^<]*)/)?.[1] || '', n = (svg.match(/class="guestname"/g) || []).length;
+    try { checkSvg(at, svg); } catch (e) { bad(true, e.message); }
+    bad(n !== (t.road === false ? 0 : MAX_GUESTS) || say.includes('visitors who starred') !== !!n, `${n} visitors in ${at}, or the words disagree`);
+    bad(n && (!/guestname.*?>five</i.test(svg.replace(/\n/g, '')) || svg.includes(`>${raw.username}</text></g><g class="guestname"`)), `visitors: the wrong people in ${at}`);
+    // no name covers a repo's name sign or leaves the picture
+    const signs = RR.lastLayout.filter((q) => q.kind === 'sign');
+    for (const [, x, y, w, h] of svg.matchAll(/class="guestname".*?<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)"/g)) {
+      shown++;
+      bad(+x < 0 || +x + +w > (width || 900), `a visitor's name leaves the picture in ${at}`);
+      bad(signs.some((q) => Math.min(q.x1, +x + +w) - Math.max(q.x0, +x) > 0 && Math.min(q.y1, +y + +h) - Math.max(q.y0, +y) > 0), `a visitor's name covers a name sign in ${at}`);
+    }
+    // one name at a time: their turns never overlap
+    const turns = [...svg.matchAll(/@keyframes gn\d\{0%\{opacity:0\}([\d.]+)%\{opacity:0\}.*?([\d.]+)%\{opacity:0\}100%/g)].map((m) => [+m[1], +m[2]]).sort((a, b) => a[0] - b[0]);
+    bad(turns.length !== n || turns.some((q, i) => i && q[0] < turns[i - 1][1]), `two visitors' names at once in ${at}`);
+  }
+  const plan = guestPlan(city(five), [], 900);
+  bad(plan.guests.map((g) => g.login).join() !== 'FIVE,six,four,a-very-long-user-name-indeed,two', `visitors: ${plan.guests.map((g) => g.login)}`);
+  console.log(`round 57 checked: visitors who starred a repo, ${shown} names`);
+}
 console.log(`auto theme dates checked: ${Object.keys(expect).length}`);
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }
 console.log('all good');

@@ -3,6 +3,7 @@ import { E, anim, pick, rng, hash, textW, twinkle, clamp, esc, r1, view, sx, TOP
 import { FEATURES, GROUNDS, SIGN, roofTaken, CRANE_SLOT, heatParts, billboardSpot } from './features.mjs';
 import { backdrop } from './backdrops.mjs';
 import { PIECES } from './pieces.mjs';
+import { guestPlan, sayGuests, goldWindows, drawGuests, drawGuestNames } from './guests.mjs';
 
 export const H = HEIGHT, GY = 210;
 let W = 900; // the picture's width while render() runs (see view in svg.mjs)
@@ -311,6 +312,7 @@ function extras(data, scene = {}) {
     const q = off.has(p.id) ? null : scene.pieces ? scene.pieces[p.id] : p.when(data, city0);
     if (q) out.push(p.say(q));
   }
+  if (scene.guests) out.push(sayGuests(scene.guests));
   const jg = joggers(data);
   if (jg) out.push(`${jg.n === 1 ? 'A jogger runs' : `${jg.n} joggers run`} along the pavement for the ${data.streak}-day streak.`);
   // a city without a street (underwater) has nothing standing on it
@@ -2656,6 +2658,7 @@ function draw(themeIn, data) {
   const ctx = { t, R, data, city, windows: [], defs: [], css: css0, skyAt: (y) => t.sky[clamp(Math.floor(((y - TOP) / (GY - TOP)) * t.sky.length), 0, t.sky.length - 1)] };
   ctx.streakBlimp = streakText(data);
   ctx.off = offDuty(data);
+  ctx.guests = SCENE.guests = t.road ? guestPlan(data, city, W) : null;
   const duty = (name, draw) => (ctx.off.has(name) ? '' : draw(t, ctx)); // see SHIFTS
   ctx.wind = t.weather === false ? 0 : windLevel(data);
   ctx.spireOn = mostCommits(ctx.city || [])?.b;
@@ -2850,6 +2853,10 @@ function draw(themeIn, data) {
         const xs = grid.map((g) => g[0]), ys = grid.map((g) => g[1]), gx = Math.min(...xs), gy = Math.min(...ys);
         p.push(E('rect', { class: 'glint', transform: `translate(${r1(gx)} ${r1(gy)})`, width: r1(Math.max(...xs) - gx + ws), height: r1(Math.max(...ys) - gy + ws), fill: 'url(#glint)', opacity: t.mode === 'light' ? 0.22 : 0.28 }));
       }
+      if (ctx.guests && grid.length) {
+        const xs = grid.map((g) => g[0]), ys = grid.map((g) => g[1]), gx = Math.min(...xs), gy = Math.min(...ys);
+        p.push(goldWindows(t, ctx, b, { x: gx, y: gy, w: Math.max(...xs) - gx + ws, h: Math.max(...ys) - gy + ws * 1.25, ws, step }));
+      }
       if (b.repo) p.push(drawShop(t, ctx, b));
       // A house number just under the roof: the repo's age in days.
       const born = b.repo?.created_at && Date.parse(b.repo.created_at);
@@ -2962,7 +2969,7 @@ function draw(themeIn, data) {
   p.push(layer('street'));
   if (t.road) {
     if (t.lane) p.push(E('path', { d: `M0 236h${W}`, stroke: t.lane, 'stroke-width': 1.5, 'stroke-dasharray': '14 12', opacity: 0.4 }));
-    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawPieces(t, ctx, 'street'), drawChai(t, ctx), drawCountdown(t, ctx), drawTown(t, ctx), duty('newspaper', drawNewspaper), duty('fountain', drawFountain), duty('busker', drawBusker), drawSnowman(t, ctx), drawIceCream(t, ctx), duty('busstop', drawBusStop), duty('bins', drawBins), drawParcels(t, ctx), drawCricket(t, ctx), duty('monument', drawMonument), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawPieces(t, ctx, 'moving'), drawCyclists(t, ctx), drawCars(t, ctx));
+    p.push(drawCrossing(t, ctx), drawMarket(t, ctx), drawMeter(t, ctx), drawGoal(t, ctx), drawScooters(t, ctx), drawLamps(t, ctx), drawRibbons(t, ctx), drawSignals(t, ctx), drawPieces(t, ctx, 'street'), drawChai(t, ctx), drawCountdown(t, ctx), drawTown(t, ctx), duty('newspaper', drawNewspaper), duty('fountain', drawFountain), duty('busker', drawBusker), drawSnowman(t, ctx), drawIceCream(t, ctx), duty('busstop', drawBusStop), duty('bins', drawBins), drawParcels(t, ctx), drawCricket(t, ctx), duty('monument', drawMonument), drawWalker(t, ctx), drawJoggers(t, ctx), drawWatchman(t, ctx), drawMonsters(t, ctx), drawPieces(t, ctx, 'moving'), drawGuests(t, ctx, W), drawCyclists(t, ctx), drawCars(t, ctx));
   }
   if (t.road && !p.some((q) => typeof q === 'string' && q.includes('class="subway"'))) p.push(drawPieces(t, ctx, 'under'));
   if (t.road) p.push(drawPieces(t, ctx, 'late'));
@@ -2996,7 +3003,7 @@ function draw(themeIn, data) {
   if (ci >= 0) p[ci] = p[ci].replace(CRANE_SLOT, FEATURES.crane.paint(ctx));
 
   // labels
-  p.push(L.svg, Rp.svg, layer('ui'));
+  p.push(drawGuestNames(t, ctx, W), L.svg, Rp.svg, layer('ui'));
 
   SCENE.eclipse = !!ctx.eclipsed;
   if (W === 900) { if (!SCENES.has(data)) SCENES.set(data, new Map()); SCENES.get(data).set(t.label, SCENE); }

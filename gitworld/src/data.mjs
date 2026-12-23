@@ -8,6 +8,16 @@ const LEVEL = { NONE: 0, FIRST_QUARTILE: 1, SECOND_QUARTILE: 2, THIRD_QUARTILE: 
 // them, GitHub blanks out each whole repo, not just that one field.
 const STARS_QUERY = `query($login:String!){ user(login:$login){ repositories(first:100, ownerAffiliations:OWNER, privacy:PUBLIC){ nodes{ name stargazers(last:1){ edges{ starredAt } } } } } }`;
 
+// Who starred your public repos lately, for the visitors who walk in. Also
+// asked for separately, so a "no" costs nothing but the visitors.
+const STARGAZERS_QUERY = `query($login:String!){ user(login:$login){ repositories(first:100, ownerAffiliations:OWNER, privacy:PUBLIC){ nodes{ name stargazers(first:20, orderBy:{field:STARRED_AT, direction:DESC}){ edges{ starredAt node{ login } } } } } } }`;
+// [{ login, repo, at }], or null when GitHub didn't let this key read them.
+export function stargazersOf(json) {
+  const nodes = json?.data?.user?.repositories?.nodes;
+  if (!Array.isArray(nodes) || (nodes.length && nodes.every((n) => !n?.stargazers))) return null;
+  return nodes.flatMap((n) => (n?.stargazers?.edges || []).filter((e) => e?.starredAt && /^[a-z0-9][a-z0-9_-]{0,38}$/i.test(e.node?.login || '')).map((e) => ({ login: e.node.login, repo: n.name, at: e.starredAt })));
+}
+
 // Private repos: only readable with a personal key (the GITWORLD_TOKEN
 // secret). Asked for as the key's owner ("viewer"), and only the size and
 // open-issue count are kept: names never leave this file.
@@ -149,6 +159,13 @@ export async function fetchRaw(username, token, { includePrivate = true, private
       if (r) r.last_starred_at = n.stargazers?.edges?.[0]?.starredAt || null;
     }
   } catch { /* star dates are optional */ }
+  // (the built-in key first; your own key, if there is one, when it may not)
+  let stargazers = null;
+  for (const key of [token, privateToken].filter(Boolean)) {
+    try { stargazers = stargazersOf(await gh('https://api.github.com/graphql', key, { query: STARGAZERS_QUERY, variables: { login: username } })); } catch { /* visitors are optional */ }
+    if (stargazers) break;
+  }
+  if (!stargazers) warn('the people who starred your repos could not be read, so no visitors walk in');
   try {
     const cj = await gh('https://api.github.com/graphql', token, { query: CHECKS_QUERY, variables: { login: username } });
     const m = checksMap(cj.data?.user?.repositories?.nodes);
@@ -238,6 +255,7 @@ export async function fetchRaw(username, token, { includePrivate = true, private
     repos,
     private_towers,
     last_year,
+    stargazers: stargazers || [],
   };
 }
 
@@ -250,7 +268,8 @@ export function derive(raw0, { todayISO, learning = '', hide = [] }) {
   // Repos on your "hide" list are left out of everything: no building, and
   // not counted. Public repos are listed by name, private ones by code.
   const hidden = new Set((hide || []).map((h) => String(h).toLowerCase()));
-  const raw = { ...raw0, repos: (raw0.repos || []).filter((r) => !hidden.has(String(r.name).toLowerCase())), private_towers: (raw0.private_towers || []).filter((r) => !hidden.has(String(r.id).toLowerCase())) };
+  const raw = { ...raw0, repos: (raw0.repos || []).filter((r) => !hidden.has(String(r.name).toLowerCase())), private_towers: (raw0.private_towers || []).filter((r) => !hidden.has(String(r.id).toLowerCase())),
+    stargazers: (raw0.stargazers || []).filter((g) => !hidden.has(String(g.repo).toLowerCase())) };
   const today = Date.parse(todayISO + 'T23:59:59Z');
   const cal = [...(raw.calendar || [])].filter((d) => d.date <= todayISO).sort((a, b) => a.date.localeCompare(b.date));
   const last7 = cal.slice(-7);
@@ -321,6 +340,7 @@ export function rawAsOf(raw, dayISO) {
     ...raw,
     repos: (raw.repos || []).filter(existed).map(shape),
     private_towers: (raw.private_towers || []).filter(existed).map(shape),
+    stargazers: (raw.stargazers || []).filter((g) => by(g.at)),
     calendar,
     contributions: calendar.reduce((a, d) => a + (d.count || 0), 0),
   };
