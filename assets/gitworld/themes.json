@@ -8,7 +8,7 @@
   },
   "sky": {
     "theme": "winter-night",
-    "now": "night",
+    "now": "day",
     "timezone": "Asia/Kolkata",
     "lights": {
       "dawn": {
@@ -47,8 +47,8 @@
     },
     {
       "name": "winter-night",
-      "label": "Winter night",
-      "mode": "dark"
+      "label": "Winter day",
+      "mode": "light"
     },
     {
       "name": "diwali",
@@ -202,10 +202,10 @@
     }
   ],
   "state": {
-    "contributions": 444,
-    "streak": 2,
+    "contributions": 449,
+    "streak": 3,
     "lamps": 4,
-    "awake": false,
+    "awake": true,
     "named": [
       "AIFlow",
       "AWS_Route53_Clone",
