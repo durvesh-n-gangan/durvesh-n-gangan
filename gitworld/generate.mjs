@@ -22,6 +22,7 @@
 //                                     the phone version, for small screens)
 //   <output_dir>/film/<month>.svg     the same months in their own season, for the film of the year
 //   <output_dir>/cards/<repo>.svg     a card for each public repo
+//   <output_dir>/backlund.svg, backlund-phone.svg   the realistic night street (src/backlund.mjs)
 //   <output_dir>/week.svg, badge.svg, strip.svg  the weekly card, the weather badge, the street on its own
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -38,6 +39,7 @@ import { cityState, commitMessage, cityMap } from './src/summary.mjs';
 import { filmPeriod, filmStory } from './src/film.mjs';
 import { writePreview } from './src/preview.mjs';
 import { repoCard, weekCard, badge } from './src/extras.mjs';
+import { backlund, backlundWords } from './src/backlund.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -170,6 +172,12 @@ for (const [name, svg] of [['badge', extra('badge.svg', () => badge(liveTheme, d
   liveFiles[name] = `${name}-${createHash('sha1').update(svg).digest('hex').slice(0, 10)}.svg`;
   writeFileSync(join(liveDir, liveFiles[name]), svg);
 }
+// Backlund, the realistic street. It is one night picture for dark and light mode.
+for (const [name, svg] of [['backlund', extra('backlund.svg', () => backlund(data))], ['backlund-phone', extra('backlund-phone.svg', () => backlund(data, { phone: true }))]]) {
+  if (!svg) continue;
+  liveFiles[name] = `${name}-${createHash('sha1').update(svg).digest('hex').slice(0, 10)}.svg`;
+  writeFileSync(join(liveDir, liveFiles[name]), svg);
+}
 // Keep only the current versions.
 for (const f of readdirSync(liveDir)) if (!Object.values(liveFiles).includes(f)) unlinkSync(join(liveDir, f));
 // The time-lapse: the city at the end of each of the last 12 months, in
@@ -280,11 +288,13 @@ if (existsSync(readmePath) && liveFiles.dark && liveFiles.light && liveFiles['da
   const esc = rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const next = readme.replace(new RegExp(`\\./${esc}/(?:live/)?gitworld-(dark|light)(-phone)?(?:-[0-9a-f]{10})?\\.svg`, 'g'),
     (_, mode, kind) => `./${rel}/live/${liveFiles[mode + (kind || '')]}`)
-    .replace(new RegExp(`\\./${esc}/(?:live/)?(badge|strip)(?:-[0-9a-f]{10})?\\.svg`, 'g'), (all, name) => (liveFiles[name] ? `./${rel}/live/${liveFiles[name]}` : all));
+    .replace(new RegExp(`\\./${esc}/(?:live/)?(badge|strip|backlund(?:-phone)?)(?:-[0-9a-f]{10})?\\.svg`, 'g'), (all, name) => (liveFiles[name] ? `./${rel}/live/${liveFiles[name]}` : all));
   // The image's alt text describes the live city in words.
   const alt = describe(data, liveTheme?.label) + ' Click to explore it and try other themes.';
   const next2 = next.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/gitworld-dark)`), (_, a, b) => a + alt.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
-  if (next2 !== readme) writeFileSync(readmePath, next2);
+  // Backlund describes itself, when it is on the profile.
+  const next3 = next2.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/backlund-)`), (_, a, b) => a + (backlundWords(data) + ' Click to explore the city.').replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
+  if (next3 !== readme) writeFileSync(readmePath, next3);
 }
 
 // One-line summary on the run's page: what the city was built from.

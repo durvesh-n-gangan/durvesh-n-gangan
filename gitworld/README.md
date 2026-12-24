@@ -56,6 +56,21 @@ The workflow writes what the page needs next to the images: `city.json` (where e
 
 Private repos, the yearly contributions, the streak and open issues can't be read that way. Every piece that needs them stays away instead of showing a wrong zero (`PUBLIC_OFF` in `src/render.mjs`), and the picture says "public repos". A push counts as one action, because GitHub no longer says how many commits it held, and windows light up from the ground by how recent the last push is. The **3D** button works there too; a click on a building opens it on GitHub. The address holds the view: `city.html#user=octocat&theme=noir` (and `view=3d` or `view=walk`).
 
+## Backlund
+
+`backlund.svg` (and `backlund-phone.svg`) is a second city: a realistic Victorian street at night under a crimson moon, inspired by Backlund from the novel *Lord of the Mysteries*. It is redrawn in the same run as the other city.
+
+| In the picture | What it means |
+| --- | --- |
+| A shop | One of your public repos, up to the 5 you pushed to most recently. Its name is on the sign. |
+| The shop is open (lit, sign bright) | That repo had a commit in the last 7 days |
+| Lit windows above the shop | One for each commit in the last 30 days, until every window is lit |
+| The 6 street lamps | Your last 6 days, today on the right; lit if you contributed that day |
+
+The buildings, the factories, the cathedral and the town behind are scenery, and a house's size has no meaning. Private repos and forks have no shop and are never named. The five known repos have their own houses (`HOME` in `src/backlund.mjs`); a new repo takes the first free house, and when the street is full, the repo you pushed to longest ago makes room.
+
+The street was modelled and rendered in Blender, once with every light on and once with every light off (`art/backlund/`, with the place of every window, sign and lamp in `places.json`). `src/backlund.mjs` lays one over the other and shows the lit one only where a light is on, so the hourly run needs no Blender. The phone version is the same street cut in two and stacked, so the signs stay readable. `test.backlund.mjs` checks it.
+
 ## Cards, badge and street strip
 
 The page's **Embed** button gives ready-made code for any of these, for a repo's README or a website. They redraw with the city, in the live theme:

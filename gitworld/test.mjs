@@ -18,6 +18,7 @@ const pieces = startPieceChecks(); // run beside the rest
 const anyone = startPieceChecks(1, new URL('./test.public.mjs', import.meta.url).pathname); // a city for any GitHub user
 const three = startPieceChecks(1, new URL('./test.three.mjs', import.meta.url).pathname); // the city in 3D
 const film = startPieceChecks(1, new URL('./test.film.mjs', import.meta.url).pathname); // the film of the year
+const night = startPieceChecks(1, new URL('./test.backlund.mjs', import.meta.url).pathname); // Backlund, the realistic street
 
 const today = '2026-11-16';
 const days = (n, f) => Array.from({ length: n }, (_, k) => {
@@ -1335,6 +1336,11 @@ for (const { code, out, err } of await film) {
   if (err) console.error(err.trimEnd());
   console.log(out.trimEnd());
   if (code || !out.includes('film of the year checked')) { fails++; console.error('FAIL the checks of the film (test.film.mjs)'); }
+}
+for (const { code, out, err } of await night) {
+  if (err) console.error(err.trimEnd());
+  console.log(out.trimEnd());
+  if (code || !out.includes('Backlund checked')) { fails++; console.error('FAIL the checks of Backlund (test.backlund.mjs)'); }
 }
 console.log(`auto theme dates checked: ${Object.keys(expect).length}`);
 if (fails) { console.error(`${fails} failure(s)`); process.exit(1); }
