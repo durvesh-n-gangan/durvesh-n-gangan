@@ -1,6 +1,6 @@
 {
   "user": "durvesh-n-gangan",
-  "date": "2026-12-24",
+  "date": "2026-12-25",
   "live": {
     "dark": "winter-night",
     "light": "winter-night",
@@ -205,7 +205,7 @@
     "contributions": 457,
     "streak": 3,
     "lamps": 4,
-    "awake": true,
+    "awake": false,
     "named": [
       "AIFlow",
       "AWS_Route53_Clone",
