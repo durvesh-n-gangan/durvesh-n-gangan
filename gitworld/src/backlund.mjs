@@ -109,7 +109,9 @@ const STYLE = `<style>.names{font-family:Georgia,'Times New Roman','Noto Serif',
 const file = (w, h, words, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-labelledby="t"><title id="t">${esc(words)}</title>${STYLE}${body}</svg>`;
 
 export function backlund(data, { phone = false } = {}) {
-  const plan = backlundPlan(data), P = places(), words = backlundWords(data);
+  const plan = backlundPlan(data), P = places();
+  // no numbers in here: the file should only change when a light does (the README's alt text has them)
+  const words = `Backlund at night under a crimson moon: the public repositories of ${data.username} as shops on a wet Victorian street`;
   if (!phone) return file(P.wide.w, P.wide.h, words, street('wide', 'w', plan, 0));
   // on a phone the row is cut in two and stacked, so the signs stay readable
   const k = P.a.w / P.b.w, h = r1(P.b.h * k), gap = 14;

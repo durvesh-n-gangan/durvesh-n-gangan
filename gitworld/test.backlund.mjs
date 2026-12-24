@@ -56,5 +56,8 @@ draw(derive(demoRaw(today), { todayISO: today }), 'demo');
 draw(city([], []), 'empty');
 draw(city([repo('<&> "x"', null, { pushed_at: day(2) }), repo('a-very-long-repository-name-that-keeps-going-and-going-on', [[day(1), 2]])]), 'awkward');
 bad(backlund(city([])) !== backlund(city([])), 'the same day draws two pictures');
+{ // a commit that lights nothing new must not change the file, or the repo's history grows for nothing
+  const at = (n) => backlund(city([repo('AIFlow', [[day(1), n]])])); bad(at(40) !== at(41), 'the picture changed though no light did'); bad(at(1) === at(2), 'a new light did not change the picture');
+}
 if (fails) { console.error(`${fails} Backlund failure(s)`); process.exit(1); }
 console.log('Backlund checked');
