@@ -8,7 +8,7 @@
   },
   "sky": {
     "theme": "winter-night",
-    "now": "day",
+    "now": "dusk",
     "timezone": "Asia/Kolkata",
     "lights": {
       "dawn": {
@@ -47,8 +47,8 @@
     },
     {
       "name": "winter-night",
-      "label": "Winter day",
-      "mode": "light"
+      "label": "Winter evening",
+      "mode": "dark"
     },
     {
       "name": "diwali",
