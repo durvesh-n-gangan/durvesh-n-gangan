@@ -40,7 +40,8 @@ import { cityState, commitMessage, cityMap } from './src/summary.mjs';
 import { filmPeriod, filmStory } from './src/film.mjs';
 import { writePreview } from './src/preview.mjs';
 import { repoCard, weekCard, badge } from './src/extras.mjs';
-import { backlund, backlundWords } from './src/backlund.mjs';
+import { backlund, backlundPlan, backlundWords } from './src/backlund.mjs';
+import { split, rooms, block } from './src/backlund-split.mjs';
 import { backlundPage } from './src/backlund-page.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -180,6 +181,23 @@ for (const [name, svg] of [['backlund', extra('backlund.svg', () => backlund(dat
   liveFiles[name] = `${name}-${createHash('sha1').update(svg).digest('hex').slice(0, 10)}.svg`;
   writeFileSync(join(liveDir, liveFiles[name]), svg);
 }
+// The same street in three pieces, so the castle in its corner can have a click
+// of its own, and the halls that take the city's place. If anything here fails, the
+// profile keeps the picture in one piece.
+let pieces = false;
+if (liveFiles.backlund && liveFiles['backlund-phone']) {
+  try {
+    const [wide, phone] = ['backlund', 'backlund-phone'].map((k) => split(readFileSync(join(liveDir, liveFiles[k]), 'utf8'), { phone: k.endsWith('phone') }));
+    if (!wide || !phone) throw new Error('the street has another shape today');
+    const all = { ...rooms(), ...Object.fromEntries(Object.entries(wide)), ...Object.fromEntries(Object.entries(phone).map(([k, v]) => [`${k}-phone`, v])) };
+    for (const [k, svg] of Object.entries(all)) checkSvg(`backlund ${k}`, svg);
+    for (const [k, svg] of Object.entries(all)) {
+      liveFiles[`corner-${k}`] = `corner-${k}-${createHash('sha1').update(svg).digest('hex').slice(0, 10)}.svg`;
+      writeFileSync(join(liveDir, liveFiles[`corner-${k}`]), svg);
+    }
+    pieces = true;
+  } catch (e) { console.warn(`Backlund stays in one piece: ${e.message}`); }
+}
 // Keep only the current versions.
 // GitHub and browsers go on showing the page they saved for some minutes after
 // a redraw, so the pictures of the last 3 redraws stay: an old page never
@@ -312,13 +330,15 @@ const readmePath = join(root, 'README.md');
 if (existsSync(readmePath) && liveFiles.dark && liveFiles.light && liveFiles['dark-phone'] && liveFiles['light-phone']) {
   const old = readFileSync(readmePath, 'utf8');
   // "front" in the config picks the picture at the top: "backlund" (the night street) or "city".
-  const L = (k) => `./${rel}/live/${liveFiles[k]}`, top = /<picture>(?:(?!<\/picture>)[\s\S])*?\/live\/(?:gitworld-dark|backlund)-[\s\S]*?<\/picture>/;
+  const L = (k) => `./${rel}/live/${liveFiles[k]}`, top = /<div>\s*(?:<su[bp]>)+<details name="backlund"[\s\S]*?<\/su[bp]>\s*<\/div>|(?:<a href="[^"]*">\s*)?<picture>(?:(?!<\/picture>)[\s\S])*?\/live\/(?:gitworld-dark|backlund)-[\s\S]*?<\/picture>(?:\s*<\/a>)?/;
+  const home = old.match(/href="(https:\/\/[\w-]+\.github\.io\/[\w.-]+\/)/)?.[1], linked = (s) => (home ? `<a href="${home}">${s}</a>` : s);
   const fronts = {
-    backlund: () => `<picture>\n  <source media="(max-width: 600px)" srcset="${L('backlund-phone')}">\n  <img alt="" src="${L('backlund')}" width="100%">\n</picture>`,
-    city: () => `<picture>\n  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="${L('light-phone')}">\n  <source media="(max-width: 600px)" srcset="${L('dark-phone')}">\n  <source media="(prefers-color-scheme: light)" srcset="${L('light')}">\n  <img alt="" src="${L('dark')}" width="100%">\n</picture>`,
+    castle: () => block({ src: (k) => L(`corner-${k}`), page: `${home}backlund/`, home: home + (streetPage ? 'backlund/' : ''), houses: backlundPlan(data).houses.map((h) => h?.name), user: data.username }),
+    backlund: () => linked(`\n<picture>\n  <source media="(max-width: 600px)" srcset="${L('backlund-phone')}">\n  <img alt="" src="${L('backlund')}" width="100%">\n</picture>\n`),
+    city: () => linked(`\n<picture>\n  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="${L('light-phone')}">\n  <source media="(max-width: 600px)" srcset="${L('dark-phone')}">\n  <source media="(prefers-color-scheme: light)" srcset="${L('light')}">\n  <img alt="" src="${L('dark')}" width="100%">\n</picture>\n`),
   };
   const front = cfg.front === 'backlund' && liveFiles.backlund && liveFiles['backlund-phone'] ? 'backlund' : 'city'; // without a street, the city steps in
-  const readme = cfg.front ? old.replace(top, fronts[front]) : old;
+  const readme = cfg.front ? old.replace(top, fronts[front === 'backlund' && pieces && home ? 'castle' : front]) : old;
   const esc = rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const next = readme.replace(new RegExp(`\\./${esc}/(?:live/)?gitworld-(dark|light)(-phone)?(?:-[0-9a-f]{10})?\\.svg`, 'g'),
     (_, mode, kind) => `./${rel}/live/${liveFiles[mode + (kind || '')]}`)
@@ -327,7 +347,7 @@ if (existsSync(readmePath) && liveFiles.dark && liveFiles.light && liveFiles['da
   const alt = describe(data, liveTheme?.label) + ' Click to explore it and try other themes.';
   const next2 = next.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/gitworld-dark)`), (_, a, b) => a + alt.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
   // Backlund describes itself, when it is on the profile.
-  const next3 = next2.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/backlund-)`), (_, a, b) => a + (backlundWords(data) + ' Click to walk into the street.').replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
+  const next3 = next2.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/(?:backlund|corner-street)-)`), (_, a, b) => a + (backlundWords(data) + ' Click to walk into the street.').replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
   // The picture at the top opens the page of the same city.
   const next4 = next3.replace(/href="(https:\/\/[\w-]+\.github\.io\/[\w.-]+\/)(?:backlund\/)?"/g, (_, a) => `href="${a}${front === 'backlund' && streetPage ? 'backlund/' : ''}"`);
   if (next4 !== old) writeFileSync(readmePath, next4);

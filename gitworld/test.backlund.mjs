@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Checks of Backlund, the realistic street (src/backlund.mjs).
 import { backlund, backlundPlan, backlundWords } from './src/backlund.mjs';
+import { split, rooms } from './src/backlund-split.mjs';
 import { derive } from './src/derive.mjs';
 import { demoRaw } from './src/demo.mjs';
 import { checkSvg } from './src/check.mjs';
@@ -66,6 +67,16 @@ bad(backlund(city([])) !== backlund(city([])), 'the same day draws two pictures'
   }
   console.warn = warn; bad(left, left);
 }
+// the three pieces around the castle: summer and winter, both screens; whole, small, and every picture a piece asks for is in it
+for (const now of ['2026-12-24', '2026-06-10']) {
+  const d = derive({ username: 'me', contributions: 9, calendar: [{ date: now, count: 3 }], repos: NAMES.map((x) => ({ name: x, pushed_at: now + 'T10:00:00Z', commit_days: [[now, 9]], stars: 0, size_kb: 10 })), private_towers: [] }, { todayISO: now });
+  for (const phone of [false, true]) {
+    const p = split(backlund(d, { phone }), { phone }); bad(!p, `${now}: the street can't be cut (phone: ${phone})`); let sum = 0;
+    for (const [k, s] of Object.entries(p || {})) { sum += s.length; try { checkSvg(k, s); } catch (e) { bad(true, e.message); } const ids = new Set([...s.matchAll(/ id="([\w-]+)"/g)].map((m) => m[1])), gone = [...s.matchAll(/(?:href="|url\()#([\w-]+)/g)].find((m) => !ids.has(m[1])); bad(gone, `${now} ${k}: ${gone?.[1]} is missing`); bad(/<filter|mask="/.test(s), `${k} is heavy`); }
+    bad(sum > 1.25e6, `${now}: the pieces weigh ${Math.round(sum / 1024)} KB`);
+  }
+}
+for (const [k, s] of Object.entries(rooms())) checkSvg(k, s);
 // the page behind the picture: only public names, code that parses, and every picture it asks for is there
 {
   const { backlundPage } = await import('./src/backlund-page.mjs'), { cityMap } = await import('./src/summary.mjs'), { existsSync, readFileSync } = await import('node:fs'), at = (f) => new URL('../backlund/' + f, import.meta.url);

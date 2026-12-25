@@ -25,6 +25,7 @@ This is Backlund, a night street that is redrawn from my real GitHub activity. C
 - **The factory chimneys** smoke for my coding days this week: more days, more smoke.
 - **Rain** falls until my first contribution of the day. In winter it snows instead: heavily until that first contribution, lightly after it. The fog gets thicker the longer I'm away.
 - **The moon** has tonight's real shape.
+- **Sefirah Castle** floats in the top right corner. Click it and it takes the city's place, right here. ENTER leads on to the cocoons: one for each shop.
 - **Three guests a night** (one on a phone) take turns: a band, a clock tower, a market hall and many more. Each one has a reason in my activity.
 - Private repositories are never named. They only add to the numbers.
 
