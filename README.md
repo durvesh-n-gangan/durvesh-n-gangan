@@ -12,7 +12,7 @@
 
 This is Backlund, a night street that is redrawn from my real GitHub activity. Click the picture to walk into it: open the doors, ask the lamps, ride the train. Here's how to read it.
 
-- **The five shops** are my public repositories. A shop is open and lit if it had a commit in the last 7 days, and closed and dark if not.
+- **The five shops** are my newest public repositories, the oldest on the left and the newest on the right. When I make a new one, everyone moves one shop to the left. A shop is open and lit if it had a commit in the last 7 days, and closed and dark if not.
 - **The lit windows** above a shop are its commits in the last 30 days, one window each.
 - **The six street lamps** are my last 6 days, today on the right. A lamp is lit if I contributed that day.
 - **The carriages** are my contributions today: one each, up to 4 (2 on a phone).

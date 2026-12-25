@@ -75,7 +75,7 @@ Private repos, the yearly contributions, the streak and open issues can't be rea
 | Fog | Days without coding |
 | The guests of the night | Three on a computer, one on a phone. They take turns by date, and each needs a reason in your activity |
 
-The buildings, the factories, the cathedral and the town behind are scenery, and a house's size has no meaning. Private repos and forks have no shop and are never named. The five known repos have their own houses (`HOME` in `src/backlund-plan.mjs`); a new repo takes the first free house, and when the street is full, the repo you pushed to longest ago makes room.
+The buildings, the factories, the cathedral and the town behind are scenery, and a house's size has no meaning. Private repos and forks have no shop and are never named. The five newest public repos have the shops, in the order they were made: the oldest on the left, the newest on the right. A new repo comes in on the right, everyone moves one house to the left, and the oldest leaves the street. Its hanging sign and its cocoon move with it (`src/backlund-plan.mjs`).
 
 **How it stays light.** The street and everything in it was made in Blender; the hourly run only puts the finished pictures (`art/backlund/`) together. Every shop, lamp and window is a small picture of its own light, so nothing is blurred, masked or recoloured while it plays. A guest that would bring such an effect, or that fails, is left out and the next one gets the place. `src/backlund.mjs` hands the engine only the facts it may draw, `src/backlund/choice.mjs` lists the ideas that are big enough to see at the size GitHub shows, and `test.backlund.mjs` checks all this over a whole year.
 

@@ -1,11 +1,6 @@
 // © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // Backlund: who lives in which shop, which lights are on, and the street in words.
 const HOUSES = 5, LAMPS = 6, OPEN_DAYS = 7, WINDOW_DAYS = 30;
-// The house each repo lives in (0 is on the left). The first one has a clock
-// over its door, so it belongs to the timer. A repo that isn't listed here
-// takes the first house that is free.
-const HOME = { 'Floating-Timer': 0, 'Everyday-Object-Catalog': 1, AWS_Route53_Clone: 2, AIFlow: 3, 'guarded-nl2sql': 4 };
-
 const ago = (today, day) => Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(day + 'T12:00:00Z')) / 864e5);
 function commits(repo, today, days) {
   // no history to read: the last push counts as one commit
@@ -15,11 +10,11 @@ function commits(repo, today, days) {
 
 // Who lives where and which lights are on. Private repos never get this far.
 export function backlundPlan(data) {
-  const repos = (data.repos || []).filter((r) => !r.private && !r.profile && !r.fork)
-    .sort((a, b) => String(b.pushed_at || '').localeCompare(String(a.pushed_at || '')) || a.name.localeCompare(b.name)).slice(0, HOUSES);
-  const homes = Array(HOUSES).fill(null);
-  for (const r of repos) if (Object.hasOwn(HOME, r.name)) homes[HOME[r.name]] = r;
-  for (const r of repos) if (!homes.includes(r)) homes[homes.indexOf(null)] = r;
+  // the five newest repos in the order they were made: the oldest on the left, the newest on the right.
+  // A new repo comes in on the right, everyone moves one house to the left, and the oldest leaves the street
+  const made = (r) => String(r.created_at || r.pushed_at || ''), repos = (data.repos || []).filter((r) => !r.private && !r.profile && !r.fork)
+    .sort((a, b) => made(a).localeCompare(made(b)) || a.name.localeCompare(b.name)).slice(-HOUSES);
+  const homes = Array.from({ length: HOUSES }, (_, i) => repos[i] || null);
   const byDay = new Map((data.calendar || []).map((d) => [d.date, d.count]));
   return {
     houses: homes.map((r) => (r ? { name: r.name, open: commits(r, data.today, OPEN_DAYS) > 0, commits: commits(r, data.today, WINDOW_DAYS) } : null)),

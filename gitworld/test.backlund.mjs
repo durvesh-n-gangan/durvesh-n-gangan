@@ -11,7 +11,7 @@ const today = '2026-12-24', day = (k) => new Date(Date.parse(today + 'T12:00:00Z
 const NAMES = ['Floating-Timer', 'Everyday-Object-Catalog', 'AWS_Route53_Clone', 'AIFlow', 'guarded-nl2sql'];
 let fails = 0;
 const bad = (c, m) => { if (c) { fails++; console.error('FAIL ' + m); } };
-const repo = (name, commit_days, more = {}) => ({ name, pushed_at: (commit_days?.[0]?.[0] || day(200)) + 'T10:00:00Z', commit_days, stars: 0, size_kb: 10, ...more });
+let made = 0; const repo = (name, commit_days, more = {}) => ({ name, created_at: `2020-01-01T00:${String(Math.floor(made / 60)).padStart(2, '0')}:${String(made++ % 60).padStart(2, '0')}Z`, pushed_at: (commit_days?.[0]?.[0] || day(200)) + 'T10:00:00Z', commit_days, stars: 0, size_kb: 10, ...more });
 const city = (repos, lamps = [1, 0, 0, 2, 4, 4], extra = {}) => derive({ username: 'me', contributions: 9, calendar: lamps.map((count, k) => ({ date: day(5 - k), count })), repos, private_towers: [], ...extra }, { todayISO: today });
 const places = JSON.parse(readFileSync(new URL('./art/backlund/places.json', import.meta.url), 'utf8'));
 const windowsOf = (i) => places.wide.windows.filter((w) => w.house === i).length;
@@ -38,15 +38,22 @@ const draw = (d, what) => [false, true].map((phone) => { const svg = backlund(d,
 }
 // the edges of 7 and 30 days
 for (const [k, open, n] of [[0, true, 1], [6, true, 1], [7, false, 1], [29, false, 1], [30, false, 0]]) {
-  const h = backlundPlan(city([repo('AIFlow', [[day(k), 1]])])).houses[3];
+  const h = backlundPlan(city([repo('AIFlow', [[day(k), 1]])])).houses[0];
   bad(h.open !== open || h.commits !== n, `a commit ${k} days ago: open ${h.open}, windows ${h.commits}`);
 }
-// new, renamed, deleted and too many repos; forks, private and profile repos stay out
+// the five newest repos, oldest left and newest right; a new one moves everyone one house to the left; forks, private and profile repos stay out
 {
-  const houses = (r, extra) => backlundPlan(city(r, undefined, extra)).houses.map((h) => h?.name || '-').join();
-  bad(houses([repo('AIFlow', [[day(1), 1]]), repo('new', [[day(0), 1]])]) !== 'new,-,-,AIFlow,-', 'a new repo takes the first free house');
-  bad(houses([...NAMES.map((x, i) => repo(x, [[day(i + 2), 1]])), repo('new', [[day(0), 1]])]) !== 'Floating-Timer,Everyday-Object-Catalog,AWS_Route53_Clone,AIFlow,new', 'the quietest repo makes room');
+  const made = (name, k, more) => repo(name, [[day(1), 1]], { created_at: day(k) + 'T10:00:00Z', ...more }), five = NAMES.map((x, i) => made(x, 90 - i * 10)), houses = (r) => backlundPlan(city(r)).houses.map((h) => h?.name || '-').join();
+  bad(houses([...five].reverse()) !== NAMES.join(), 'the shops do not stand from old to new');
+  bad(houses([...five, made('new', 0)]) !== 'Everyday-Object-Catalog,AWS_Route53_Clone,AIFlow,guarded-nl2sql,new', 'a new repo moves everyone one house to the left');
+  bad(houses([made('Floating-Timer', 90, { pushed_at: today + 'T11:00:00Z' }), ...five.slice(1), made('new', 0)]).includes('Timer'), 'a push must not bring an old repo back');
+  bad(houses(five.slice(1)) !== [...NAMES.slice(1), '-'].join(), 'with four repos the last house is empty');
   bad(houses([repo('a', [[day(1), 1]], { fork: true }), repo('me', [[day(1), 1]], { profile: true }), repo('p', [[day(1), 1]], { private: true })]) !== '-,-,-,-,-', 'forks, private or profile repos got a shop');
+  // sign and cocoon go with the repo
+  const d6 = city([...five, made('<Zeta>', 0)]), svg = draw(d6, 'six repos')[0], pods = rooms(backlundPlan(d6).houses.map((h) => h?.name));
+  bad(!svg.includes('>Z</text>'), 'a new repo has no letter on its sign'); bad(!pods['pods-5'].includes('&lt;Zeta&gt;') || /Floating-Timer/.test(JSON.stringify(pods)), 'the cocoons carry other names than the shops');
+}
+{
   const d = city([repo('AIFlow', [[day(1), 1]])], undefined, { private_towers: [{ id: 'priv-secret', name: 'secret-name', pushed_at: day(0), commit_days: [[day(0), 3]] }] });
   for (const s of [...draw(d, 'private'), backlundWords(d)]) bad(/secret/.test(s), 'a private repo shows up');
 }

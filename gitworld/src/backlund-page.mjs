@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { backlundFacts, backlundPlan } from './backlund.mjs';
 import { ALWAYS, draw } from './backlund/city.mjs';
+import { plates } from './backlund-split.mjs';
 import { earned } from './backlund/group14.mjs';
 import { P, facts } from './backlund/kit.mjs';
 import { THEMES } from './themes.mjs';
@@ -23,7 +24,7 @@ export function backlundPage(data, { map, diary = {}, svg, site, version }) {
     user: d.username, date: d.today, year: d.contributions, week: map.week, lamps: map.street.lamps, train: map.street.train,
     best: film.streak?.days || 0, active: film.active || 0, bestDay: film.best || null, streakDates: film.streak || null,
     privates: d.private_towers.length, privWeek: f.weekPrivate.length, cards: earned({ f, data: d }), cardMeans: cards, off,
-    homes: backlundPlan(d).houses.map((h) => h?.name || null),
+    homes: backlundPlan(d).houses.map((h) => h?.name || null), plates: plates(backlundPlan(d).houses.map((h) => h?.name)),
     repos: d.repos.map((r) => ({ name: r.name, url: `https://github.com/${d.username}/${r.name}`, language: r.language, pushed: String(r.pushed_at || r.created_at || d.today).slice(0, 10), created: String(r.created_at || r.pushed_at || d.today).slice(0, 10), stars: r.stars, ci: r.ci, kb: r.size_kb, commits: r.commits, days: r.day_counts || {} })),
     places: { shops: w.shops, boards: w.boards, windows: w.windows, back: w.back, lamps: w.lamps, posts: w.posts, stacks: w.stacks, moon: P.moon },
     themes: THEMES.map((t) => [t.name, t.label]), tonight: list.filter((k) => book[k] && !ALWAYS.has(k)).map((k) => [k, ...book[k]]), site: '../',

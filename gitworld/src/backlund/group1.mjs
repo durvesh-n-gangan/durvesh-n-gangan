@@ -1,10 +1,14 @@
 // © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // Group 1: the street starts to move. Each idea is one function; "at" has the lists it may add to:
 // moon, sky (behind the town), far (on the far roofs), air (before the far town), walk (pavement), road, front, tun (behind the arches)
-import { r1, esc, rnd, clamp, moonAge, FIG, P, webp } from './kit.mjs';
+import { r1, r3, esc, hash, rnd, clamp, moonAge, FIG, P, webp } from './kit.mjs';
 const W = 1800, POTS = [[0, 1], [2, 3], [4], [5, 6], [7, 8]], ROOF = [[258, 512], [640, 213], [938, 353], [1200, 506], [1480, 433]], WALK = 890, DRIVE = [952, 974];
 const lampX = (k) => P.wide.lamps[k].flame[0];
 const warm = (S) => S.def('warm', '<radialGradient id="warm"><stop offset="0" stop-color="#ffc67a" stop-opacity=".6"/><stop offset=".35" stop-color="#ff9d45" stop-opacity=".2"/><stop offset="1" stop-color="#ff8a30" stop-opacity="0"/></radialGradient>');
+// The board under the iron arm belongs to the repo, so it moves with it. A repo without a picture of its own gets its first letter in gold.
+const BOARDS = ['Floating-Timer', 'Everyday-Object-Catalog', 'AWS_Route53_Clone', 'AIFlow', 'guarded-nl2sql'], PAINT = ['#4a2f1a', '#5a1c1c', '#1c2f4a', '#1c4034', '#3a2350'];
+const board = (S, name, y, s) => { const k = BOARDS.indexOf(name), fig = S.fig('sign', 0, y, { s, from: Math.max(0, k), to: Math.max(0, k) + 1 }); if (k >= 0) return fig; const letter = (name.match(/[\p{L}\p{N}]/u)?.[0] || '?').toUpperCase();
+  return `${fig}<g transform="translate(0 ${r1(y)}) scale(${r3(s)}) translate(${-FIG.sign.mid} ${-FIG.sign.foot})"><rect x="11.6" y="11.3" width="20.6" height="19" fill="${PAINT[hash(name) % PAINT.length]}"/><text x="21.9" y="26.6" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="16.5" fill="#e0b75c">${esc(letter)}</text></g>`; };
 export const group1 = {
   1: ({ f, S, at, on }) => { // smoke: more coding days, more chimneys
     const k = Math.min(4, Math.ceil((f.codingDays * 4) / 7));
@@ -71,7 +75,7 @@ export const group1 = {
   11: ({ f, S, at }) => { // hanging signs, and smoke only from the shops of this week
     S.style('sway', '@keyframes sway{0%,100%{transform:rotate(-3.5deg)}50%{transform:rotate(4deg)}}');
     f.houses.forEach((h, i) => { if (!h) return; const b = P.wide.boards.find((q) => q.house === i).box, x = b[2] - 30, y = 712, s = 1.25;
-      at.near.push(`<g transform="translate(${r1(x)} ${y})">${S.fig('sign', 0, FIG.sign.foot * 0, { s, from: 5, to: 6 })}<g transform="translate(0 ${r1(-0.5 * FIG.sign.px * s)})"><g style="animation:sway ${3.2 + i * 0.45}s ease-in-out -${i}s infinite">${S.fig('sign', 0, 0.5 * FIG.sign.px * s, { s, from: i, to: i + 1 })}</g></g></g>`);
+      at.near.push(`<g transform="translate(${r1(x)} ${y})">${S.fig('sign', 0, FIG.sign.foot * 0, { s, from: 5, to: 6 })}<g transform="translate(0 ${r1(-0.5 * FIG.sign.px * s)})"><g style="animation:sway ${3.2 + i * 0.45}s ease-in-out -${i}s infinite">${board(S, h.name, 0.5 * FIG.sign.px * s, s)}</g></g></g>`);
       if (h.open) POTS[i].forEach((p, j) => { const [px, py] = P.wide.pots[p]; at.near.push(S.live ? S.fig('smokel', px, py + 2, { s: 0.5, dur: 3.6 + j, delay: -i - j, o: 0.5 }) : `<g style="filter:brightness(2.6) saturate(.35)">${S.fig('smoke', px, py + 2, { s: 0.5, dur: 3.6 + j, delay: -i - j, o: 0.5 })}</g>`); }); });
   },
   29: ({ f, S, at }) => { // the shape of tonight's real moon

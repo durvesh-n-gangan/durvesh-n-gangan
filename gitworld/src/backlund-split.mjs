@@ -5,7 +5,7 @@
 // Each piece keeps only the pictures it shows, and fills its place to the last
 // pixel (preserveAspectRatio none), so no thin line shows where two of them meet.
 import { readFileSync } from 'node:fs';
-import { r1, r3 } from './backlund/kit.mjs';
+import { r1, r3, esc } from './backlund/kit.mjs';
 const art = (f) => 'data:image/webp;base64,' + readFileSync(new URL(`../art/backlund/${f}`, import.meta.url)).toString('base64');
 export const CORNER = 24; // the corner's width in % of the picture, the same on both screens
 const CUT = { wide: { x: 1368, y: 345, w: 1800, castle: [1622, 226, 0.58] }, a: { x: 760, y: 262, w: 1000, castle: [886, 186, 0.48] } }; // the cuts are baked into the pictures (live/corner.py)
@@ -87,7 +87,16 @@ const ROOMS = {
   pods: { w: 1800, h: 1100, top: 110, row: [['back', 26], ['top', 48], ['city', 26]], cols: [[1, 17], [2, 23], [3, 24], [4, 16], [5, 20]], text: 32 },
   'pods-phone': { w: 1800, h: 1100, top: 240, row: [['back', 26], ['top', 48], ['city', 26]], cols: [[1, 17], [2, 23], [3, 24], [4, 16], [5, 20]], text: 74 },
 };
-export const PODS = ['Floating-Timer', 'Everyday-Object-Catalog', 'AWS_Route53_Clone', 'AIFlow', 'guarded-nl2sql']; // the names on the signs in the picture
+// The plates under the cocoons, drawn over the painted ones in the picture: the same repos in the same order as the shops.
+// [middle, top, width, height] of each plate in the picture; a longer name makes its plate wider.
+const PLATES = [[204, 805, 278, 70], [523, 944, 440, 76], [900, 792, 410, 78], [1276, 944, 176, 76], [1596, 805, 278, 70]];
+const wide = (t) => [...t].reduce((q, c) => q + (/[A-Z]/.test(c) ? 0.76 : /[\d_]/.test(c) ? 0.66 : /[mw]/.test(c) ? 0.92 : /[ijltf.-]/.test(c) ? 0.38 : 0.6), 0);
+export function plates(names) {
+  return '<defs><linearGradient id="pf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c87a3c"/><stop offset=".12" stop-color="#5a3018"/><stop offset="1" stop-color="#7a4522"/></linearGradient><radialGradient id="pl" cx=".5" cy="0" r=".55"><stop offset="0" stop-color="#4a2c18"/><stop offset=".6" stop-color="#1a110b"/><stop offset="1" stop-color="#0c0907"/></radialGradient></defs>' + PLATES.map(([x, y, w0, h], i) => {
+    const name = names[i] || '', most = 2 * Math.min(x, 1800 - x) - 16, size = Math.min(31, (Math.min(most, 470) - 44) / Math.max(1, wide(name))), w = Math.min(most, Math.max(w0, wide(name) * size + 54));
+    return `<g><rect x="${r1(x - w / 2)}" y="${y}" width="${r1(w)}" height="${h}" fill="url(#pf)"/><rect x="${r1(x - w / 2 + 4)}" y="${y + 4}" width="${r1(w - 8)}" height="${h - 8}" fill="url(#pl)"/>${name ? `<text x="${x}" y="${r1(y + h / 2 + size * 0.33)}" font-size="${r1(size)}" text-anchor="middle" font-family="Georgia,'Times New Roman','Noto Serif',serif" font-weight="700" fill="#f1dcb8">${esc(name)}</text>` : ''}</g>`;
+  }).join('');
+}
 const SAY = { hall: { back: '← Back to the city' }, 'hall-phone': { back: '← City' }, pods: { back: '← Back to the castle', city: 'Back to the city' }, 'pods-phone': { back: '← Castle', city: 'City' } };
 const LIGHT = { // what glows or moves; everything stays inside its own piece, so no edge can show
   hall: { low: [[858, 262, 170, 150]], stars: [[155, 168], [50, 184], [225, 260], [386, 260], [505, 146], [350, 320], [628, 235], [775, 286], [1305, 187], [1368, 217]] },
@@ -95,7 +104,7 @@ const LIGHT = { // what glows or moves; everything stays inside its own piece, s
   pods: { 1: [[203, 520, 92, 210]], 2: [[520, 665, 92, 210]], 3: [[900, 500, 92, 210]], 4: [[1278, 665, 92, 210]], 5: [[1600, 525, 92, 210]] },
 };
 LIGHT['pods-phone'] = LIGHT.pods;
-export function rooms() {
+export function rooms(names = []) {
   const out = {}, stop = (c, o, at) => `<stop offset="${at}" stop-color="${c}" stop-opacity="${o}"/>`;
   for (const [n, r] of Object.entries(ROOMS)) for (const [y0, y1, list] of [[0, r.top, r.row], [r.top, r.h, r.cols]]) {
     let x = 0;
@@ -105,7 +114,7 @@ export function rooms() {
       for (const [cx, cy, rx, ry] of (Array.isArray(L[k]) ? L[k] : [])) on += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#g)" style="animation:p ${7 + i}s ease-in-out -${i * 1.9}s infinite"/>`;
       if (k === 'low') on += L.stars.map(([a, b], j) => `<circle cx="${a}" cy="${b}" r="${10 + (j % 3) * 3}" fill="url(#s)" style="animation:p ${3 + (j % 4)}s ease-in-out -${r1(j * 0.7)}s infinite"/>`).join('') + `<g opacity=".28"><g style="animation:f 80s linear infinite"><use href="#fog"/><use href="#fog" x="1800"/></g></g>`;
       const glow = n.startsWith('hall') ? stop('#d5ecff', 0.42, 0) + stop('#9cc8ff', 0, 1) : stop('#ffe9c4', 0.3, 0) + stop('#ffdca0', 0, 1);
-      out[n.replace(/^(\w+)(-phone)?$/, `$1-${k}$2`)] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y0} ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="none"><style>@keyframes p{0%,100%{opacity:.2}50%{opacity:1}}@keyframes f{to{transform:translateX(-1800px)}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style><defs>${on.includes('#g)') ? `<radialGradient id="g">${glow}</radialGradient>` : ''}${on.includes('#s)') ? `<radialGradient id="s">${stop('#ff6a55', 1, 0)}${stop('#ff3b30', 0.5, 0.35)}${stop('#ff3b30', 0, 1)}</radialGradient>` : ''}${on.includes('#fog') ? `<image id="fog" href="${art('fog.webp')}" y="470" width="1801" height="230" preserveAspectRatio="none"/>` : ''}</defs><image href="${art(`room-${n}-${k}.webp`)}" x="${x}" y="${y0}" width="${w}" height="${h}" preserveAspectRatio="none"/>${on}</svg>`;
+      out[n.replace(/^(\w+)(-phone)?$/, `$1-${k}$2`)] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y0} ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="none"><style>@keyframes p{0%,100%{opacity:.2}50%{opacity:1}}@keyframes f{to{transform:translateX(-1800px)}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style><defs>${on.includes('#g)') ? `<radialGradient id="g">${glow}</radialGradient>` : ''}${on.includes('#s)') ? `<radialGradient id="s">${stop('#ff6a55', 1, 0)}${stop('#ff3b30', 0.5, 0.35)}${stop('#ff3b30', 0, 1)}</radialGradient>` : ''}${on.includes('#fog') ? `<image id="fog" href="${art('fog.webp')}" y="470" width="1801" height="230" preserveAspectRatio="none"/>` : ''}</defs><image href="${art(`room-${n}-${k}.webp`)}" x="${x}" y="${y0}" width="${w}" height="${h}" preserveAspectRatio="none"/>${n.startsWith('pods') && y0 ? plates(names) : ''}${on}</svg>`;
       x = x1;
     });
   }
@@ -121,7 +130,7 @@ const TAGS = ['sub', 'sub', 'sub', 'sup', 'sup', 'sup', 'sub', 'sup', 'sub', 'su
 export function block({ src, page, home, houses = [], user, words = '' }) {
   // widths round to 1/64 of a pixel, so neighbours differ a hair in height: the top row stands on its lower edge, and the hair is lost outside the picture
   const pic = (k, w, alt) => `<picture><source media="(max-width: 600px)" srcset="${src(k + '-phone')}"><img alt="${alt}" src="${src(k)}" width="${w}%" align="${/-(back|top|city)$|^(sky|castle)$/.test(k) ? 'absbottom' : 'top'}"></picture>`, a = (to, s) => (to ? `<a href="${to}">${s}</a>` : s), go = (id) => `#user-content-${id}`;
-  const part = (id, s, open = '') => `<details name="backlund"${open}><summary></summary><div id="${id}"></div>${s}</details>`, repo = (i) => (houses.includes(PODS[i]) ? `https://github.com/${user}/${PODS[i]}` : page);
+  const part = (id, s, open = '') => `<details name="backlund"${open}><summary></summary><div id="${id}"></div>${s}</details>`, repo = (i) => (houses[i] ? `https://github.com/${user}/${houses[i]}` : page);
   const [city, castle, pods] = ['the-city', 'sefirah-castle', 'the-cocoons'];
-  return `<div>\n${SMALL}${part(city, a(home, pic('sky', 100 - CORNER, 'The night sky over Backlund, with a crimson moon.')) + a(go(castle), pic('castle', CORNER, 'Sefirah Castle, far above the roofs. Click it to go there.')) + a(home, pic('street', 100, words)), ' open')}${part(castle, a(go(city), pic('hall-back', 26, 'Back to the city')) + a(go(pods), pic('hall-top', 74, '') + pic('hall-low', 100, 'Sefirah Castle: a pale hall above the clouds, with a shining window over the stairs. Click ENTER to see the cocoons.')))}${part(pods, a(go(castle), pic('pods-back', 26, 'Back to the castle')) + pic('pods-top', 48, '') + a(go(city), pic('pods-city', 26, 'Back to the city')) + ROOMS.pods.cols.map(([k, w], i) => a(repo(i), pic(`pods-${k}`, w, `A cocoon with the name ${PODS[i]}`))).join(''))}${SMALL_END}\n</div>`;
+  return `<div>\n${SMALL}${part(city, a(home, pic('sky', 100 - CORNER, 'The night sky over Backlund, with a crimson moon.')) + a(go(castle), pic('castle', CORNER, 'Sefirah Castle, far above the roofs. Click it to go there.')) + a(home, pic('street', 100, words)), ' open')}${part(castle, a(go(city), pic('hall-back', 26, 'Back to the city')) + a(go(pods), pic('hall-top', 74, '') + pic('hall-low', 100, 'Sefirah Castle: a pale hall above the clouds, with a shining window over the stairs. Click ENTER to see the cocoons.')))}${part(pods, a(go(castle), pic('pods-back', 26, 'Back to the castle')) + pic('pods-top', 48, '') + a(go(city), pic('pods-city', 26, 'Back to the city')) + ROOMS.pods.cols.map(([k, w], i) => a(repo(i), pic(`pods-${k}`, w, houses[i] ? `A cocoon with the name ${houses[i]}` : 'An empty cocoon'))).join(''))}${SMALL_END}\n</div>`;
 }

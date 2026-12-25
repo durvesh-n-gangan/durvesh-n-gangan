@@ -189,7 +189,7 @@ if (liveFiles.backlund && liveFiles['backlund-phone']) {
   try {
     const [wide, phone] = ['backlund', 'backlund-phone'].map((k) => split(readFileSync(join(liveDir, liveFiles[k]), 'utf8'), { phone: k.endsWith('phone') }));
     if (!wide || !phone) throw new Error('the street has another shape today');
-    const all = { ...rooms(), ...Object.fromEntries(Object.entries(wide)), ...Object.fromEntries(Object.entries(phone).map(([k, v]) => [`${k}-phone`, v])) };
+    const all = { ...rooms(backlundPlan(data).houses.map((h) => h?.name)), ...Object.fromEntries(Object.entries(wide)), ...Object.fromEntries(Object.entries(phone).map(([k, v]) => [`${k}-phone`, v])) };
     for (const [k, svg] of Object.entries(all)) checkSvg(`backlund ${k}`, svg);
     for (const [k, svg] of Object.entries(all)) {
       liveFiles[`corner-${k}`] = `corner-${k}-${createHash('sha1').update(svg).digest('hex').slice(0, 10)}.svg`;
