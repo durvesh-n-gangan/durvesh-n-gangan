@@ -6,6 +6,7 @@
     "light": "winter-night",
     "reason": "season: winter-night"
   },
+  "front": "backlund",
   "sky": {
     "theme": "winter-night",
     "now": "night",

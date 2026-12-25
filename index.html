@@ -30,8 +30,13 @@
   header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
   header img { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); }
   header .who { font-weight: 600; font-size: 16px; }
-  header a.back { margin-left: auto; color: var(--muted); text-decoration: none; font-size: 13px; }
-  header a.back:hover { color: var(--accent); }
+  header { flex-wrap: wrap; }
+  header .ways { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+  header .ways > * { display: inline-flex; align-items: center; min-height: 36px; padding: 0 13px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
+  header .ways > *:hover, header .ways > *:focus-visible { border-color: var(--accent); }
+  header .ways [hidden] { display: none; }
+  a.card { text-decoration: none; }
+  a.card img { object-fit: cover; }
 
   .stage { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); aspect-ratio: 900 / var(--tall, 340); }
   .stage img { width: 100%; height: 100%; display: block; }
@@ -121,7 +126,11 @@
   <header>
     <img id="avatar" alt="" hidden>
     <span class="who" id="who">GitWorld</span>
-    <a class="back" id="back" data-t href="https://github.com/">← Back to profile</a>
+    <nav class="ways">
+      <a class="back" id="back" data-t href="https://github.com/">← Back to profile</a>
+      <a id="toStreet" href="backlund/" hidden>Backlund</a>
+      <button id="toCities" data-t>Change city</button>
+    </nav>
   </header>
 
   <div class="stagewrap">
@@ -166,6 +175,7 @@
     <span class="tag" id="ownerTag" data-t hidden>Owner's pick</span>
     <button class="reset" id="reset" data-t hidden>Back to the owner's pick</button>
     <button class="use" id="use" data-t hidden>Use on my profile</button>
+    <button class="use" id="useStreet" hidden>Put Backlund on my profile</button>
     <span class="status" id="status"></span>
     <label class="search">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.68 11.74a6 6 0 1 1 1.06-1.06l3.04 3.04a.75.75 0 1 1-1.06 1.06ZM11.5 7a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0Z"/></svg>
@@ -249,6 +259,17 @@
     const order = [themes.find((t) => t.name === owner), ...themes.filter((t) => t.name !== owner)].filter(Boolean);
     let current = owner, tools = null; // tools: what gitworld/page/extras.js works with
 
+    // Backlund is a page of its own, so its card is a link.
+    $('toCities').onclick = () => { $('strip').scrollLeft = 0; $('now').parentNode.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+    let street = null;
+    if (info.front) {
+      street = document.createElement('a'); street.className = 'card'; street.href = 'backlund/';
+      const img = document.createElement('img'); img.alt = ''; img.src = 'backlund/files/thumb.webp';
+      const label = document.createElement('span'); label.textContent = 'Backlund';
+      street.append(img, label); $('strip').appendChild(street); $('toStreet').hidden = false;
+    }
+    let front = info.front || 'city'; // what stands on the profile now
+
     const cards = order.map((t) => {
       const b = document.createElement('button');
       b.className = 'card'; b.dataset.name = t.name; b.dataset.search = (t.label + ' ' + t.name).toLowerCase();
@@ -277,7 +298,8 @@
       $('visitorNote').textContent = isOwner()
         ? 'Owner mode: pick a theme, then "Use on my profile" to change your profile for everyone.'
         : T("Trying a theme here changes nothing on the profile. It's just for you, and resets when you leave.");
-      $('use').hidden = !isOwner() || current === owner;
+      $('use').hidden = !isOwner() || (current === owner && front === 'city');
+      $('useStreet').hidden = !isOwner() || !street || front === 'backlund';
     }
     $('ownerToggle').onclick = () => { $('ownerPanel').hidden = !$('ownerPanel').hidden; };
     $('saveToken').onclick = async () => {
@@ -299,11 +321,21 @@
       try {
         const r = await api('/actions/workflows/gitworld.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { theme: name } }) });
         if (r.status !== 204) throw new Error(r.status === 401 ? 'Your key was not accepted. Open "Owner mode" and save a new one.' : 'GitHub refused the change (' + r.status + ').');
-        owner = name;
+        owner = name; front = 'city';
         st.className = 'status ok'; st.textContent = label + ' is now your profile theme. It shows on GitHub in a few minutes.';
         show(name, true); st.className = 'status ok'; st.textContent = label + ' is now your profile theme. It shows on GitHub in a few minutes.';
       } catch (e) { st.className = 'status err'; st.textContent = e.message || 'Could not save.'; }
       $('use').disabled = false;
+    };
+
+    $('useStreet').onclick = async () => {
+      const st = $('status'); $('useStreet').disabled = true; st.className = 'status'; st.textContent = 'Saving…';
+      try {
+        const r = await api('/actions/workflows/gitworld.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { theme: 'backlund' } }) });
+        if (r.status !== 204) throw new Error(r.status === 401 ? 'Your key was not accepted. Open "Owner mode" and save a new one.' : 'GitHub refused the change (' + r.status + ').');
+        front = 'backlund'; show(current, true); st.className = 'status ok'; st.textContent = 'Backlund is now on your profile. It shows on GitHub in a few minutes.';
+      } catch (e) { st.className = 'status err'; st.textContent = e.message || 'Could not save.'; }
+      $('useStreet').disabled = false;
     };
 
     function show(name, fromCard) {
@@ -314,7 +346,7 @@
       toNow();
       if (three) dress3d();
       $('now').textContent = t.label;
-      $('ownerTag').hidden = name !== owner;
+      $('ownerTag').hidden = name !== owner || front === 'backlund';
       $('reset').hidden = name === owner;
       $('status').textContent = '';
       refreshOwnerUi();

@@ -831,6 +831,9 @@ Go back to the street|सड़क पर वापस|回到街上
 Close|बंद करो|关闭
 Stop|रुको|停止
 Things to do|क्या करें|可以做什么
+Back to profile|प्रोफ़ाइल पर वापस|返回主页
+Change city|शहर बदलें|换一座城市
+you are here|आप यहाँ हैं|你在这里
 Sound|आवाज़|声音
 Calm|शांत|安静模式
 Zoom out|पूरी सड़क दिखाओ|看全景
@@ -949,10 +952,16 @@ Tilt your phone or move the mouse, and the street feels deep.|फ़ोन झ�
 
 // The bar at the bottom and the list of things to do; then the street begins
 const GROUP = ['Look', 'Go', 'Play', 'Ask', 'Make', 'Leave something'];
-function list() { const d = open(T('Things to do'), GROUP.filter((g) => tools.some((t) => t.group === g)).flatMap((g) => [el('h3', {}, T(g)), el('ul', { class: 'todo' }, tools.filter((t) => t.group === g).map((t) => el('li', {}, el('button', { type: 'button', onclick: () => { d.close(); run(t); } }, el('b', {}, T(t.name)), el('span', {}, T(t.what))))))]).concat(langRow(), el('div', { class: 'row' }, el('a', { class: 'b', href: `https://github.com/${C.user}` }, T('Back to the profile')), el('a', { class: 'b', href: C.site }, T('The other city')))), { w: 860 }); }
+function list() { const d = open(T('Things to do'), GROUP.filter((g) => tools.some((t) => t.group === g)).flatMap((g) => [el('h3', {}, T(g)), el('ul', { class: 'todo' }, tools.filter((t) => t.group === g).map((t) => el('li', {}, el('button', { type: 'button', onclick: () => { d.close(); run(t); } }, el('b', {}, T(t.name)), el('span', {}, T(t.what))))))]).concat(langRow()), { w: 860 }); }
 const langRow = () => [el('h3', {}, T('Language of the signs')), el('div', { class: 'row', style: 'margin-top:0' }, Object.entries(LANGS).map(([k, n]) => btn(n, (e) => { lang = k; store.set('lang', k); document.documentElement.lang = k; drawSigns(); bar(); e.target.closest('dialog').close(); list(); }, { 'aria-pressed': String(k === lang), lang: k })))];
+// always in sight: the way back, and the other cities
+function cities() {
+  const card = (href, src, name, on) => el('a', { class: 'city1' + (on ? ' on' : ''), href, 'aria-current': on && 'page', onclick: on ? (e) => { e.preventDefault(); d.close(); } : null }, el('img', { src, alt: '', loading: 'lazy', onerror: (e) => { const i = e.target; if (!i.again) { i.again = true; setTimeout(() => (i.src = src + (src.includes('?') ? '&' : '?') + 'again'), 800); } } }), el('span', {}, name));
+  const d = open(T('Change city'), [el('p', {}, T('The same GitHub, drawn as another city. Pick one.')), el('div', { class: 'cities1' }, card('#', 'files/thumb.webp', `Backlund (${T('you are here')})`, true), C.themes.map(([id, name]) => card(`${C.site}#theme=${id}`, `../assets/gitworld/themes/${id}.svg?d=${C.date}`, name)))], { w: 980 }); return d;
+}
+const ways = () => { $('top')?.remove(); body.append(el('nav', { id: 'top', 'aria-label': T('Way back and other cities') }, el('a', { class: 'b', href: `https://github.com/${C.user}` }, '← ' + T('Back to profile')), btn(T('Change city'), cities, { class: 'b main', id: 'cityb' }))); };
 const run = (t) => { hush(); unclip(); return t.go(); };
-function bar() { $('bar')?.remove(); body.append(el('nav', { id: 'bar', 'aria-label': T('Things to do') }, btn(T('Things to do'), list, { class: 'b main' }), btn(T('Sound'), () => sounds(), { id: 'soundb', 'aria-pressed': String(sound.on) }), btn(T('Calm'), () => setCalm(!calm), { id: 'calmb', 'aria-pressed': String(calm) }), btn(T('Zoom out'), () => { stop(); home(700); }, { id: 'homeb' }))); more(); }
+function bar() { ways(); $('bar')?.remove(); body.append(el('nav', { id: 'bar', 'aria-label': T('Things to do') }, btn(T('Things to do'), list, { class: 'b main' }), btn(T('Sound'), () => sounds(), { id: 'soundb', 'aria-pressed': String(sound.on) }), btn(T('Calm'), () => setCalm(!calm), { id: 'calmb', 'aria-pressed': String(calm) }), btn(T('Zoom out'), () => { stop(); home(700); }, { id: 'homeb' }))); more(); }
 const more = () => { const b = $('homeb'); if (b) b.style.display = cam.z > least() * 1.04 && !tool ? '' : 'none'; }; moved.add(more);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open],.place')) { if (tool) stop(); else if (guideEl) hush(); } });
 document.documentElement.lang = lang; drawSigns(); bar(); home(0); if (calm) setCalm(true); setStill();

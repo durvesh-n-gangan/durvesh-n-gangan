@@ -279,7 +279,7 @@ if (rendered[pick.dark] && (!existsSync(previewFile) || weekOld || preview?.them
   if (writePreview(previewFile, rendered[pick.dark], liveTheme, data)) preview = { date: today, theme: pick.dark };
   else console.log(inCI ? '::warning title=GitWorld::Could not draw the link preview picture (Chrome not found).' : 'link preview skipped: Chrome not found');
 }
-writeFileSync(statePath, JSON.stringify({ user: data.username, date: today, live: pick, ...(skies ? { sky: { theme: pick.dark, now: phase, timezone: data.timezone, lights: skies } } : {}), themes: themes.map((t) => ({ name: t.name, label: t.label, mode: t.mode || 'dark' })), ...(state ? { state } : {}), ...(preview ? { preview } : {}) }, null, 2));
+writeFileSync(statePath, JSON.stringify({ user: data.username, date: today, live: pick, ...(cfg.front ? { front: cfg.front } : {}), ...(skies ? { sky: { theme: pick.dark, now: phase, timezone: data.timezone, lights: skies } } : {}), themes: themes.map((t) => ({ name: t.name, label: t.label, mode: t.mode || 'dark' })), ...(state ? { state } : {}), ...(preview ? { preview } : {}) }, null, 2));
 
 // The city page's link preview tags: crawlers need full addresses, so fill
 // in the GitHub Pages address of this repo (your profile repo by default).

@@ -14,6 +14,7 @@ on:
         default: keep-current
         options:
           - keep-current
+          - backlund
           - seasons
           - rotate
           - random
@@ -80,6 +81,9 @@ jobs:
             const c = JSON.parse(fs.readFileSync(f, "utf8"));
             // a theme you pick stays all year; "seasons" goes back to following it
             const seasons = process.env.THEME === "seasons";
+            // "backlund" puts the night street on the profile; any other choice puts the city there
+            c.front = process.env.THEME === "backlund" ? "backlund" : "city";
+            if (c.front === "backlund") { fs.writeFileSync(f, JSON.stringify(c, null, 2) + "\n"); process.exit(0); }
             if (!seasons) c.theme = process.env.THEME;
             c.auto = { ...c.auto, seasons }; c.light_theme = "same";
             fs.writeFileSync(f, JSON.stringify(c, null, 2) + "\n");
