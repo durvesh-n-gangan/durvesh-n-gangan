@@ -66,5 +66,15 @@ bad(backlund(city([])) !== backlund(city([])), 'the same day draws two pictures'
   }
   console.warn = warn; bad(left, left);
 }
+// the page behind the picture: only public names, code that parses, and every picture it asks for is there
+{
+  const { backlundPage } = await import('./src/backlund-page.mjs'), { cityMap } = await import('./src/summary.mjs'), { existsSync, readFileSync } = await import('node:fs'), at = (f) => new URL('../backlund/' + f, import.meta.url);
+  const d = city([...NAMES.map((n, i) => repo(n, [[day(i), 2]])), repo('a-fork', [[day(0), 3]], { fork: true })], undefined, { private_towers: [{ id: 'priv-secret', name: 'secret-name', pushed_at: day(0) + 'T10:00:00Z', commit_days: [[day(0), 3]] }] });
+  const { html, files } = backlundPage(d, { map: cityMap(d, null, null, null), svg: '../x.svg', site: 'https://me.github.io/me/backlund/', version: '1' }), all = html + Object.values(files).join('');
+  bad(/secret|a-fork/.test(all), 'the page names a private repo or a fork'); bad(!NAMES.every((n) => html.includes(n)), 'the page knows every shop'); bad(/undefined|NaN/.test(all), 'the page has a hole in its facts');
+  for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(m[1]);
+  const app = readFileSync(at('app.js'), 'utf8'); new Function(app);
+  for (const [, f] of app.matchAll(/"(art\/[\w-]+\.webp)"/g)) bad(!existsSync(at(f)), 'missing ' + f);
+}
 if (fails) { console.error(`${fails} Backlund failure(s)`); process.exit(1); }
 console.log('Backlund checked');

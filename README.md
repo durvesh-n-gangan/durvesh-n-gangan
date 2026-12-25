@@ -1,10 +1,10 @@
-<a href="https://durvesh-n-gangan.github.io/durvesh-n-gangan/">
+<a href="https://durvesh-n-gangan.github.io/durvesh-n-gangan/backlund/">
 <picture>
   <source media="(max-width: 600px)" srcset="./assets/gitworld/live/backlund-phone-803cd61e97.svg">
   <img alt="Backlund, a moving night street under a crimson moon: carriages and people pass the shops, factories smoke behind them, and a steam train runs under the road in weeks with contributions. Each shop is one of durvesh-n-gangan's public repositories: Floating-Timer (open, 1 commit in 30 days), Everyday-Object-Catalog (open, 17 commits in 30 days), AWS_Route53_Clone (open, 1 commit in 30 days), AIFlow (open, 19 commits in 30 days), guarded-nl2sql (open, 117 commits in 30 days). 4 of 6 street lamps are lit, one for each of the last 6 days with contributions. Click to open the city page." src="./assets/gitworld/live/backlund-0b263aa837.svg" width="100%">
 </picture>
 </a>
-<p align="right"><a href="https://durvesh-n-gangan.github.io/durvesh-n-gangan/"><img src="./assets/gitworld/live/badge-f9240d277c.svg" alt="The weather in my city: sunnier the more I contributed this week" align="left" height="24"></a><sub>Click to explore</sub></p>
+<p align="right"><a href="https://durvesh-n-gangan.github.io/durvesh-n-gangan/backlund/"><img src="./assets/gitworld/live/badge-f9240d277c.svg" alt="The weather in my city: sunnier the more I contributed this week" align="left" height="24"></a><sub>Click to explore</sub></p>
 
 ### Hi, I'm Durvesh Niranjan Gangan
 
@@ -13,7 +13,7 @@
 <details>
 <summary>How this street works</summary>
 
-This is Backlund, a night street that is redrawn from my real GitHub activity. Here's how to read it.
+This is Backlund, a night street that is redrawn from my real GitHub activity. Click the picture to walk into it: open the doors, ask the lamps, ride the train. Here's how to read it.
 
 - **The five shops** are my public repositories. A shop is open and lit if it had a commit in the last 7 days, and closed and dark if not.
 - **The lit windows** above a shop are its commits in the last 30 days, one window each.
@@ -31,7 +31,9 @@ This is Backlund, a night street that is redrawn from my real GitHub activity. H
 </details>
 
 <details>
-<summary>How the other city works (click the picture to open it)</summary>
+<summary>How the other city works</summary>
+
+**[Open the other city](https://durvesh-n-gangan.github.io/durvesh-n-gangan/index.html)**
 
 This city is my GitHub account, redrawn every hour from my real activity. Here's how to read it.
 

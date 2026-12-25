@@ -41,6 +41,7 @@ import { filmPeriod, filmStory } from './src/film.mjs';
 import { writePreview } from './src/preview.mjs';
 import { repoCard, weekCard, badge } from './src/extras.mjs';
 import { backlund, backlundWords } from './src/backlund.mjs';
+import { backlundPage } from './src/backlund-page.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -243,7 +244,23 @@ for (const f of readdirSync(filmDir)) if (!filmFiles.includes(f)) unlinkSync(joi
 
 // city.json: where each building stands, for the page's hover cards and
 // links. Public repos only get details; a private building is just a shape.
-writeFileSync(join(out, 'city.json'), JSON.stringify(cityMap(data, { theme: tlTheme.name, label: tlTheme.label, frames }, phoneData, film), null, 1));
+const map = cityMap(data, { theme: tlTheme.name, label: tlTheme.label, frames }, phoneData, film);
+writeFileSync(join(out, 'city.json'), JSON.stringify(map, null, 1));
+
+// backlund/: the street you can click, behind the picture on the profile.
+const streetDir = join(root, 'backlund');
+let streetPage = false;
+if (existsSync(join(streetDir, 'app.js')) && liveFiles.backlund) {
+  try {
+    const hashOf = (f) => createHash('sha1').update(readFileSync(join(streetDir, f))).digest('hex'), at = (f) => join(streetDir, 'files', f), user = data.username.toLowerCase();
+    let diary = {}; try { diary = useDemo ? {} : JSON.parse(readFileSync(at('diary.json'), 'utf8')); } catch { /* the first night */ }
+    const { html, files } = backlundPage(data, { map, diary, svg: `../${rel}/backlund.svg?v=${liveFiles.backlund.slice(9, 19)}`, site: `https://${user}.github.io/${user}/backlund/`, version: (hashOf('app.js') + hashOf('page.css')).replace(/^(.{5}).{35}(.{5}).*$/, '$1$2') });
+    mkdirSync(join(streetDir, 'files'), { recursive: true });
+    writeFileSync(join(streetDir, 'index.html'), html);
+    for (const [f, text] of Object.entries(files)) writeFileSync(at(f), text);
+    streetPage = true;
+  } catch (e) { failures.push(`backlund page: ${e.message}`); }
+}
 
 // What changed since the last redraw, for the bot's commit message.
 const statePath = join(out, 'themes.json');
@@ -310,8 +327,10 @@ if (existsSync(readmePath) && liveFiles.dark && liveFiles.light && liveFiles['da
   const alt = describe(data, liveTheme?.label) + ' Click to explore it and try other themes.';
   const next2 = next.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/gitworld-dark)`), (_, a, b) => a + alt.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
   // Backlund describes itself, when it is on the profile.
-  const next3 = next2.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/backlund-)`), (_, a, b) => a + (backlundWords(data) + ' Click to open the city page.').replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
-  if (next3 !== old) writeFileSync(readmePath, next3);
+  const next3 = next2.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/backlund-)`), (_, a, b) => a + (backlundWords(data) + ' Click to walk into the street.').replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
+  // The picture at the top opens the page of the same city.
+  const next4 = next3.replace(/href="(https:\/\/[\w-]+\.github\.io\/[\w.-]+\/)(?:backlund\/)?"/g, (_, a) => `href="${a}${front === 'backlund' && streetPage ? 'backlund/' : ''}"`);
+  if (next4 !== old) writeFileSync(readmePath, next4);
 }
 
 // One-line summary on the run's page: what the city was built from.

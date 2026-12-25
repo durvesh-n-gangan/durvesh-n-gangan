@@ -79,6 +79,8 @@ The buildings, the factories, the cathedral and the town behind are scenery, and
 
 **How it stays light.** The street and everything in it was made in Blender; the hourly run only puts the finished pictures (`art/backlund/`) together. Every shop, lamp and window is a small picture of its own light, so nothing is blurred, masked or recoloured while it plays. A guest that would bring such an effect, or that fails, is left out and the next one gets the place. `src/backlund.mjs` hands the engine only the facts it may draw, `src/backlund/choice.mjs` lists the ideas that are big enough to see at the size GitHub shows, and `test.backlund.mjs` checks all this over a whole year.
 
+**The street you can click.** The picture on the profile can't react to clicks (GitHub shows it as an image), so it links to `backlund/` on GitHub Pages: the same drawing, with shops to enter, lamps to ask and a list of things to do (a shorter list on phones). `src/backlund-page.mjs` writes `backlund/index.html` and `backlund/files/` with every redraw; `app.js`, `page.css` and `art/` only change by hand. With `"front": "city"` the picture and the link go back to the old city together.
+
 The people are based on Blender Studio's Human Base Meshes (CC0).
 
 ## Cards, badge and street strip
