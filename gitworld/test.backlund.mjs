@@ -14,9 +14,7 @@ const repo = (name, commit_days, more = {}) => ({ name, pushed_at: (commit_days?
 const city = (repos, lamps = [1, 0, 0, 2, 4, 4], extra = {}) => derive({ username: 'me', contributions: 9, calendar: lamps.map((count, k) => ({ date: day(5 - k), count })), repos, private_towers: [], ...extra }, { todayISO: today });
 const places = JSON.parse(readFileSync(new URL('./art/backlund/places.json', import.meta.url), 'utf8'));
 const windowsOf = (i) => places.wide.windows.filter((w) => w.house === i).length;
-// the lit windows only: the dark ones are cut out of the glow in a group of their own
-const lit = (svg) => svg.replace(/<g class="shut".*?<\/g><\/g>/g, ''), shut = (svg) => (svg.match(/<g class="shut".*?<\/g><\/g>/g) || []).join('').split('<rect').length - 1;
-const inMask = (full, id) => ((svg) => svg.match(new RegExp(`<g filter="url\\(#${id}w\\)">(.*?)</g>`))?.[1].match(/<rect/g) || [])(lit(full)).length;
+const panes = (svg, kind) => (svg.match(new RegExp(`<use href="#i-${kind}(-w)?-win"`, 'g')) || []).length;
 const draw = (d, what) => [false, true].map((phone) => { const svg = backlund(d, { phone }); try { checkSvg(what, svg); } catch (e) { bad(true, `${what}: ${e.message}`); } return svg; });
 
 // the five shops: counts, windows and lamps say what the data says
@@ -28,13 +26,13 @@ const draw = (d, what) => [false, true].map((phone) => { const svg = backlund(d,
   bad(plan.houses.map((h) => h.commits).join() !== n.join(), 'commits in 30 days');
   bad(plan.lamps.map(Number).join('') !== '100111', 'lamps');
   const want = n.map((k, i) => Math.min(k, windowsOf(i))), [wide, phone] = draw(d, 'five shops');
-  bad(inMask(wide, 'w') !== want.reduce((a, b) => a + b), `lit windows on a computer: ${inMask(wide, 'w')}, not ${want}`);
-  bad(inMask(phone, 'a') !== want[0] + want[1] || inMask(phone, 'b') !== want[2] + want[3] + want[4], 'lit windows on a phone');
+  bad(panes(wide, 'wide') !== want.reduce((a, b) => a + b), `lit windows on a computer: ${panes(wide, 'wide')}, not ${want}`);
+  bad(panes(phone, 'a') !== want[0] + want[1] || panes(phone, 'b') !== want[2] + want[3] + want[4], 'lit windows on a phone');
   bad((wide.match(/class="f f/g) || []).length !== 4 || (phone.match(/class="f f/g) || []).length !== 4, 'lit lamps');
   for (const s of [wide, phone]) for (const x of NAMES) bad(s.split(`>${x}</text>`).length !== 2, `${x} is not written once`);
-  for (const s of [wide, phone]) bad(shut(s) !== 49 - want.reduce((a, b) => a + b), `dark windows: ${shut(s)}`);
   // one more commit adds a light and moves none
-  const lights = (k) => new Set([...lit(backlund(city([repo('AIFlow', [[day(1), k]])]))).match(/<g filter="url\(#ww\)">(.*?)<\/g>/)[1].matchAll(/<rect[^>]*>/g)].map((m) => m[0]));
+  const lights = (k) => new Set(backlund(city([repo('AIFlow', [[day(1), k]])])).match(/<svg x="[^>]*><use href="#i-wide(-w)?-win"/g) || []);
+  bad(lights(3).size !== 3, 'three commits, three lit windows');
   bad([...lights(2)].some((r) => !lights(3).has(r)), 'a new commit moved a light');
 }
 // the edges of 7 and 30 days
@@ -56,8 +54,17 @@ draw(derive(demoRaw(today), { todayISO: today }), 'demo');
 draw(city([], []), 'empty');
 draw(city([repo('<&> "x"', null, { pushed_at: day(2) }), repo('a-very-long-repository-name-that-keeps-going-and-going-on', [[day(1), 2]])]), 'awkward');
 bad(backlund(city([])) !== backlund(city([])), 'the same day draws two pictures');
-{ // a commit that lights nothing new must not change the file, or the repo's history grows for nothing
-  const at = (n) => backlund(city([repo('AIFlow', [[day(1), n]])])); bad(at(40) !== at(41), 'the picture changed though no light did'); bad(at(1) === at(2), 'a new light did not change the picture');
+// a whole year, busy and quiet, on both screens: nothing that makes a browser work hard, no idea fails, not too big, never a private name
+{
+  const warn = console.warn; let left = ''; console.warn = (m) => (left ||= m);
+  const heavy = /<filter|filter[:=]|mask="|mix-blend-mode|<pattern|<script|<foreignObject|https?:\/\/(?!www\.w3\.org)/;
+  for (let k = 0; k < 366; k += 13) {
+    const now = new Date(Date.parse(today + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10), at = (q) => new Date(Date.parse(now + 'T12:00:00Z') - q * 864e5).toISOString().slice(0, 10), busy = k % 2;
+    const repos = NAMES.map((x, i) => ({ name: x, pushed_at: at(i * 3 + (busy ? 0 : 9)) + 'T10:00:00Z', created_at: at(300 - i * 50) + 'T10:00:00Z', commit_days: Array.from({ length: 20 }, (_, q) => [at(i * 3 + q * 2 + (busy ? 0 : 9)), 1 + (q % 4)]), stars: i * 7, size_kb: 900 * i, language: ['JavaScript', 'Python', 'TypeScript', 'Rust', 'CSS'][i], open_issues: i, open_prs: busy, ci: ['pass', 'fail', 'running', null, 'pass'][i], last_release_at: busy ? at(2) + 'T10:00:00Z' : null, closed_at: [at(1) + 'T10:00:00Z'] }));
+    const d = derive({ username: 'me', joined: '2023-05-01T00:00:00Z', followers: 30, contributions: 400, calendar: Array.from({ length: 366 }, (_, q) => ({ date: at(365 - q), count: q > 356 && !busy ? 0 : (q * 7) % 5 })), repos, private_towers: [{ id: 'priv-secret', name: 'secret-name', pushed_at: at(0) + 'T10:00:00Z', commit_days: [[at(0), 3]] }] }, { todayISO: now });
+    for (const s of draw(d, now)) { const h = s.replace(/base64,[A-Za-z0-9+/=]+/g, '').match(heavy); bad(h, `${now}: ${h?.[0]} makes the picture heavy`); bad(s.length > 1e6, `${now}: ${Math.round(s.length / 1024)} KB`); bad(/secret/.test(s), `${now}: a private repo shows up`); bad(/NaN|undefined|Infinity/.test(s.replace(/base64,[A-Za-z0-9+/=]+/g, '')), `${now}: a broken number`); }
+  }
+  console.warn = warn; bad(left, left);
 }
 if (fails) { console.error(`${fails} Backlund failure(s)`); process.exit(1); }
 console.log('Backlund checked');

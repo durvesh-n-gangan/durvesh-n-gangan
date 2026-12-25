@@ -13,7 +13,27 @@
 - Reach me: https://www.linkedin.com/in/durvesh-n-gangan/
 
 <details>
-<summary>How this city works</summary>
+<summary>How this street works</summary>
+
+This is Backlund, a night street that is redrawn from my real GitHub activity. Here's how to read it.
+
+- **The five shops** are my public repositories. A shop is open and lit if it had a commit in the last 7 days, and closed and dark if not.
+- **The lit windows** above a shop are its commits in the last 30 days, one window each.
+- **The six street lamps** are my last 6 days, today on the right. A lamp is lit if I contributed that day.
+- **The carriages** are my contributions today: one each, up to 4 (2 on a phone).
+- **The people** on the pavement: the busier my week, the more of them.
+- **The steam train** under the road only runs in weeks when I really code. The number on it is my contributions this week.
+- **The airship** carries my best streak of the year, in days.
+- **The factory chimneys** smoke for my coding days this week: more days, more smoke.
+- **Rain** falls until my first contribution of the day (snow in winter), and the fog gets thicker the longer I'm away.
+- **The moon** has tonight's real shape.
+- **Three guests a night** (one on a phone) take turns: a band, a clock tower, a market hall and many more. Each one has a reason in my activity.
+- Private repositories are never named. They only add to the numbers.
+
+</details>
+
+<details>
+<summary>How the other city works (click the picture to open it)</summary>
 
 This city is my GitHub account, redrawn every hour from my real activity. Here's how to read it.
 

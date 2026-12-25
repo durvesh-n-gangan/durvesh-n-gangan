@@ -58,7 +58,7 @@ Private repos, the yearly contributions, the streak and open issues can't be rea
 
 ## Backlund
 
-`backlund.svg` (and `backlund-phone.svg`) is a second city: a realistic Victorian street at night under a crimson moon, inspired by Backlund from the novel *Lord of the Mysteries*. It is redrawn in the same run as the other city.
+`backlund.svg` (and `backlund-phone.svg`) is the second city: a moving Victorian street at night under a crimson moon, inspired by Backlund from the novel *Lord of the Mysteries*. It is redrawn in the same run as the other city. `"front"` in `gitworld.config.json` chooses which of the two stands at the top of the profile: `"backlund"` or `"city"`.
 
 | In the picture | What it means |
 | --- | --- |
@@ -66,10 +66,18 @@ Private repos, the yearly contributions, the streak and open issues can't be rea
 | The shop is open (lit, sign bright) | That repo had a commit in the last 7 days |
 | Lit windows above the shop | One for each commit in the last 30 days, until every window is lit |
 | The 6 street lamps | Your last 6 days, today on the right; lit if you contributed that day |
+| Carriages | One for each contribution today, up to 4 (2 on a phone) |
+| People on the pavement | The busier your week, the more |
+| The steam train under the road | Runs only if you coded this week; its number is this week's contributions |
+| The airship | Your best streak of the year, in days |
+| Chimney smoke, rain, fog | Coding days this week; no contribution yet today; days without coding |
+| The guests of the night | Three on a computer, one on a phone. They take turns by date, and each needs a reason in your activity |
 
-The buildings, the factories, the cathedral and the town behind are scenery, and a house's size has no meaning. Private repos and forks have no shop and are never named. The five known repos have their own houses (`HOME` in `src/backlund.mjs`); a new repo takes the first free house, and when the street is full, the repo you pushed to longest ago makes room.
+The buildings, the factories, the cathedral and the town behind are scenery, and a house's size has no meaning. Private repos and forks have no shop and are never named. The five known repos have their own houses (`HOME` in `src/backlund-plan.mjs`); a new repo takes the first free house, and when the street is full, the repo you pushed to longest ago makes room.
 
-The street was modelled and rendered in Blender, once with every light on and once with every light off (`art/backlund/`, with the place of every window, sign and lamp in `places.json`). `src/backlund.mjs` lays one over the other and shows the lit one only where a light is on, so the hourly run needs no Blender. The phone version is the same street cut in two and stacked, so the signs stay readable. `test.backlund.mjs` checks it.
+**How it stays light.** The street and everything in it was made in Blender; the hourly run only puts the finished pictures (`art/backlund/`) together. Every shop, lamp and window is a small picture of its own light, so nothing is blurred, masked or recoloured while it plays. A guest that would bring such an effect, or that fails, is left out and the next one gets the place. `src/backlund.mjs` hands the engine only the facts it may draw, `src/backlund/choice.mjs` lists the ideas that are big enough to see at the size GitHub shows, and `test.backlund.mjs` checks all this over a whole year.
+
+The people are based on Blender Studio's Human Base Meshes (CC0).
 
 ## Cards, badge and street strip
 

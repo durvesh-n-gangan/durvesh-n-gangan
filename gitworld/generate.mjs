@@ -22,7 +22,8 @@
 //                                     the phone version, for small screens)
 //   <output_dir>/film/<month>.svg     the same months in their own season, for the film of the year
 //   <output_dir>/cards/<repo>.svg     a card for each public repo
-//   <output_dir>/backlund.svg, backlund-phone.svg   the realistic night street (src/backlund.mjs)
+//   <output_dir>/backlund.svg, backlund-phone.svg   the moving night street (src/backlund.mjs); on the
+//                                     profile when "front" is "backlund" in the config
 //   <output_dir>/week.svg, badge.svg, strip.svg  the weekly card, the weather badge, the street on its own
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -284,7 +285,15 @@ writeFileSync(join(root, 'THEMES.md'), md.join('\n'));
 // Point README.md at the current versions (only the image paths change).
 const readmePath = join(root, 'README.md');
 if (existsSync(readmePath) && liveFiles.dark && liveFiles.light && liveFiles['dark-phone'] && liveFiles['light-phone']) {
-  const readme = readFileSync(readmePath, 'utf8');
+  const old = readFileSync(readmePath, 'utf8');
+  // "front" in the config picks the picture at the top: "backlund" (the night street) or "city".
+  const L = (k) => `./${rel}/live/${liveFiles[k]}`, top = /<picture>(?:(?!<\/picture>)[\s\S])*?\/live\/(?:gitworld-dark|backlund)-[\s\S]*?<\/picture>/;
+  const fronts = {
+    backlund: () => `<picture>\n  <source media="(max-width: 600px)" srcset="${L('backlund-phone')}">\n  <img alt="" src="${L('backlund')}" width="100%">\n</picture>`,
+    city: () => `<picture>\n  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="${L('light-phone')}">\n  <source media="(max-width: 600px)" srcset="${L('dark-phone')}">\n  <source media="(prefers-color-scheme: light)" srcset="${L('light')}">\n  <img alt="" src="${L('dark')}" width="100%">\n</picture>`,
+  };
+  const front = cfg.front === 'backlund' && liveFiles.backlund && liveFiles['backlund-phone'] ? 'backlund' : 'city'; // without a street, the city steps in
+  const readme = cfg.front ? old.replace(top, fronts[front]) : old;
   const esc = rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const next = readme.replace(new RegExp(`\\./${esc}/(?:live/)?gitworld-(dark|light)(-phone)?(?:-[0-9a-f]{10})?\\.svg`, 'g'),
     (_, mode, kind) => `./${rel}/live/${liveFiles[mode + (kind || '')]}`)
@@ -293,8 +302,8 @@ if (existsSync(readmePath) && liveFiles.dark && liveFiles.light && liveFiles['da
   const alt = describe(data, liveTheme?.label) + ' Click to explore it and try other themes.';
   const next2 = next.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/gitworld-dark)`), (_, a, b) => a + alt.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
   // Backlund describes itself, when it is on the profile.
-  const next3 = next2.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/backlund-)`), (_, a, b) => a + (backlundWords(data) + ' Click to explore the city.').replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
-  if (next3 !== readme) writeFileSync(readmePath, next3);
+  const next3 = next2.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/backlund-)`), (_, a, b) => a + (backlundWords(data) + ' Click to open the city page.').replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
+  if (next3 !== old) writeFileSync(readmePath, next3);
 }
 
 // One-line summary on the run's page: what the city was built from.
