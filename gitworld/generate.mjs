@@ -180,7 +180,15 @@ for (const [name, svg] of [['backlund', extra('backlund.svg', () => backlund(dat
   writeFileSync(join(liveDir, liveFiles[name]), svg);
 }
 // Keep only the current versions.
-for (const f of readdirSync(liveDir)) if (!Object.values(liveFiles).includes(f)) unlinkSync(join(liveDir, f));
+// GitHub and browsers go on showing the page they saved for some minutes after
+// a redraw, so the pictures of the last 3 redraws stay: an old page never
+// points at a file that is gone. last.json lists them, newest first.
+const lastFile = join(liveDir, 'last.json'), nowLive = Object.values(liveFiles).sort();
+let last = [readdirSync(liveDir).filter((f) => f.endsWith('.svg') && !nowLive.includes(f))];
+try { last = JSON.parse(readFileSync(lastFile, 'utf8')); } catch { /* the first time */ }
+last = [nowLive, ...last.filter((l) => l.length && String(l) !== String(nowLive))].slice(0, 4);
+writeFileSync(lastFile, JSON.stringify(last, null, 1) + '\n');
+for (const f of readdirSync(liveDir)) if (f !== 'last.json' && !last.flat().includes(f)) unlinkSync(join(liveDir, f));
 // The time-lapse: the city at the end of each of the last 12 months, in
 // your configured theme (festivals aside, so past months don't redraw when
 // a festival starts). Past months come out the same every run, so only the
