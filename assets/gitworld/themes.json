@@ -8,7 +8,7 @@
   },
   "sky": {
     "theme": "winter-night",
-    "now": "dusk",
+    "now": "night",
     "timezone": "Asia/Kolkata",
     "lights": {
       "dawn": {
@@ -47,7 +47,7 @@
     },
     {
       "name": "winter-night",
-      "label": "Winter evening",
+      "label": "Winter night",
       "mode": "dark"
     },
     {
@@ -202,7 +202,7 @@
     }
   ],
   "state": {
-    "contributions": 464,
+    "contributions": 465,
     "streak": 4,
     "lamps": 4,
     "awake": true,

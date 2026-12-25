@@ -1,10 +1,10 @@
 <a href="https://durvesh-n-gangan.github.io/durvesh-n-gangan/backlund/">
 <picture>
-  <source media="(max-width: 600px)" srcset="./assets/gitworld/live/backlund-phone-803cd61e97.svg">
-  <img alt="Backlund, a moving night street under a crimson moon: carriages and people pass the shops, factories smoke behind them, and a steam train runs under the road in weeks with contributions. Each shop is one of durvesh-n-gangan's public repositories: Floating-Timer (open, 1 commit in 30 days), Everyday-Object-Catalog (open, 17 commits in 30 days), AWS_Route53_Clone (open, 1 commit in 30 days), AIFlow (open, 19 commits in 30 days), guarded-nl2sql (open, 117 commits in 30 days). 4 of 6 street lamps are lit, one for each of the last 6 days with contributions. Click to open the city page." src="./assets/gitworld/live/backlund-0b263aa837.svg" width="100%">
+  <source media="(max-width: 600px)" srcset="./assets/gitworld/live/backlund-phone-3de028fcc5.svg">
+  <img alt="Backlund, a moving night street under a crimson moon: carriages and people pass the shops, factories smoke behind them, and a steam train runs under the road in weeks with contributions. Each shop is one of durvesh-n-gangan's public repositories: Floating-Timer (open, 1 commit in 30 days), Everyday-Object-Catalog (open, 17 commits in 30 days), AWS_Route53_Clone (open, 1 commit in 30 days), AIFlow (open, 19 commits in 30 days), guarded-nl2sql (open, 117 commits in 30 days). 4 of 6 street lamps are lit, one for each of the last 6 days with contributions. Click to walk into the street." src="./assets/gitworld/live/backlund-f92197b7fe.svg" width="100%">
 </picture>
 </a>
-<p align="right"><a href="https://durvesh-n-gangan.github.io/durvesh-n-gangan/backlund/"><img src="./assets/gitworld/live/badge-f9240d277c.svg" alt="The weather in my city: sunnier the more I contributed this week" align="left" height="24"></a><sub>Click to explore</sub></p>
+<p align="right"><a href="https://durvesh-n-gangan.github.io/durvesh-n-gangan/backlund/"><img src="./assets/gitworld/live/badge-cd1b1c0ecc.svg" alt="The weather in my city: sunnier the more I contributed this week" align="left" height="24"></a><sub>Click to explore</sub></p>
 
 ### Hi, I'm Durvesh Niranjan Gangan
 
