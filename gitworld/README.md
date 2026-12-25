@@ -70,7 +70,9 @@ Private repos, the yearly contributions, the streak and open issues can't be rea
 | People on the pavement | The busier your week, the more |
 | The steam train under the road | Runs only if you coded this week; its number is this week's contributions |
 | The airship | Your best streak of the year, in days |
-| Chimney smoke, rain, fog | Coding days this week; no contribution yet today; days without coding |
+| Chimney smoke | Coding days this week |
+| Rain (heavy snow in winter) | No contribution yet today; in winter light snow stays after it |
+| Fog | Days without coding |
 | The guests of the night | Three on a computer, one on a phone. They take turns by date, and each needs a reason in your activity |
 
 The buildings, the factories, the cathedral and the town behind are scenery, and a house's size has no meaning. Private repos and forks have no shop and are never named. The five known repos have their own houses (`HOME` in `src/backlund-plan.mjs`); a new repo takes the first free house, and when the street is full, the repo you pushed to longest ago makes room.
