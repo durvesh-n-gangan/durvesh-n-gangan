@@ -92,7 +92,7 @@ for (const [k, s] of Object.entries(rooms())) checkSvg(k, s);
   bad(/secret|a-fork/.test(all), 'the page names a private repo or a fork'); bad(!NAMES.every((n) => html.includes(n)), 'the page knows every shop'); bad(/undefined|NaN/.test(all), 'the page has a hole in its facts');
   for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(m[1]);
   const app = readFileSync(at('app.js'), 'utf8'); new Function(app);
-  for (const [, f] of app.matchAll(/"(art\/[\w-]+\.webp)"/g)) bad(!existsSync(at(f)), 'missing ' + f);
+  for (const [, f] of app.matchAll(/"(art\/[\w-]+\.(?:webp|svg))"/g)) bad(!existsSync(at(f)), 'missing ' + f);
 }
 if (fails) { console.error(`${fails} Backlund failure(s)`); process.exit(1); }
 console.log('Backlund checked');

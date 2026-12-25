@@ -6,7 +6,7 @@
 // pixel (preserveAspectRatio none), so no thin line shows where two of them meet.
 import { readFileSync } from 'node:fs';
 import { r1, r3, esc } from './backlund/kit.mjs';
-const art = (f) => 'data:image/webp;base64,' + readFileSync(new URL(`../art/backlund/${f}`, import.meta.url)).toString('base64');
+const art = (f) => `data:image/${f.split('.').pop()};base64,` + readFileSync(new URL(`../art/backlund/${f}`, import.meta.url)).toString('base64');
 export const CORNER = 24; // the corner's width in % of the picture, the same on both screens
 const CUT = { wide: { x: 1368, y: 345, w: 1800, castle: [1622, 226, 0.58] }, a: { x: 760, y: 262, w: 1000, castle: [886, 186, 0.48] } }; // the cuts are baked into the pictures (live/corner.py)
 
@@ -79,11 +79,38 @@ export function split(svg, { phone = false } = {}) {
   };
 }
 
+// Sefirah Castle with The Fool at the head of the table, in layers from back to front (baked by live/fool.py):
+// the hall, smoke that drifts behind the throne, then the throne, the table and the man, thin smoke over his face,
+// and the lights of his card. All of it is baked at its softest and only the extra moves, so where a browser
+// stops the movement his eyes stay covered. Everything comes round after 12 seconds.
+export function fool({ phone = false, whole = false, pic = art } = {}) {
+  const F = JSON.parse(readFileSync(new URL('../art/backlund/hall.json', import.meta.url), 'utf8')), q = phone ? '-phone' : '', [x0, x1, y1] = phone ? F.phone : [0, 1800, 1100], y0 = F.top, moves = [], defs = [];
+  const at = (f, x, y, w, h, more = '') => `<image href="${pic(`hall-${f}`)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"${more}/>`;
+  // a row of moments, each melting into the next; .6 halfway keeps the smoke equally thick
+  const film = (id, file, n, [x, y, w, h], sec) => {
+    const s = 100 / n, gap = F.gap[file.split('.')[0]], cell = h + 2 * gap; moves.push(`@keyframes ${id}{0%,100%{opacity:1}${r3(s / 2)}%,${r3(100 - s / 2)}%{opacity:.6}${r3(s)}%,${r3(100 - s)}%{opacity:0}}`); defs.push(`<image id="${id}" href="${pic(`hall-${file}`)}" width="${w}" height="${r3(cell * n)}" preserveAspectRatio="none"/>`);
+    return Array.from({ length: n }, (_, i) => `<g${i ? ' opacity="0"' : ''} style="animation:${id} ${sec}s linear ${i ? r3(-sec * (n - i) / n) : 0}s infinite"><svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 ${r3(cell * i + gap)} ${w} ${h}"><use href="#${id}"/></svg></g>`).join('');
+  };
+  const [ns, ...sb] = F[`smoke${q}`], [nv, ...vb] = F.veil, C = F.card, pulse = (f, wait) => at(`${f}.webp`, ...C[f], ` opacity=".5" style="animation:cp 6s ease-in-out -${wait}s infinite"`);
+  moves.push('@keyframes cp{0%,100%{opacity:0}50%{opacity:1}}');
+  const stars = phone ? '' : [[17, 1048], [76, 1083], [213, 1028], [1568, 1024], [1755, 1016], [1766, 1070]].map(([a, b], j) => `<circle cx="${a}" cy="${b}" r="${22 + (j % 3) * 4}" fill="url(#s)" style="animation:p ${4 + (j % 3)}s ease-in-out -${r1(j * 0.9)}s infinite"/>`).join('');
+  if (stars) defs.push('<radialGradient id="s"><stop stop-color="#ff6a55" stop-opacity=".6" offset="0"/><stop stop-color="#ff3b30" stop-opacity=".25" offset=".35"/><stop stop-color="#ff3b30" stop-opacity="0" offset="1"/></radialGradient>');
+  const body = (whole ? at('back-all.webp', 0, 0, 1800, 1100) : at(`back${q}.webp`, x0, y0, x1 - x0, y1 - y0)) + film('sm', `smoke${q}.avif`, ns, sb, F.loop) + at(`front${q}.webp`, x0, y0, x1 - x0, y1 - y0) + at('card.webp', ...C.card) + film('cw', 'card-water.avif', F.water, C['card-water'], 6) + pulse('card-cliff', 4.8) + pulse('card-body', 0) + pulse('card-name', 3.8) + film('ve', 'veil.avif', nv, vb, F.loop) + stars;
+  return { style: moves.join(''), defs: defs.join(''), body };
+}
+// ENTER glows softly, like a lamp behind the letters
+const ENTER = '<ellipse cx="900" cy="118" rx="235" ry="68" fill="url(#g)" style="animation:p 7s ease-in-out infinite"/>', ENTER_DEF = '<radialGradient id="g"><stop stop-color="#ffc98a" stop-opacity=".2" offset="0"/><stop stop-color="#ffb060" stop-opacity="0" offset="1"/></radialGradient>', PULSE = '@keyframes p{0%,100%{opacity:.2}50%{opacity:1}}', CALM = '@media (prefers-reduced-motion:reduce){*{animation:none!important}}';
+// the whole hall as one picture, for the page behind the profile
+export function castleSvg(pic) {
+  const f = fool({ whole: true, pic });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1100" width="1800" height="1100"><style>${PULSE}${f.style}${CALM}</style><defs>${ENTER_DEF}${f.defs}</defs>${f.body}${ENTER}</svg>`;
+}
+
 // The two halls that take the place of the city: the castle, and the cocoons
 // behind its door. Each is cut into pieces, because every piece can be a link.
 const ROOMS = {
-  hall: { w: 1800, h: 800, top: 110, row: [['back', 26], ['top', 74]], cols: [['low', 100]], text: 32 },
-  'hall-phone': { w: 1000, h: 800, top: 140, row: [['back', 26], ['top', 74]], cols: [['low', 100]], text: 42 },
+  hall: { w: 1800, h: 1100, top: 190, row: [['back', 26], ['top', 74]], cols: [['low', 100]], text: 32 },
+  'hall-phone': { x: 450, w: 900, h: 1060, top: 190, row: [['back', 26], ['top', 74]], cols: [['low', 100]], text: 38 },
   pods: { w: 1800, h: 1100, top: 110, row: [['back', 26], ['top', 48], ['city', 26]], cols: [[1, 17], [2, 23], [3, 24], [4, 16], [5, 20]], text: 32 },
   'pods-phone': { w: 1800, h: 1100, top: 240, row: [['back', 26], ['top', 48], ['city', 26]], cols: [[1, 17], [2, 23], [3, 24], [4, 16], [5, 20]], text: 74 },
 };
@@ -99,22 +126,19 @@ export function plates(names) {
 }
 const SAY = { hall: { back: '← Back to the city' }, 'hall-phone': { back: '← City' }, pods: { back: '← Back to the castle', city: 'Back to the city' }, 'pods-phone': { back: '← Castle', city: 'City' } };
 const LIGHT = { // what glows or moves; everything stays inside its own piece, so no edge can show
-  hall: { low: [[858, 262, 170, 150]], stars: [[155, 168], [50, 184], [225, 260], [386, 260], [505, 146], [350, 320], [628, 235], [775, 286], [1305, 187], [1368, 217]] },
-  'hall-phone': { low: [[500, 270, 160, 128]], stars: [[147, 166], [270, 235], [417, 286], [947, 187]] },
+  hall: {}, 'hall-phone': {},
   pods: { 1: [[203, 520, 92, 210]], 2: [[520, 665, 92, 210]], 3: [[900, 500, 92, 210]], 4: [[1278, 665, 92, 210]], 5: [[1600, 525, 92, 210]] },
 };
 LIGHT['pods-phone'] = LIGHT.pods;
 export function rooms(names = []) {
   const out = {}, stop = (c, o, at) => `<stop offset="${at}" stop-color="${c}" stop-opacity="${o}"/>`;
   for (const [n, r] of Object.entries(ROOMS)) for (const [y0, y1, list] of [[0, r.top, r.row], [r.top, r.h, r.cols]]) {
-    let x = 0;
+    let x = r.x || 0;
     list.forEach(([k, q], i) => {
-      const x1 = Math.round(x + r.w * q / 100), w = x1 - x, h = y1 - y0, say = SAY[n][k], L = LIGHT[n]; let on = '';
+      const x1 = Math.round(x + r.w * q / 100), w = x1 - x, h = y1 - y0, say = SAY[n][k], L = LIGHT[n], castle = n.startsWith('hall'), low = k === 'low' ? fool({ phone: n.endsWith('phone') }) : null; let on = castle && k === 'top' ? ENTER : '';
       if (say) { const size = r.text, bw = r1(size * (0.5 * say.length + 1.5)), bh = r1(size * 1.95), bx = k === 'city' ? r1(x1 - bw - size * 0.6) : r1(x + size * 0.6), by = r1(size * 0.5); on += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${r1(size / 4)}" fill="#14100e" fill-opacity=".88" stroke="#a4783f" stroke-width="${r1(size / 14)}"/><text x="${r1(bx + bw / 2)}" y="${r1(by + bh / 2 + size * 0.34)}" font-size="${size}" text-anchor="middle" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" fill="#f3e6d2">${say}</text>`; }
       for (const [cx, cy, rx, ry] of (Array.isArray(L[k]) ? L[k] : [])) on += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#g)" style="animation:p ${7 + i}s ease-in-out -${i * 1.9}s infinite"/>`;
-      if (k === 'low') on += L.stars.map(([a, b], j) => `<circle cx="${a}" cy="${b}" r="${10 + (j % 3) * 3}" fill="url(#s)" style="animation:p ${3 + (j % 4)}s ease-in-out -${r1(j * 0.7)}s infinite"/>`).join('') + `<g opacity=".28"><g style="animation:f 80s linear infinite"><use href="#fog"/><use href="#fog" x="1800"/></g></g>`;
-      const glow = n.startsWith('hall') ? stop('#d5ecff', 0.42, 0) + stop('#9cc8ff', 0, 1) : stop('#ffe9c4', 0.3, 0) + stop('#ffdca0', 0, 1);
-      out[n.replace(/^(\w+)(-phone)?$/, `$1-${k}$2`)] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y0} ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="none"><style>@keyframes p{0%,100%{opacity:.2}50%{opacity:1}}@keyframes f{to{transform:translateX(-1800px)}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style><defs>${on.includes('#g)') ? `<radialGradient id="g">${glow}</radialGradient>` : ''}${on.includes('#s)') ? `<radialGradient id="s">${stop('#ff6a55', 1, 0)}${stop('#ff3b30', 0.5, 0.35)}${stop('#ff3b30', 0, 1)}</radialGradient>` : ''}${on.includes('#fog') ? `<image id="fog" href="${art('fog.webp')}" y="470" width="1801" height="230" preserveAspectRatio="none"/>` : ''}</defs><image href="${art(`room-${n}-${k}.webp`)}" x="${x}" y="${y0}" width="${w}" height="${h}" preserveAspectRatio="none"/>${n.startsWith('pods') && y0 ? plates(names) : ''}${on}</svg>`;
+      out[n.replace(/^(\w+)(-phone)?$/, `$1-${k}$2`)] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y0} ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="none"><style>${PULSE}${low?.style || ''}${CALM}</style><defs>${on.includes('#g)') ? (castle ? ENTER_DEF : `<radialGradient id="g">${stop('#ffe9c4', 0.3, 0)}${stop('#ffdca0', 0, 1)}</radialGradient>`) : ''}${low?.defs || ''}</defs>${low ? low.body : `<image href="${art(castle ? n.replace(/^hall/, `hall-${k === 'back' ? 'top-back' : k}`) + '.webp' : `room-${n}-${k}.webp`)}" x="${x}" y="${y0}" width="${w}" height="${h}" preserveAspectRatio="none"/>`}${n.startsWith('pods') && y0 ? plates(names) : ''}${on}</svg>`;
       x = x1;
     });
   }
@@ -132,5 +156,5 @@ export function block({ src, page, home, houses = [], user, words = '' }) {
   const pic = (k, w, alt) => `<picture><source media="(max-width: 600px)" srcset="${src(k + '-phone')}"><img alt="${alt}" src="${src(k)}" width="${w}%" align="${/-(back|top|city)$|^(sky|castle)$/.test(k) ? 'absbottom' : 'top'}"></picture>`, a = (to, s) => (to ? `<a href="${to}">${s}</a>` : s), go = (id) => `#user-content-${id}`;
   const part = (id, s, open = '') => `<details name="backlund"${open}><summary></summary><div id="${id}"></div>${s}</details>`, repo = (i) => (houses[i] ? `https://github.com/${user}/${houses[i]}` : page);
   const [city, castle, pods] = ['the-city', 'sefirah-castle', 'the-cocoons'];
-  return `<div>\n${SMALL}${part(city, a(home, pic('sky', 100 - CORNER, 'The night sky over Backlund, with a crimson moon.')) + a(go(castle), pic('castle', CORNER, 'Sefirah Castle, far above the roofs. Click it to go there.')) + a(home, pic('street', 100, words)), ' open')}${part(castle, a(go(city), pic('hall-back', 26, 'Back to the city')) + a(go(pods), pic('hall-top', 74, '') + pic('hall-low', 100, 'Sefirah Castle: a pale hall above the clouds, with a shining window over the stairs. Click ENTER to see the cocoons.')))}${part(pods, a(go(castle), pic('pods-back', 26, 'Back to the castle')) + pic('pods-top', 48, '') + a(go(city), pic('pods-city', 26, 'Back to the city')) + ROOMS.pods.cols.map(([k, w], i) => a(repo(i), pic(`pods-${k}`, w, houses[i] ? `A cocoon with the name ${houses[i]}` : 'An empty cocoon'))).join(''))}${SMALL_END}\n</div>`;
+  return `<div>\n${SMALL}${part(city, a(home, pic('sky', 100 - CORNER, 'The night sky over Backlund, with a crimson moon.')) + a(go(castle), pic('castle', CORNER, 'Sefirah Castle, far above the roofs. Click it to go there.')) + a(home, pic('street', 100, words)), ' open')}${part(castle, a(go(city), pic('hall-back', 26, 'Back to the city')) + a(go(pods), pic('hall-top', 74, '') + pic('hall-low', 100, 'Sefirah Castle: The Fool sits at the head of a long bronze table, smoke over his eyes, his card above him. Click ENTER to see the cocoons.')))}${part(pods, a(go(castle), pic('pods-back', 26, 'Back to the castle')) + pic('pods-top', 48, '') + a(go(city), pic('pods-city', 26, 'Back to the city')) + ROOMS.pods.cols.map(([k, w], i) => a(repo(i), pic(`pods-${k}`, w, houses[i] ? `A cocoon with the name ${houses[i]}` : 'An empty cocoon'))).join(''))}${SMALL_END}\n</div>`;
 }
