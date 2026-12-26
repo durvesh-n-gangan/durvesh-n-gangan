@@ -1,9 +1,9 @@
 // © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
-// The moving Backlund: a night street drawn from your GitHub. Each idea is a number in one of the group files.
+// The moving Backlund: a street drawn from your GitHub, in the light of the hour. Each idea is a number in one of the group files.
 import { backlundPlan } from '../backlund-plan.mjs';
-import { Sheet, facts, book, P, r1, r3, esc, hash, rnd, FIG } from './kit.mjs';
+import { Sheet, facts, book, NOW, P, r1, r3, esc, hash, rnd, FIG } from './kit.mjs';
 import { liveStreet } from './street.mjs';
-import { CALM, CALM_PHONE, NOT_LIVE, NOT_PHONE } from './choice.mjs';
+import { CALM, CALM_PHONE, NOT_LIVE, NOT_PHONE, NIGHT_ONLY } from './choice.mjs';
 import { group1 } from './group1.mjs';
 import { group2 } from './group2.mjs';
 import { group3 } from './group3.mjs';
@@ -95,10 +95,11 @@ const STYLE = `.names{font-family:Georgia,'Times New Roman','Noto Serif',serif;f
 // the same data as it was on an earlier day; what is not known about that day is left out
 export function past(d, day) { const repos = d.repos.filter((r) => String(r.created_at || '').slice(0, 10) <= day || Object.keys(r.day_counts || {}).some((x) => x <= day)).map((r) => { const dc = Object.fromEntries(Object.entries(r.day_counts || {}).filter(([x]) => x <= day)), l = Object.keys(dc).sort().at(-1); return { ...r, day_counts: dc, days_since_push: l ? Math.round((Date.parse(day) - Date.parse(l)) / 864e5) : 400, pushed_at: l || r.created_at }; }); return { ...d, today: day, repos, calendar: d.calendar.filter((q) => q.date <= day), private_towers: [], streak_now: null }; }
 
-export function draw(data, { phone = false, want, special, rehearsal, live = false, mark = false } = {}) {
+export function draw(data, { phone = false, want, special, rehearsal, live = false, mark = false, phase = 'night' } = {}) {
+  NOW.phase = phase;
   const S = new Sheet(phone), f = facts(data), plan = backlundPlan(data), at = Object.fromEntries(['moon', 'cloud', 'sky', 'far', 'air', 'glow', 'near', 'walk', 'road', 'front', 'top', 'ghost', 'tun'].map((k) => [k, []]));
   f.houses = plan.houses; f.age = plan.houses.map((h) => (h ? f.own.find((r) => r.name === h.name)?.days_since_push : null)); f.privateCommits = f.priv.reduce((s, r) => s + f.commits(r, 0, 30), 0);
-  const pr = programme(f, { want, special }), keep = (k) => !live || !(NOT_LIVE.has(k) || (phone && NOT_PHONE.has(k))), always = pr.always.filter(keep), turns = live && !want ? pr.turns.filter((k) => (phone ? CALM_PHONE : CALM).has(k) && keep(k)) : pr.turns, list = [...always], on = new Set([...always, ...(want || [])]), train = { number: '' }; S.live = live;
+  const pr = programme(f, { want, special }), keep = (k) => !live || !(NOT_LIVE.has(k) || (phone && NOT_PHONE.has(k))), always = pr.always.filter(keep), turns = live && !want ? pr.turns.filter((k) => (phone ? CALM_PHONE : CALM).has(k) && keep(k) && (phase === 'night' || !NIGHT_ONLY.has(k))) : pr.turns, list = [...always], on = new Set([...always, ...(want || [])]), train = { number: '' }; S.live = live;
   const fn = Object.assign({}, ...GROUPS), used = new Set(), run = (k) => fn[k]?.({ f, S, at, train, on, data });
   for (const k of ORDER) if (on.has(k)) run(k); for (const k of list) if (!ORDER.includes(k)) run(k);
   // the others take turns: each needs its own place, and something to say tonight
@@ -117,6 +118,6 @@ export function draw(data, { phone = false, want, special, rehearsal, live = fal
   if (S.glitch) { S.def('gl', '<filter id="gl" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="r"/><feOffset in="r" dx="14" result="r2"/><feColorMatrix in="SourceGraphic" values="0 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" result="c"/><feOffset in="c" dx="-9" result="c2"/><feBlend in="r2" in2="c2" mode="screen"/></filter>'); S.css.set('glx', '@keyframes glx{0%,57.9%{transform:none;filter:none}58%,59.4%{transform:translateX(16px);filter:url(#gl)}59.5%,60.9%{transform:translateX(-10px);filter:url(#gl)}61%,62.2%{transform:translateX(5px);filter:url(#gl)}62.3%,100%{transform:none;filter:none}}'); body = `<g style="animation:glx ${S.glitch}s steps(1) infinite">${body}</g>`; }
   if (live) body = body.replace(/rx="([\d.]+)" ry="([\d.]+)" fill="#\w+"( opacity="[^"]*")? filter="url\(#sb\)"/g, (_, x, y, o = '') => `rx="${r1(x * 1.6)}" ry="${r1(y * 1.7)}" fill="url(#sb)"${o}`); // small puffs of steam: a soft round colour instead of a blur
   if (rehearsal) body += `<g transform="translate(${w / 2} 34)"><rect x="${-r1(90 + rehearsal.length * 6.3)}" y="-24" width="${r1(180 + rehearsal.length * 12.6)}" height="44" rx="4" fill="#0c1314" stroke="#c08a45" stroke-width="2"/><text y="7" text-anchor="middle" font-size="22" class="brass" style="font-size:22px">Rehearsal: ${esc(rehearsal)}</text></g>`;
-  const words = `Backlund at night under a crimson moon: the public repositories of ${data.username} as shops on a wet Victorian street, with a steam train behind the arches below`;
+  const words = `${{ night: 'Backlund at night under a crimson moon', morning: 'Backlund in the light of the morning', afternoon: 'Backlund on a bright afternoon', evening: 'Backlund at sunset' }[phase]}: the public repositories of ${data.username} as shops on a wet Victorian street, with a steam train behind the arches below`;
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${r1(h)}" width="${w}" height="${r1(h)}" role="img" aria-labelledby="t"><title id="t">${esc(words)}</title><style>${STYLE}${[...S.css.values()].join('')}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style><defs>${[...S.defs.values()].join('')}</defs>${body}</svg>`, list, facts: f };
 }

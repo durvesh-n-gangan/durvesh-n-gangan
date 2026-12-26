@@ -1,13 +1,13 @@
 // © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // Group 5: roofs and things on the street. The river ideas (81 to 90 and 537 to 540) wait: the street has no river yet.
-import { r1, r3, rnd, clamp, FIG, P, dayAgo, hash } from './kit.mjs';
+import { r1, r3, rnd, clamp, FIG, P, dayAgo, hash, shadow } from './kit.mjs';
 import { puff, PX } from './group2.mjs';
 const W = 1800, Y = 886, ROOF = [[258, 512], [640, 213], [938, 353], [1200, 506], [1480, 433]], POT = [0, 2, 4, 5, 7];
 const recent = (d, today, k = 7) => d && Date.parse(today + 'T23:59:59Z') - Date.parse(d) < k * 864e5;
 const repoOf = (f, h) => h && f.own.find((q) => q.name === h.name);
 const best = (f, a, b) => { let k = -1, m = 0; f.houses.forEach((h, i) => { const r = repoOf(f, h), c = r ? f.commits(r, a, b) : 0; if (c > m) { m = c; k = i; } }); return k; };
 const LANG = { JavaScript: '#f1e05a', TypeScript: '#5b9be0', Python: '#5a9ae8', HTML: '#e8704a', CSS: '#9a6fd0', Java: '#c08040', 'C++': '#f07aa0', Dart: '#35c4b8', 'Jupyter Notebook': '#e89050' };
-const shade = (S, x, y, w) => { S.def('sh', '<radialGradient id="sh"><stop offset="0" stop-opacity=".6"/><stop offset="1" stop-opacity="0"/></radialGradient>'); return `<ellipse cx="${r1(x)}" cy="${y}" rx="${w}" ry="${r1(3 + w * 0.05)}" fill="url(#sh)"/>`; };
+const shade = shadow;
 const halo = (S, id, c, o = 0.8) => { S.def(id, `<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`); return `url(#${id})`; };
 const put = (S, at, name, x, y, w, o = {}) => at.walk.push([y, shade(S, x, y - 1, w) + S.fig(name, x, y, { from: 0, to: 1, ...o })]);
 

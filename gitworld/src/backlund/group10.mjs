@@ -1,6 +1,6 @@
 // © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // Group 10: bells, clocks, the church, streaks and records.
-import { r1, r3, rnd, clamp, P, dayAgo, moonAge } from './kit.mjs';
+import { r1, r3, rnd, clamp, P, dayAgo, moonAge, shadow } from './kit.mjs';
 import { PX } from './group2.mjs';
 import { DOOR } from './group6.mjs';
 const W = 1800, Y = 887, M = 32.86;
@@ -8,7 +8,7 @@ const recent = (d, today, k = 7) => d && Date.parse(today + 'T23:59:59Z') - Date
 const each = (f) => f.houses.map((h, i) => [i, h && f.own.find((q) => q.name === h.name)]).filter((q) => q[1]), door = (i) => (DOOR[i][0] + DOOR[i][1]) / 2;
 const monthDays = (f) => Array.from({ length: f.day }, (_, k) => f.on(k)).filter(Boolean).length, wday = (f, k = 0) => new Date(dayAgo(f.today, k) + 'T00:00:00Z').getUTCDay();
 const clip = (S, s) => { S.def('nc', `<clipPath id="nc"><path d="${P.wide.near}"/></clipPath>`); return `<g clip-path="url(#nc)">${s}</g>`; };
-const shade = (S, x, y, w) => { S.def('sh', '<radialGradient id="sh"><stop offset="0" stop-opacity=".6"/><stop offset="1" stop-opacity="0"/></radialGradient>'); return `<ellipse cx="${r1(x)}" cy="${y}" rx="${w}" ry="${r1(3 + w * 0.05)}" fill="url(#sh)"/>`; };
+const shade = shadow;
 const halo = (S, id, c, o = 0.8) => { S.def(id, `<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`); return `url(#${id})`; };
 const one = (k, o = {}) => ({ from: k, to: k + 1, ...o }), about = (s, x, y) => s.replace('style="', `style="transform-origin:${r1(x)}px ${r1(y)}px;`), txt = (x, y, s, fs, c, e = '') => `<text x="${r1(x)}" y="${r1(y)}" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="${fs}" fill="${c}"${e}>${s}</text>`;
 const turnsOf = (S, list, T, delay = 0) => list.map(([a, b, svg], i) => S.play(svg, [[0, `opacity:${a ? 0 : 1}`], ...(a ? [[a, 'opacity:0'], [r3(a + 0.01), 'opacity:1']] : []), ...(b < 100 ? [[b, 'opacity:1'], [r3(b + 0.01), 'opacity:0'], [100, 'opacity:0']] : [[100, 'opacity:1']])], T, { delay, attr: i ? ' opacity="0"' : '' })).join('');

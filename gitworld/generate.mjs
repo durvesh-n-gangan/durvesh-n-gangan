@@ -22,8 +22,9 @@
 //                                     the phone version, for small screens)
 //   <output_dir>/film/<month>.svg     the same months in their own season, for the film of the year
 //   <output_dir>/cards/<repo>.svg     a card for each public repo
-//   <output_dir>/backlund.svg, backlund-phone.svg   the moving night street (src/backlund.mjs); on the
-//                                     profile when "front" is "backlund" in the config
+//   <output_dir>/backlund.svg, backlund-phone.svg   the moving street at night (src/backlund.mjs), for the
+//                                     page behind the picture. When "front" is "backlund" in the config, the
+//                                     profile shows the same street in the light of the hour, in pieces
 //   <output_dir>/week.svg, badge.svg, strip.svg  the weekly card, the weather badge, the street on its own
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -34,13 +35,13 @@ import { render, describe, layoutCity, streetStrip, lastLayout, PHONE } from './
 import { fetchRaw, derive, privateCode, rawAsOf } from './src/data.mjs';
 import { demoRaw } from './src/demo.mjs';
 import { selectThemes, localDate, localHour, localMinutes } from './src/select.mjs';
-import { PHASES, phaseAt, hasSky, atPhase, ownLight } from './src/daynight.mjs';
+import { PHASES, phaseAt, untilNext, hasSky, atPhase, ownLight } from './src/daynight.mjs';
 import { checkSvg } from './src/check.mjs';
 import { cityState, commitMessage, cityMap } from './src/summary.mjs';
 import { filmPeriod, filmStory } from './src/film.mjs';
 import { writePreview } from './src/preview.mjs';
 import { repoCard, weekCard, badge } from './src/extras.mjs';
-import { backlund, backlundPlan, backlundWords } from './src/backlund.mjs';
+import { backlund, backlundPlan, backlundWords, HOURS, SKY } from './src/backlund.mjs';
 import { split, rooms, block } from './src/backlund-split.mjs';
 import { backlundPage } from './src/backlund-page.mjs';
 
@@ -61,6 +62,8 @@ if (flag('--hide-code')) {
 
 const cfgPath = join(root, 'gitworld.config.json');
 const cfg = existsSync(cfgPath) ? JSON.parse(readFileSync(cfgPath, 'utf8')) : {};
+// --until-next: how many minutes until the next part of the day begins where you live (for .github/workflows/light.yml).
+if (flag('--until-next')) { console.log(untilNext(localMinutes(cfg.timezone || 'Asia/Kolkata'))); process.exit(0); }
 const today = opt('--date') || localDate(cfg.timezone || 'Asia/Kolkata');
 const override = opt('--theme') || process.env.GITWORLD_THEME || '';
 // Username: the config value, or (inside GitHub Actions) the repo owner,
@@ -105,9 +108,9 @@ mkdirSync(join(out, 'themes', 'phone'), { recursive: true });
 const phoneData = { ...data, city_size: cfg.phone_buildings || Math.min(PHONE.buildings, data.city_size || PHONE.buildings), width: PHONE.width };
 
 const pick = selectThemes(cfg, today, override);
-// The time of day over the live city ("daynight" in the config). GitHub runs
-// timed jobs late, so look a little ahead of the clock.
-const phase = !cfg.auto?.daynight ? null : PHASES.includes(opt('--phase')) ? opt('--phase') : opt('--date') ? null : phaseAt(localMinutes(data.timezone), 45);
+// The time of day over the live city ("daynight" in the config). light.yml asks
+// for a redraw a few minutes before the light changes, so look a little ahead of the clock.
+const phase = !cfg.auto?.daynight ? null : PHASES.includes(opt('--phase')) ? opt('--phase') : opt('--date') ? null : phaseAt(localMinutes(data.timezone), 10);
 const lit = (t) => (phase && (t.name === pick.dark || t.name === pick.light) ? atPhase(t, phase) : t);
 const themes = THEMES.map(lit);
 const rendered = {};
@@ -175,24 +178,25 @@ for (const [name, svg] of [['badge', extra('badge.svg', () => badge(liveTheme, d
   liveFiles[name] = `${name}-${createHash('sha1').update(svg).digest('hex').slice(0, 10)}.svg`;
   writeFileSync(join(liveDir, liveFiles[name]), svg);
 }
-// Backlund, the realistic street. It is one night picture for dark and light mode.
+// Backlund, the realistic street, for dark and light mode. These two are always the night: the page behind the picture is built on them.
 for (const [name, svg] of [['backlund', extra('backlund.svg', () => backlund(data))], ['backlund-phone', extra('backlund-phone.svg', () => backlund(data, { phone: true }))]]) {
   if (!svg) continue;
   liveFiles[name] = `${name}-${createHash('sha1').update(svg).digest('hex').slice(0, 10)}.svg`;
   writeFileSync(join(liveDir, liveFiles[name]), svg);
 }
 // The same street in three pieces, so the castle in its corner can have a click
-// of its own, and the halls that take the city's place. If anything here fails, the
-// profile keeps the picture in one piece.
+// of its own, and the halls that take the city's place. They stand in the light of the
+// hour. If anything here fails, the profile shows the night in one piece.
 let pieces = false;
 if (liveFiles.backlund && liveFiles['backlund-phone']) {
   try {
-    const [wide, phone] = ['backlund', 'backlund-phone'].map((k) => split(readFileSync(join(liveDir, liveFiles[k]), 'utf8'), { phone: k.endsWith('phone') }));
+    const [wide, phone] = [false, true].map((small) => split(backlund(data, { phone: small, phase }), { phone: small, hour: HOURS[phase] }));
     if (!wide || !phone) throw new Error('the street has another shape today');
     const all = { ...rooms(backlundPlan(data).houses.map((h) => h?.name)), ...Object.fromEntries(Object.entries(wide)), ...Object.fromEntries(Object.entries(phone).map(([k, v]) => [`${k}-phone`, v])) };
     for (const [k, svg] of Object.entries(all)) checkSvg(`backlund ${k}`, svg);
     for (const [k, svg] of Object.entries(all)) {
-      liveFiles[`corner-${k}`] = `corner-${k}-${createHash('sha1').update(svg).digest('hex').slice(0, 10)}.svg`;
+      // the code stands in the middle, because git compares files with the same ending: so it keeps only what is new since the last morning, not the whole picture again
+      liveFiles[`corner-${k}`] = `corner-${createHash('sha1').update(svg).digest('hex').slice(0, 10)}-${k}${/^(sky|castle|street)/.test(k) ? `-${HOURS[phase] || 'night'}` : ''}.svg`;
       writeFileSync(join(liveDir, liveFiles[`corner-${k}`]), svg);
     }
     pieces = true;
@@ -333,7 +337,7 @@ if (existsSync(readmePath) && liveFiles.dark && liveFiles.light && liveFiles['da
   const L = (k) => `./${rel}/live/${liveFiles[k]}`, top = /<div>\s*(?:<su[bp]>)+<details name="backlund"[\s\S]*?<\/su[bp]>\s*<\/div>|(?:<a href="[^"]*">\s*)?<picture>(?:(?!<\/picture>)[\s\S])*?\/live\/(?:gitworld-dark|backlund)-[\s\S]*?<\/picture>(?:\s*<\/a>)?/;
   const home = old.match(/href="(https:\/\/[\w-]+\.github\.io\/[\w.-]+\/)/)?.[1], linked = (s) => (home ? `<a href="${home}">${s}</a>` : s);
   const fronts = {
-    castle: () => block({ src: (k) => L(`corner-${k}`), page: `${home}backlund/`, home: home + (streetPage ? 'backlund/' : ''), houses: backlundPlan(data).houses.map((h) => h?.name), user: data.username }),
+    castle: () => block({ src: (k) => L(`corner-${k}`), page: `${home}backlund/`, home: home + (streetPage ? 'backlund/' : ''), houses: backlundPlan(data).houses.map((h) => h?.name), user: data.username, sky: SKY[phase] }),
     backlund: () => linked(`\n<picture>\n  <source media="(max-width: 600px)" srcset="${L('backlund-phone')}">\n  <img alt="" src="${L('backlund')}" width="100%">\n</picture>\n`),
     city: () => linked(`\n<picture>\n  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="${L('light-phone')}">\n  <source media="(max-width: 600px)" srcset="${L('dark-phone')}">\n  <source media="(prefers-color-scheme: light)" srcset="${L('light')}">\n  <img alt="" src="${L('dark')}" width="100%">\n</picture>\n`),
   };
@@ -347,7 +351,7 @@ if (existsSync(readmePath) && liveFiles.dark && liveFiles.light && liveFiles['da
   const alt = describe(data, liveTheme?.label) + ' Click to explore it and try other themes.';
   const next2 = next.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/gitworld-dark)`), (_, a, b) => a + alt.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
   // Backlund describes itself, when it is on the profile.
-  const next3 = next2.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/(?:backlund|corner-street)-)`), (_, a, b) => a + (backlundWords(data) + ' Click to walk into the street.').replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
+  const next3 = next2.replace(new RegExp(`(<img alt=")[^"]*(" src="\\./${esc}/live/(?:backlund-|corner-[0-9a-f]{10}-street-))`), (_, a, b) => a + (backlundWords(data, pieces ? phase : 'night') + ' Click to walk into the street.').replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c])) + b);
   // The picture at the top opens the page of the same city.
   const next4 = next3.replace(/href="(https:\/\/[\w-]+\.github\.io\/[\w.-]+\/)(?:backlund\/)?"/g, (_, a) => `href="${a}${front === 'backlund' && streetPage ? 'backlund/' : ''}"`);
   if (next4 !== old) writeFileSync(readmePath, next4);

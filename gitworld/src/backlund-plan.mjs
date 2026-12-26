@@ -22,11 +22,13 @@ export function backlundPlan(data) {
   };
 }
 
-// The picture in words, for screen readers.
-export function backlundWords(data) {
+// The picture in words, for screen readers, in each part of the day (daynight.mjs).
+const LIGHT = { dawn: 'street in the golden light of the morning', day: 'street on a clear afternoon', dusk: 'street at sunset', night: 'night street under a crimson moon' };
+export const SKY = { dawn: 'The morning sky over Backlund.', day: 'The afternoon sky over Backlund.', dusk: 'The evening sky over Backlund.', night: 'The night sky over Backlund, with a crimson moon.' };
+export function backlundWords(data, phase = 'night') {
   const { houses, lamps } = backlundPlan(data), n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
   const shops = houses.filter(Boolean).map((h) => `${h.name} (${h.open ? 'open' : 'closed'}, ${n(h.commits, 'commit')} in 30 days)`);
-  return `Backlund, a moving night street under a crimson moon: carriages and people pass the shops, factories smoke behind them, and a steam train runs under the road in weeks with contributions. ` +
+  return `Backlund, a moving ${LIGHT[phase] || LIGHT.night}: carriages and people pass the shops, factories smoke behind them, and a steam train runs under the road in weeks with contributions. ` +
     (shops.length ? `Each shop is one of ${data.username}'s public repositories: ${shops.join(', ')}. ` : 'No shops yet. ') +
     `${lamps.filter(Boolean).length} of 6 street lamps are lit, one for each of the last 6 days with contributions.`;
 }

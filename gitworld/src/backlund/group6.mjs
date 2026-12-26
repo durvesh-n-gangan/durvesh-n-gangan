@@ -1,6 +1,6 @@
 // © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // Group 6: people and children. Everybody is a Blender figure; only light, sparks, chalk, bubbles and drops are drawn.
-import { r1, r3, rnd, clamp, P, dayAgo } from './kit.mjs';
+import { r1, r3, rnd, clamp, P, dayAgo, shadow } from './kit.mjs';
 import { PX } from './group2.mjs';
 const W = 1800, Y = 887, C = 0.76;
 const recent = (d, today, k = 7) => d && Date.parse(today + 'T23:59:59Z') - Date.parse(d) < k * 864e5 && Date.parse(d) <= Date.parse(today + 'T23:59:59Z');
@@ -11,7 +11,7 @@ export const DOOR = [[182, 221, 808, 884], [643, 686, 805, 881], [920, 954, 801,
 const door = (i) => (DOOR[i][0] + DOOR[i][1]) / 2;
 const houseOf = (f, test) => f.houses.findIndex((h) => { const r = repoOf(f, h); return r && test(r, h); });
 const busiest = (f, a, b) => { let k = -1, m = 0; f.houses.forEach((h, i) => { const r = repoOf(f, h), c = r ? f.commits(r, a, b) : 0; if (c > m) { m = c; k = i; } }); return [k, m]; };
-const shade = (S, x, y, w) => { S.def('sh', '<radialGradient id="sh"><stop offset="0" stop-opacity=".6"/><stop offset="1" stop-opacity="0"/></radialGradient>'); return `<ellipse cx="${r1(x)}" cy="${y}" rx="${w}" ry="${r1(3 + w * 0.05)}" fill="url(#sh)"/>`; };
+const shade = shadow;
 const halo = (S, id, c, o = 0.8) => { S.def(id, `<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`); return `url(#${id})`; };
 const lamp = (S, x, y, r, o = 0.5) => `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r}" fill="${halo(S, 'gl' + Math.round(o * 10), '#ffb861', o)}"/>`;
 const put = (S, at, name, x, y = Y, w = 18, o = {}) => at.walk.push([y, shade(S, x, y - 1, w) + S.fig(name, x, y, o)]);

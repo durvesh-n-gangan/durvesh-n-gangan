@@ -10,7 +10,7 @@
 <details>
 <summary>How this street works</summary>
 
-This is Backlund, a night street that is redrawn from my real GitHub activity. Click the picture to walk into it: open the doors, ask the lamps, ride the train. Here's how to read it.
+This is Backlund, a street that is redrawn from my real GitHub activity. Click the picture to walk into it: open the doors, ask the lamps, ride the train. Here's how to read it.
 
 - **The five shops** are my newest public repositories, the oldest on the left and the newest on the right. When I make a new one, everyone moves one shop to the left. A shop is open and lit if it had a commit in the last 7 days, and closed and dark if not.
 - **The lit windows** above a shop are its commits in the last 30 days, one window each.
@@ -21,9 +21,10 @@ This is Backlund, a night street that is redrawn from my real GitHub activity. C
 - **The airship** carries my best streak of the year, in days.
 - **The factory chimneys** smoke for my coding days this week: more days, more smoke.
 - **Rain** falls until my first contribution of the day. In winter it snows instead: heavily until that first contribution, lightly after it. The fog gets thicker the longer I'm away.
-- **The moon** has tonight's real shape.
+- **The light** follows the clock in India: morning from 6:00, afternoon from 8:00, evening from 17:00 and night from 19:00. Only the light changes, never what it means. The street behind the picture is always at night.
+- **The moon** has tonight's real shape, at night.
 - **Sefirah Castle** floats in the top right corner. Click it and it takes the city's place, right here. ENTER leads on to the cocoons: one for each shop.
-- **Three guests a night** (one on a phone) take turns: a band, a clock tower, a market hall and many more. Each one has a reason in my activity.
+- **Three guests a day** (one on a phone) take turns: a band, a clock tower, a market hall and many more. Each one has a reason in my activity.
 - Private repositories are never named. They only add to the numbers.
 
 </details>

@@ -4,9 +4,10 @@
 // only a picture of its own can have a click of its own, so the castle needs one.
 // Each piece keeps only the pictures it shows, and fills its place to the last
 // pixel (preserveAspectRatio none), so no thin line shows where two of them meet.
-import { readFileSync } from 'node:fs';
-import { r1, r3, esc } from './backlund/kit.mjs';
-const art = (f) => `data:image/${f.split('.').pop()};base64,` + readFileSync(new URL(`../art/backlund/${f}`, import.meta.url)).toString('base64');
+import { readFileSync, existsSync } from 'node:fs';
+import { r1, r3, esc, NOW } from './backlund/kit.mjs';
+const at = (f) => new URL(`../art/backlund/${f}`, import.meta.url), byDay = (f) => NOW.phase !== 'night' && existsSync(at(`${NOW.phase}/${f}`)); // by day a picture may have a copy in the light of that hour
+const art = (f) => `data:image/${f.split('.').pop()};base64,` + readFileSync(at(byDay(f) ? `${NOW.phase}/${f}` : f)).toString('base64');
 export const CORNER = 24; // the corner's width in % of the picture, the same on both screens
 const CUT = { wide: { x: 1368, y: 345, w: 1800, castle: [1622, 226, 0.58] }, a: { x: 760, y: 262, w: 1000, castle: [886, 186, 0.48] } }; // the cuts are baked into the pictures (live/corner.py)
 
@@ -32,8 +33,13 @@ function lean(svg) {
   return svg.replace(/@keyframes ([\w-]+)\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, (all, k) => (new RegExp(`[:, ]${k}[ ;,}"]`).test(moves) ? all : ''));
 }
 
+const DAY = () => JSON.parse(readFileSync(at('castle-day.json'), 'utf8'));
 // the castle over the roofs: a pale light behind it, mist at its foot, a slow float
-export function castle(kind) {
+export function castle(kind, grey) {
+  if (byDay('castle-day.webp')) { // by day: the castle in the light of the hour, faded by the air, and its edges as a picture of their own that glows slowly. Under a grey sky there is no blue light behind it
+    const [x, y, k] = kind === 'a' ? [886, 190, 0.84] : [1612, 240, 1], B = DAY(), pic = (f, e = '') => `<image href="${art(f)}" x="${r1(x - B.cx * k)}" y="${r1(y - B.foot * k)}" width="${r1(B.w * k)}" height="${r1(B.h * k)}"${e}/>`;
+    return (grey ? '' : `<ellipse cx="${x}" cy="${r1(y - 110 * k)}" rx="${kind === 'a' ? 122 : 190}" ry="${r1(150 * k)}" fill="url(#ch)"/>`) + `<g style="animation:cf 11s ease-in-out infinite">${pic('castle-day.webp')}${pic('castle-edge.webp', ' style="animation:cg 9s ease-in-out infinite"')}</g>`;
+  }
   const [x, y, s] = CUT[kind].castle, w = r1(366 * s), h = r1(371 * s), t = `<image href="${art('castle-sky.webp')}" x="${r1(x - w / 2)}" y="${r1(y - h)}" width="${w}" height="${h}"/>`;
   const lamp = (q, v, k) => `<circle cx="${r1(x + (q - 183) * s)}" cy="${r1(y + (v - 371) * s)}" r="${r1(15 * s)}" fill="url(#cw)" opacity=".7" style="animation:cg 5s ease-in-out -${k}s infinite"/>`;
   return `<ellipse cx="${x}" cy="${r1(y - h * 0.5)}" rx="${r1(w * 0.62)}" ry="${r1(h * 0.62)}" fill="url(#ch)" style="animation:cg 9s ease-in-out infinite"/><g style="animation:cf 11s ease-in-out infinite">${t}${lamp(180, 322, 0)}${lamp(154, 257, 1.7)}${lamp(206, 257, 3.1)}</g>`;
@@ -41,11 +47,18 @@ export function castle(kind) {
 const CASTLE_DEFS = '<radialGradient id="ch"><stop offset="0" stop-color="#e9d6e6" stop-opacity=".3"/><stop offset=".55" stop-color="#d8b4c8" stop-opacity=".13"/><stop offset="1" stop-color="#d8b4c8" stop-opacity="0"/></radialGradient><radialGradient id="cw"><stop offset="0" stop-color="#ffe2a0"/><stop offset=".4" stop-color="#ffc060" stop-opacity=".6"/><stop offset="1" stop-color="#ffb040" stop-opacity="0"/></radialGradient>';
 const CASTLE_MOVES = '@keyframes cg{0%,100%{opacity:.8}50%{opacity:1}}@keyframes cf{0%,100%{transform:none}50%{transform:translateY(-6px)}}';
 
+const castleDefs = () => { if (!byDay('castle-day.webp')) return CASTLE_DEFS; const [c, o] = DAY().sky[NOW.phase]; return `<radialGradient id="ch"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset=".5" stop-color="${c}" stop-opacity="${r3(o * 0.55)}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`; };
+const castleMoves = () => (byDay('castle-day.webp') ? CASTLE_MOVES.replace('opacity:.8}50%', 'opacity:.5}50%') : CASTLE_MOVES);
+
 // smoke and clouds are blurred anyway: a tighter packed copy looks the same
 const soft = (d) => ['smoke', 'smokel', 'clouds'].reduce((s, n) => s.replace(new RegExp(`(<image id="i-${n}"[^>]*?href=")[^"]*`), (_, a) => a + art(`${n}-soft.webp`)), d);
 
-// The three pieces, or null if the picture is built in a way this can't cut.
-export function split(svg, { phone = false } = {}) {
+// The three pieces, or null if the picture is built in a way this can't cut. hour: the light the picture was drawn in.
+export function split(svg, { phone = false, hour = 'night' } = {}) {
+  NOW.phase = hour;
+  try { return cut(svg, phone, hour); } finally { NOW.phase = 'night'; } // the halls and the page behind the picture stay as they are
+}
+function cut(svg, phone, hour) {
   const kind = phone ? 'a' : 'wide', c = CUT[kind], m = svg.match(/^(<svg [^>]*viewBox="0 0 (\d+) ([\d.]+)"[^>]*>)<title[^>]*>[\s\S]*?<\/title><style>([\s\S]*?)<\/style><defs>([\s\S]*?)<\/defs>([\s\S]*)<\/svg>$/);
   if (!m || +m[2] !== c.w) return null;
   const [, , , H, style, defs, body] = m, parts = children(body), at = parts.findIndex((x) => x.startsWith('<svg') && x.includes(`${kind === 'a' ? '#i-a' : '#i-wide'}`));
@@ -68,13 +81,14 @@ export function split(svg, { phone = false } = {}) {
   let dA = swap(defs, `i-${pre}-off`, `${pre}-off-A.webp`, 0, 0, c.x, c.y); const win = dA.match(new RegExp(`<image id="i-${pre}-win"[^>]*width="(\\d+)"`)); // the lit windows of the top floors
   if (win && !phone) { const y = 250; dA = swap(dA, `i-${pre}-win`, `${pre}-win-A.webp`, 0, 0, win[1], c.y - y); }
   const B = high.filter((x) => !/^<g class="up"/.test(x)).map((x) => { if (layer(x) !== 'sky' || !isShip(x)) return x; const t = x.match(/^<g[^>]*>/)[0]; return t + children(x.slice(t.length, -4)).filter((q) => !isShip(q)).join('') + '</g>'; }), snow = B.findIndex((x) => layer(x) === 'near');
-  B.splice(snow, 0, castle(kind)); // in front of the town, behind the snow
+  B.splice(snow, 0, castle(kind, defs.includes('id="ov"'))); // in front of the town, behind the snow
   const dB = swap(defs, `i-${pre}-off`, `${pre}-off-B.webp`, c.x, 0, c.w - c.x, c.y);
-  const low = inner.filter((x) => !['moon', 'cloud', 'sky', 'air'].includes(layer(x)) && !x.includes('href="#i-sky"'));
+  const low = inner.filter( // by day a little of the bright sky shows over the roofs
+    (x) => !['moon', 'cloud', 'sky', 'air'].includes(layer(x)) && !(hour === 'night' && x.includes('href="#i-sky"')));
   const dC = swap(defs, `i-${pre}-off`, `${pre}-off-C.webp`, 0, c.y, c.w, inH - c.y);
   return {
     sky: out(0, 0, c.x, c.y, A, dA, moves),
-    castle: out(c.x, 0, c.w - c.x, c.y, B.join(''), dB + CASTLE_DEFS, CASTLE_MOVES),
+    castle: out(c.x, 0, c.w - c.x, c.y, B.join(''), dB + castleDefs(), castleMoves()),
     street: out(0, c.y, c.w, H - c.y, [...parts.slice(0, at), head + low.join('') + '</svg>', ...parts.slice(at + 1)].join(''), dC),
   };
 }
@@ -151,10 +165,10 @@ export function rooms(names = []) {
 // in each other make the arrow too small to see (their ups and downs cancel out). No spaces between the
 // pieces, or they fall apart. src(key) is the address of a picture.
 const TAGS = ['sub', 'sub', 'sub', 'sup', 'sup', 'sup', 'sub', 'sup', 'sub', 'sub', 'sup', 'sub', 'sub', 'sup'], SMALL = TAGS.map((t) => `<${t}>`).join(''), SMALL_END = [...TAGS].reverse().map((t) => `</${t}>`).join('');
-export function block({ src, page, home, houses = [], user, words = '' }) {
+export function block({ src, page, home, houses = [], user, words = '', sky = 'The night sky over Backlund, with a crimson moon.' }) {
   // widths round to 1/64 of a pixel, so neighbours differ a hair in height: the top row stands on its lower edge, and the hair is lost outside the picture
   const pic = (k, w, alt) => `<picture><source media="(max-width: 600px)" srcset="${src(k + '-phone')}"><img alt="${alt}" src="${src(k)}" width="${w}%" align="${/-(back|top|city)$|^(sky|castle)$/.test(k) ? 'absbottom' : 'top'}"></picture>`, a = (to, s) => (to ? `<a href="${to}">${s}</a>` : s), go = (id) => `#user-content-${id}`;
   const part = (id, s, open = '') => `<details name="backlund"${open}><summary></summary><div id="${id}"></div>${s}</details>`, repo = (i) => (houses[i] ? `https://github.com/${user}/${houses[i]}` : page);
   const [city, castle, pods] = ['the-city', 'sefirah-castle', 'the-cocoons'];
-  return `<div>\n${SMALL}${part(city, a(home, pic('sky', 100 - CORNER, 'The night sky over Backlund, with a crimson moon.')) + a(go(castle), pic('castle', CORNER, 'Sefirah Castle, far above the roofs. Click it to go there.')) + a(home, pic('street', 100, words)), ' open')}${part(castle, a(go(city), pic('hall-back', 26, 'Back to the city')) + a(go(pods), pic('hall-top', 74, '') + pic('hall-low', 100, 'Sefirah Castle: The Fool sits at the head of a long bronze table, smoke over his eyes, his card above him. Click ENTER to see the cocoons.')))}${part(pods, a(go(castle), pic('pods-back', 26, 'Back to the castle')) + pic('pods-top', 48, '') + a(go(city), pic('pods-city', 26, 'Back to the city')) + ROOMS.pods.cols.map(([k, w], i) => a(repo(i), pic(`pods-${k}`, w, houses[i] ? `A cocoon with the name ${houses[i]}` : 'An empty cocoon'))).join(''))}${SMALL_END}\n</div>`;
+  return `<div>\n${SMALL}${part(city, a(home, pic('sky', 100 - CORNER, sky)) + a(go(castle), pic('castle', CORNER, 'Sefirah Castle, far above the roofs. Click it to go there.')) + a(home, pic('street', 100, words)), ' open')}${part(castle, a(go(city), pic('hall-back', 26, 'Back to the city')) + a(go(pods), pic('hall-top', 74, '') + pic('hall-low', 100, 'Sefirah Castle: The Fool sits at the head of a long bronze table, smoke over his eyes, his card above him. Click ENTER to see the cocoons.')))}${part(pods, a(go(castle), pic('pods-back', 26, 'Back to the castle')) + pic('pods-top', 48, '') + a(go(city), pic('pods-city', 26, 'Back to the city')) + ROOMS.pods.cols.map(([k, w], i) => a(repo(i), pic(`pods-${k}`, w, houses[i] ? `A cocoon with the name ${houses[i]}` : 'An empty cocoon'))).join(''))}${SMALL_END}\n</div>`;
 }

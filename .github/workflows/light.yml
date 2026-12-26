@@ -1,0 +1,36 @@
+name: GitWorld light
+
+# Changes the light over the city on time: morning at 6, afternoon at 8, evening
+# at 5 and night at 7, India time. GitHub starts timed runs hours late, so the
+# city run before a change starts this one, and it waits for the right minute.
+# With no change in the next 4 hours it isn't started at all.
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: gitworld-light
+  cancel-in-progress: false
+
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 270
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Wait for the next light, then redraw the city
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          left=$(node gitworld/generate.mjs --until-next)
+          echo "The light changes in $left minutes."
+          if [ "$left" -gt 240 ]; then exit 0; fi
+          # 4 minutes early, because drawing and saving take a moment
+          sleep $(( (left - 4) * 60 ))
+          gh workflow run gitworld.yml --repo "$GITHUB_REPOSITORY" --ref main

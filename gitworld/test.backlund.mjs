@@ -83,6 +83,32 @@ for (const now of ['2026-12-24', '2026-06-10']) {
     bad(sum > 1.25e6, `${now}: the pieces weigh ${Math.round(sum / 1024)} KB`);
   }
 }
+// the same street in the light of each hour: another picture, no moon by day, the castle of that hour, nothing missing, and the night stays the night
+{
+  const { HOURS, SKY } = await import('./src/backlund.mjs'), heavy = /<filter|filter[:=]|mask="|mix-blend-mode|<pattern|<script|<foreignObject|https?:\/\/(?!www\.w3\.org)/, words = new Set();
+  for (const [now, busy] of [['2026-12-24', 1], ['2027-01-20', 0], ['2027-04-10', 1], ['2026-07-10', 0], ['2026-10-20', 1]]) {
+    const at = (q) => new Date(Date.parse(now + 'T12:00:00Z') - q * 864e5).toISOString().slice(0, 10);
+    const d = derive({ username: 'me', contributions: 90, followers: 12, joined: '2023-05-01T00:00:00Z', calendar: Array.from({ length: 200 }, (_, q) => ({ date: at(199 - q), count: q === 199 && !busy ? 0 : (q * 7) % 5 })), repos: NAMES.map((x, i) => ({ name: x, pushed_at: at(i) + 'T10:00:00Z', commit_days: [[at(i), 9]], stars: i, size_kb: 10 })), private_towers: [{ id: 'priv-secret', name: 'secret-name', pushed_at: at(0) + 'T10:00:00Z', commit_days: [[at(0), 3]] }] }, { todayISO: now });
+    for (const phone of [false, true]) {
+      const was = backlund(d, { phone }), seen = new Set();
+      for (const [phase, hour] of Object.entries(HOURS)) {
+        const svg = backlund(d, { phone, phase }), p = split(svg, { phone, hour }), say = `${now} ${phase}${phone ? ' (phone)' : ''}`; bad(!p, `${say}: the street can't be cut`); let sum = 0; words.add(backlundWords(d, phase)); bad(!SKY[phase], `no words for the sky at ${phase}`);
+        bad((phase === 'night') !== svg.includes('id="i-moon"'), `${say}: the moon`);
+        for (const [k, s] of Object.entries(p || {})) { sum += s.length; seen.add(s); try { checkSvg(k, s); } catch (e) { bad(true, e.message); } const t = s.replace(/base64,[A-Za-z0-9+/=]+/g, ''), ids = new Set([...t.matchAll(/ id="([\w-]+)"/g)].map((m) => m[1])), gone = [...t.matchAll(/(?:href="|url\()#([\w-]+)/g)].find((m) => !ids.has(m[1])); bad(gone, `${say} ${k}: ${gone?.[1]} is missing`); bad(heavy.test(t), `${say} ${k} is heavy`); bad(/NaN|undefined|Infinity|secret/.test(t), `${say} ${k}: a hole or a private name`); }
+        bad(sum > 1.5e6, `${say}: the pieces weigh ${Math.round(sum / 1024)} KB`); const castle = p?.castle.match(/animation:cf[^>]*><image href="([^"]{400})/)?.[1]; bad(!castle || seen.has(castle), `${say}: the castle of this hour`); seen.add(castle);
+      }
+      bad(seen.size !== 16, `${now}: two hours look the same`); bad(backlund(d, { phone }) !== was, `${now}: the night changed after a day was drawn`);
+    }
+  }
+  // stars, fireworks and the full moon walk wait for the night; the other guests come at any hour, as many as at night
+  const { draw } = await import('./src/backlund/city.mjs'), { NIGHT_ONLY } = await import('./src/backlund/choice.mjs'); bad(NIGHT_ONLY.size < 10, 'the night guests');
+  for (let q = 0; q < 365; q += 26) {
+    const now = new Date(Date.parse('2026-12-26T12:00:00Z') + q * 864e5).toISOString().slice(0, 10), at = (k) => new Date(Date.parse(now + 'T12:00:00Z') - k * 864e5).toISOString().slice(0, 10);
+    const d = derive({ username: 'me', contributions: 900, followers: 30, joined: '2023-05-01T00:00:00Z', calendar: Array.from({ length: 365 }, (_, k) => ({ date: at(364 - k), count: (k * 7) % 5 })), repos: NAMES.map((x, i) => ({ name: x, pushed_at: at(i % 2) + 'T10:00:00Z', commit_days: [[at(i), 9], [at(i + 1), 2]], stars: 2 * i, size_kb: 10 })), private_towers: [] }, { todayISO: now });
+    for (const phone of [false, true]) { const lists = ['night', 'morning', 'afternoon', 'evening'].map((phase) => draw(d, { phone, live: true, phase }).list); bad(lists.slice(1).some((l) => l.some((k) => NIGHT_ONLY.has(+k))), `${now}: a night guest by day`); bad(new Set(lists.map((l) => l.length)).size > 1, `${now}: fewer guests in one light (${lists.map((l) => l.length)})`); }
+  }
+  bad(words.size < 8, 'the words do not follow the hour'); bad(backlundWords(city([])) !== backlundWords(city([]), null), 'without an hour it is night');
+}
 for (const [k, s] of Object.entries(rooms())) checkSvg(k, s);
 // the page behind the picture: only public names, code that parses, and every picture it asks for is there
 {

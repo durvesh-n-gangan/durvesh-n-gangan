@@ -58,6 +58,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # to start light.yml
 
 concurrency:
   group: gitworld
@@ -106,3 +107,13 @@ jobs:
           # main may have moved while drawing (e.g. you edited the README); catch up, then push
           git pull --rebase -X theirs || true
           git push
+      # GitHub starts timed runs hours late. If the light over the city changes
+      # soon, light.yml waits for that minute and asks for the next redraw.
+      - name: Be on time for the next light
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          left=$(node gitworld/generate.mjs --until-next)
+          echo "The light changes in $left minutes."
+          if [ "$left" -le 240 ]; then gh workflow run light.yml --repo "$GITHUB_REPOSITORY" --ref main; fi

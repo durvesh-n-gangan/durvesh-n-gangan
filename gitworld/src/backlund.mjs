@@ -1,11 +1,12 @@
 // © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
-// Backlund: a moving night street, made in Blender, that follows your GitHub.
+// Backlund: a moving street, made in Blender, that follows your GitHub. It is morning,
+// afternoon, evening or night in it, like where you live.
 //
 // The engine and its ideas live in backlund/, the pictures in art/backlund/.
 // backlund-plan.mjs says who lives where. This file hands the engine only the
 // facts it may draw. Private repos are a number, never a name.
 import { draw } from './backlund/city.mjs';
-export { backlundPlan, backlundWords } from './backlund-plan.mjs';
+export { backlundPlan, backlundWords, SKY } from './backlund-plan.mjs';
 
 // The facts the street is drawn from: only these, so nothing else can slip into the picture.
 export function backlundFacts(data) {
@@ -20,6 +21,9 @@ export function backlundFacts(data) {
   };
 }
 
-export function backlund(data, { phone = false } = {}) {
-  return draw(backlundFacts(data), { phone, live: true }).svg;
+// The parts of the day (daynight.mjs) and the light the street has in them.
+export const HOURS = { dawn: 'morning', day: 'afternoon', dusk: 'evening', night: 'night' };
+
+export function backlund(data, { phone = false, phase = 'night' } = {}) {
+  return draw(backlundFacts(data), { phone, live: true, phase: HOURS[phase] || 'night' }).svg;
 }

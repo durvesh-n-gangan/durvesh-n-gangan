@@ -1,7 +1,9 @@
 // © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // Group 1: the street starts to move. Each idea is one function; "at" has the lists it may add to:
 // moon, sky (behind the town), far (on the far roofs), air (before the far town), walk (pavement), road, front, tun (behind the arches)
-import { r1, r3, esc, hash, rnd, clamp, moonAge, FIG, P, webp } from './kit.mjs';
+import { r1, r3, esc, hash, rnd, clamp, moonAge, FIG, P, NOW, webp, shadow } from './kit.mjs';
+// by day the sun takes the place of the moon: where its light stands in the sky, its colour, how strong (idea 2)
+const SUN = { morning: [110, 330, 620, '#ffd9a0', 0.55], afternoon: [1560, 40, 560, '#fff6de', 0.5], evening: [270, 330, 720, '#ff9a48', 0.6] };
 const W = 1800, POTS = [[0, 1], [2, 3], [4], [5, 6], [7, 8]], ROOF = [[258, 512], [640, 213], [938, 353], [1200, 506], [1480, 433]], WALK = 890, DRIVE = [952, 974];
 const lampX = (k) => P.wide.lamps[k].flame[0];
 const warm = (S) => S.def('warm', '<radialGradient id="warm"><stop offset="0" stop-color="#ffc67a" stop-opacity=".6"/><stop offset=".35" stop-color="#ff9d45" stop-opacity=".2"/><stop offset="1" stop-color="#ff8a30" stop-opacity="0"/></radialGradient>');
@@ -18,6 +20,9 @@ export const group1 = {
     S.pic('clouds', 3600, 440);
     at.cloud.push(S.go('<use href="#i-clouds"/><use href="#i-clouds" x="3600"/>', 0, -3600, 420, -(f.seed.slice(-2) * 11), -300));
     const [x0, y0, x1, y1] = P.moon, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, deep = f.streak >= 7;
+    if (NOW.phase !== 'night') { const [x, y, r, c, o] = SUN[NOW.phase], k = deep ? Math.min(1, o * 1.6) : o; S.def('sg', `<radialGradient id="sg"><stop offset="0" stop-color="${c}" stop-opacity="${r1(k * 10) / 10}"/><stop offset=".45" stop-color="${c}" stop-opacity="${r1(k * 4) / 10}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`); at.cloud.push(S.play(`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r1(r * 0.55)}" fill="url(#sg)"/>`, [[0, 'opacity:.6'], [50, 'opacity:1'], [100, 'opacity:.6']], 13, { ease: 'ease-in-out' }));
+      if (!f.on(0)) { const g = { morning: '#8d8a8c', afternoon: '#828d99', evening: '#54424e' }[NOW.phase]; S.def('ov', `<linearGradient id="ov" x2="0" y2="1"><stop offset="0" stop-color="${g}" stop-opacity=".8"/><stop offset=".55" stop-color="${g}" stop-opacity=".6"/><stop offset="1" stop-color="${g}" stop-opacity=".15"/></linearGradient>`); at.cloud.push('<rect x="-60" width="1920" height="440" fill="url(#ov)"/>'); } // no contribution yet today: it rains or snows hard, so the sky is grey
+      return; }
     S.def('mg', `<radialGradient id="mg"><stop offset=".3" stop-color="${deep ? '#ff2a14' : '#ff5a3c'}" stop-opacity="${deep ? 0.55 : 0.3}"/><stop offset="1" stop-color="#ff3a28" stop-opacity="0"/></radialGradient>`);
     if (deep) at.moon.push(`<circle cx="${cx}" cy="${cy}" r="101" fill="#c80d06" opacity=".38"/>`);
     at.cloud.push(S.play(`<circle cx="${cx}" cy="${cy}" r="${deep ? 270 : 215}" fill="url(#mg)"/>`, [[0, 'opacity:.35'], [50, 'opacity:1'], [100, 'opacity:.35']], 13, { ease: 'ease-in-out' }));
@@ -25,7 +30,7 @@ export const group1 = {
     at.glow.push(S.play(`<ellipse cx="841" cy="330" rx="860" ry="330" fill="url(#mr)"/>`, [[0, 'opacity:.1'], [50, `opacity:${deep ? 1 : 0.7}`], [100, 'opacity:.1']], 13, { ease: 'ease-in-out' }));
   },
   3: ({ f, S, at }) => { // airship with the best streak of the year
-    const a = FIG.airship, t = `<text x="${a.mid - 6}" y="50" font-size="27" text-anchor="middle" class="ship">${f.best} DAY${f.best === 1 ? '' : 'S'}</text>`;
+    const a = FIG.airship, t = `<text x="${a.mid - 6}" y="50" font-size="27" text-anchor="middle" class="ship"${NOW.phase === 'morning' || NOW.phase === 'afternoon' ? ' style="fill:#5a1614"' : ''}>${f.best} DAY${f.best === 1 ? '' : 'S'}</text>`;
     at.sky.push(`<g transform="translate(0 168)">${S.go(S.play(S.fig('airship', 0, 0, { s: 0.62, dur: 0, extra: t }), [[0, 'transform:translateY(-5px)'], [50, 'transform:translateY(5px)'], [100, 'transform:translateY(-5px)']], 9, { ease: 'ease-in-out' }), -160, W + 160, 150, -48, 1070)}</g>`);
   },
   4: ({ f, S, at }) => { // crows round the towers; one lands on the last pushed repo
@@ -43,7 +48,7 @@ export const group1 = {
   },
   6: ({ f, S, at, on }) => { // rain until the first contribution of the day (snow in winter, idea 43)
     if (f.on(0) || (f.winter && on.has(43))) return;
-    const r = rnd('rain' + f.seed), lines = (k, len, w, o) => { let p = ''; for (let i = 0; i < k; i++) { const x = r() * 640, y = r() * 480; p += `M${r1(x)} ${r1(y)}l${r1(-len * 0.12)} ${len}`; } return `<path d="${p}" stroke="#b9c6cf" stroke-width="${w}" stroke-opacity="${o}" fill="none"/>`; };
+    const r = rnd('rain' + f.seed), lines = (k, len, w, o) => { let p = ''; for (let i = 0; i < k; i++) { const x = r() * 640, y = r() * 480; p += `M${r1(x)} ${r1(y)}l${r1(-len * 0.12)} ${len}`; } return NOW.phase === 'night' ? `<path d="${p}" stroke="#b9c6cf" stroke-width="${w}" stroke-opacity="${o}" fill="none"/>` : `<path d="${p}" stroke="#f1f5f9" stroke-width="${r1(w * 1.25)}" stroke-opacity="${r1(o * 20) / 10 > 0.7 ? 0.7 : r1(o * 20) / 10}" fill="none"/>`; };
     S.style('rain', '@keyframes rain{to{transform:translate(-58px,480px)}}');
     [[70, 26, 1, 0.3, 0.75], [38, 44, 1.6, 0.34, 0.5]].forEach(([k, l, w, o, d], j) => { if (S.live) { at.front.push(S.fall('rf' + j, lines(k, l, w, o), 640, 480, -58, d)); return; } S.def('rn' + j, `<pattern id="rn${j}" width="640" height="480" patternUnits="userSpaceOnUse">${lines(k, l, w, o)}</pattern>`); at.front.push(`<rect x="-60" y="-480" width="${W + 160}" height="1580" fill="url(#rn${j})" style="animation:rain ${d}s linear infinite"/>`); });
     at.front.push(rings(S, r, 22, 925, 1088, 1));
@@ -79,6 +84,7 @@ export const group1 = {
       if (h.open) POTS[i].forEach((p, j) => { const [px, py] = P.wide.pots[p]; at.near.push(S.live ? S.fig('smokel', px, py + 2, { s: 0.5, dur: 3.6 + j, delay: -i - j, o: 0.5 }) : `<g style="filter:brightness(2.6) saturate(.35)">${S.fig('smoke', px, py + 2, { s: 0.5, dur: 3.6 + j, delay: -i - j, o: 0.5 })}</g>`); }); });
   },
   29: ({ f, S, at }) => { // the shape of tonight's real moon
+    if (NOW.phase !== 'night') return;
     const a = moonAge(f.today), [x0, y0, x1, y1] = P.moon, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, R = 102, k = Math.cos(2 * Math.PI * a), lit = (1 - k) / 2, grow = a < 0.5;
     if (!f.on(0)) at.moon.push(`<circle cx="${cx}" cy="${cy}" r="${R}" fill="#5b3a3c" opacity=".5"/>`);
     if (lit > 0.985) return; S.def('mb', `${S.live ? '' : '<filter id="mb"><feGaussianBlur stdDeviation="4"/></filter>'}<clipPath id="mc"><circle cx="${cx}" cy="${cy}" r="${R}"/></clipPath>`);
@@ -130,5 +136,5 @@ export const group1 = {
     train.reader = `<g clip-path="url(#rc)">${a(0, [[0, 'opacity:1'], [70, 'opacity:1'], [70.1, 'opacity:0'], [88, 'opacity:0'], [88.1, 'opacity:1'], [100, 'opacity:1']])}${a(1, [[0, 'opacity:0'], [70, 'opacity:0'], [70.1, 'opacity:1'], [88, 'opacity:1'], [88.1, 'opacity:0'], [100, 'opacity:0']])}</g>`;
   },
 };
-const shade = (S, x, y, w) => { S.def('sh', '<radialGradient id="sh"><stop offset="0" stop-opacity=".6"/><stop offset="1" stop-opacity="0"/></radialGradient>'); return `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${r1(3 + w * 0.05)}" fill="url(#sh)"/>`; };
+const shade = shadow;
 export const rings = (S, r, k, y0, y1, s) => { S.style('ring', '@keyframes ring{from{transform:scale(.1);opacity:.75}to{transform:scale(1);opacity:0}}'); let o = ''; for (let i = 0; i < k; i++) { const y = y0 + r() * (y1 - y0), q = (0.6 + (y - y0) / (y1 - y0)) * s; o += `<g transform="translate(${r1(20 + r() * 1760)} ${r1(y)})"><ellipse rx="${r1(19 * q)}" ry="${r1(5.5 * q)}" fill="none" stroke="#c3ccd2" stroke-width="1.4" style="animation:ring ${r1(0.9 + r() * 0.9)}s ease-out -${r1(r() * 2)}s infinite"/></g>`; } return o; };

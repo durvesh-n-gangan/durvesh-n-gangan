@@ -1,6 +1,6 @@
 // © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // Group 9: the private houses, neighbours and big buildings. Private repos stay unnamed: whatever they do is shown at a place that says nothing about which one it is.
-import { r1, r3, rnd, clamp, P, dayAgo, hash } from './kit.mjs';
+import { r1, r3, rnd, clamp, P, dayAgo, hash, shadow } from './kit.mjs';
 import { PX } from './group2.mjs';
 import { DOOR } from './group6.mjs';
 const W = 1800, Y = 887, C = 0.76, RIDGE = [[258, 512], [640, 213], [938, 353], [1200, 506], [1480, 433]];
@@ -11,7 +11,7 @@ const each = (f) => f.houses.map((h, i) => [i, h && f.own.find((q) => q.name ===
 const pairs = (l) => l.flatMap((a, k) => l.slice(k + 1).map((b) => [a, b])), same = (f, a, b, n) => Array.from({ length: n }, (_, k) => k).filter((k) => f.commits(a, k, k + 1) && f.commits(b, k, k + 1)).length;
 const clip = (S, s) => { S.def('nc', `<clipPath id="nc"><path d="${P.wide.near}"/></clipPath>`); return `<g clip-path="url(#nc)">${s}</g>`; };
 const EDGE = [...P.wide.near.matchAll(/L(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [+m[1], +m[2]]), roofAt = (x, d = 8) => { const l = EDGE.filter((q) => q[1] < 880), n = l.filter(([q]) => Math.abs(q - x) <= d); return n.length ? Math.max(...n.map((q) => q[1])) : l.sort((a, b) => Math.abs(a[0] - x) - Math.abs(b[0] - x))[0][1]; };
-const shade = (S, x, y, w) => { S.def('sh', '<radialGradient id="sh"><stop offset="0" stop-opacity=".6"/><stop offset="1" stop-opacity="0"/></radialGradient>'); return `<ellipse cx="${r1(x)}" cy="${y}" rx="${w}" ry="${r1(3 + w * 0.05)}" fill="url(#sh)"/>`; };
+const shade = shadow;
 const halo = (S, id, c, o = 0.8) => { S.def(id, `<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`); return `url(#${id})`; };
 const one = (k, o = {}) => ({ from: k, to: k + 1, ...o }), about = (s, x, y) => s.replace('style="', `style="transform-origin:${r1(x)}px ${r1(y)}px;`);
 const turnsOf = (S, list, T, delay = 0) => list.map(([a, b, svg], i) => S.play(svg, [[0, `opacity:${a ? 0 : 1}`], ...(a ? [[a, 'opacity:0'], [r3(a + 0.01), 'opacity:1']] : []), ...(b < 100 ? [[b, 'opacity:1'], [r3(b + 0.01), 'opacity:0'], [100, 'opacity:0']] : [[100, 'opacity:1']])], T, { delay, attr: i ? ' opacity="0"' : '' })).join('');

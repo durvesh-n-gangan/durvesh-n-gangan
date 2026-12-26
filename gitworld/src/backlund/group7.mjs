@@ -1,7 +1,7 @@
 // © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // Group 7: animals and plants. All of them are Blender figures; only eyes in the dark, light and breath are drawn.
 import { readFileSync } from 'node:fs';
-import { r1, r3, rnd, clamp, P, dayAgo, hash } from './kit.mjs';
+import { r1, r3, rnd, clamp, P, dayAgo, hash, shadow } from './kit.mjs';
 import { PX } from './group2.mjs';
 import { DOOR } from './group6.mjs';
 const W = 1800, Y = 887, M = 32.86, C = 0.76;
@@ -13,7 +13,7 @@ const door = (i) => (DOOR[i][0] + DOOR[i][1]) / 2;
 const houseOf = (f, test) => f.houses.findIndex((h) => { const r = repoOf(f, h); return r && test(r, h); });
 const quietest = (f) => { let k = -1, m = -1; f.houses.forEach((h, i) => { const r = repoOf(f, h); if (r && r.days_since_push > m) { m = r.days_since_push; k = i; } }); return [k, m]; };
 const quietPrivate = (f, data) => !data.private_days_unknown && f.priv.some((r) => !f.commits(r, 0, 30));
-const shade = (S, x, y, w) => { S.def('sh', '<radialGradient id="sh"><stop offset="0" stop-opacity=".6"/><stop offset="1" stop-opacity="0"/></radialGradient>'); return `<ellipse cx="${r1(x)}" cy="${y}" rx="${w}" ry="${r1(3 + w * 0.05)}" fill="url(#sh)"/>`; };
+const shade = shadow;
 const halo = (S, id, c, o = 0.8) => { S.def(id, `<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`); return `url(#${id})`; };
 const lamp = (S, x, y, r, o = 0.5) => `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r}" fill="${halo(S, 'gl' + Math.round(o * 10), '#ffb861', o)}"/>`;
 const HIDE = { attr: ' opacity="0"' };

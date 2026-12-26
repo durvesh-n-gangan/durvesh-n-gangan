@@ -1170,9 +1170,12 @@ for (const [d, want] of Object.entries(expect)) {
 }
 {
   // The time of day: the same city in four lights, for every season theme.
-  const { PHASES, phaseAt, hasSky, atPhase } = await import('./src/daynight.mjs'), { PHONE } = await import('./src/render.mjs'), bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
+  const { PHASES, phaseAt, untilNext, LEAD, hasSky, atPhase } = await import('./src/daynight.mjs'), { PHONE } = await import('./src/render.mjs'), bad = (cond, msg) => { if (cond) { fails++; console.error('FAIL ' + msg); } };
   for (const [m, want] of [[0, 'night'], [359, 'night'], [360, 'dawn'], [479, 'dawn'], [480, 'day'], [1019, 'day'], [1020, 'dusk'], [1139, 'dusk'], [1140, 'night'], [1439, 'night']]) bad(phaseAt(m) !== want, `the sky at minute ${m} should be ${want}, not ${phaseAt(m)}`);
   bad(phaseAt(1410, 45) !== 'night' || phaseAt(320, 45) !== 'dawn' || phaseAt(980, 45) !== 'dusk', 'looking ahead of the clock');
+  // light.yml sleeps until LEAD minutes before the next light, and the redraw it starts (looking 10 minutes ahead) must already see it
+  for (let m = 0; m < 1440; m++) { const left = untilNext(m), wake = m + left - LEAD; bad(left < LEAD || left > 660 + LEAD, `the next light at minute ${m} is ${left} minutes away`); bad(phaseAt(wake, 10) !== phaseAt(m + left), `woken at minute ${wake % 1440}, the redraw draws the old light`); bad(phaseAt(m + left - 1) === phaseAt(m + left), `nothing changes ${left} minutes after minute ${m}`); }
+  { const light = readFileSync(new URL('../.github/workflows/light.yml', import.meta.url), 'utf8'), run = readFileSync(new URL('../.github/workflows/gitworld.yml', import.meta.url), 'utf8'); bad(!light.includes(`(left - ${LEAD}) * 60`) || !light.includes('gh workflow run gitworld.yml'), 'light.yml wakes at another minute'); bad(!run.includes('gh workflow run light.yml') || !/actions: write/.test(run), 'the city run does not start light.yml'); bad(+light.match(/timeout-minutes: (\d+)/)?.[1] < 245, 'light.yml is stopped before it can wake'); }
   const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const d = cityFor({ today: '2026-12-23' }), at = (svg) => [...svg.matchAll(/<rect x="([\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="(16|28)" rx="3"/g)].map((m) => m.slice(1, 5).join()).join(' ');

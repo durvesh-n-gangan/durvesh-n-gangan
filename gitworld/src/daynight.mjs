@@ -15,6 +15,14 @@ export function phaseAt(minutes, ahead = 0) {
   return now;
 }
 
+// How many minutes until the next part of the day begins. One that begins
+// within the lead is as good as here, so the one after it counts.
+export const LEAD = 4;
+export function untilNext(minutes, lead = LEAD) {
+  const m = (minutes + lead) % 1440, next = STARTS.map(([h]) => h * 60).find((s) => s > m);
+  return (next ?? STARTS[0][0] * 60 + 1440) - m + lead;
+}
+
 const DAY_LEVELS = ['#ffd36b', '#ffb938', '#ff9b1f', '#f3722c'];
 const signs = (colors, bg, issue) => ['signs', { colors, bg, ...(issue ? { issue } : {}) }];
 

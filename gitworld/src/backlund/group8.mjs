@@ -1,6 +1,6 @@
 // © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // Group 8: the five shops. Things in the windows, at the doors and on the signs. Only words, light, soot and shadows are drawn.
-import { r1, r3, rnd, clamp, P, dayAgo, esc } from './kit.mjs';
+import { r1, r3, rnd, clamp, P, dayAgo, esc, shadow } from './kit.mjs';
 import { PX } from './group2.mjs';
 import { DOOR } from './group6.mjs';
 const W = 1800, Y = 887, C = 0.76;
@@ -13,7 +13,7 @@ const door = (i) => (DOOR[i][0] + DOOR[i][1]) / 2;
 const each = (f) => f.houses.map((h, i) => [i, repoOf(f, h), h]).filter((q) => q[1]);
 const most = (f, a, b) => { let k = -1, m = 0; for (const [i, r] of each(f)) { const c = f.commits(r, a, b); if (c > m) { m = c; k = i; } } return k; };
 const LANG = { JavaScript: '#f1e05a', TypeScript: '#5b9be0', Python: '#5a9ae8', HTML: '#e8704a', CSS: '#9a6fd0', Java: '#c08040', 'C++': '#f07aa0', Dart: '#35c4b8', 'Jupyter Notebook': '#e89050' };
-const shade = (S, x, y, w) => { S.def('sh', '<radialGradient id="sh"><stop offset="0" stop-opacity=".6"/><stop offset="1" stop-opacity="0"/></radialGradient>'); return `<ellipse cx="${r1(x)}" cy="${y}" rx="${w}" ry="${r1(3 + w * 0.05)}" fill="url(#sh)"/>`; };
+const shade = shadow;
 const halo = (S, id, c, o = 0.8) => { S.def(id, `<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`); return `url(#${id})`; };
 const HIDE = { attr: ' opacity="0"' }, one = (k, o = {}) => ({ from: k, to: k + 1, ...o });
 const turnsOf = (S, list, T, delay = 0) => list.map(([a, b, svg], i) => S.play(svg, [[0, `opacity:${a ? 0 : 1}`], ...(a ? [[a, 'opacity:0'], [r3(a + 0.01), 'opacity:1']] : []), ...(b < 100 ? [[b, 'opacity:1'], [r3(b + 0.01), 'opacity:0'], [100, 'opacity:0']] : [[100, 'opacity:1']])], T, { delay, attr: i ? ' opacity="0"' : '' })).join('');

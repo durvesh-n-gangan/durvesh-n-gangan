@@ -3,8 +3,10 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { hash, esc, r1 } from '../svg.mjs';
 export { hash, esc, r1 };
-const art = (f) => new URL(`../../art/backlund/${f}`, import.meta.url), cache = new Map();
-export const webp = (n) => cache.get(n) || cache.set(n, 'data:image/webp;base64,' + readFileSync(art(n + '.webp')).toString('base64')).get(n);
+// The hour of the drawing: night, morning, afternoon or evening. By day the same pictures come in another light, from day/<hour>/.
+export const NOW = { phase: 'night' };
+const art = (f) => { const u = NOW.phase !== 'night' && new URL(`../../art/backlund/${NOW.phase}/${f}`, import.meta.url); return u && existsSync(u) ? u : new URL(`../../art/backlund/${f}`, import.meta.url); }, cache = new Map();
+export const webp = (n) => { const k = NOW.phase + n; return cache.get(k) || cache.set(k, 'data:image/webp;base64,' + readFileSync(art(n + '.webp')).toString('base64')).get(k); };
 export const P = JSON.parse(readFileSync(art('places.json'), 'utf8')), FIG = JSON.parse(readFileSync(art('figs.json'), 'utf8'));
 export const rnd = (seed) => { let a = hash(String(seed)) >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), n = (x) => r1(x);
@@ -57,3 +59,6 @@ export class Sheet {
 const r3 = (x) => Math.round(x * 1000) / 1000;
 export { r3 };
 export const book = () => { const b = JSON.parse(readFileSync(new URL('./book.json', import.meta.url), 'utf8')), m = {}; for (const [k, v] of Object.entries(b)) if (/^\d/.test(k)) m[parseInt(k)] = v; return m; };
+// The soft shadow under everything that stands on the street. By day it is darker and falls away from the sun: [how far to the side, how much longer, how dark]
+const CAST = { morning: [0.42, 1.25, 0.8], afternoon: [-0.2, 1.08, 0.85], evening: [0.24, 1.2, 0.7] };
+export const shadow = (S, x, y, w) => { const c = CAST[NOW.phase]; S.def('sh', `<radialGradient id="sh"><stop offset="0" stop-opacity="${c ? c[2] : '.6'}"/>${c ? `<stop offset=".45" stop-opacity="${r1(c[2] * 6) / 10}"/>` : ''}<stop offset="1" stop-opacity="0"/></radialGradient>`); return c ? `<ellipse cx="${r1(x + w * c[0])}" cy="${y}" rx="${r1(w * c[1])}" ry="${r1(4 + w * 0.07)}" fill="url(#sh)"/>` : `<ellipse cx="${r1(x)}" cy="${y}" rx="${w}" ry="${r1(3 + w * 0.05)}" fill="url(#sh)"/>`; };

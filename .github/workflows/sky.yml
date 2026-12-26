@@ -1,16 +1,14 @@
 name: GitWorld sky
 
-# Asks for a redraw around sunrise, morning, sunset and nightfall in India, so
-# the sky over the city changes with the time of day. The hourly schedule in
-# gitworld.yml often skips hours when GitHub is busy; four fixed times a day
-# get through more often. They sit about half an hour early because timed runs
-# start late (the generator looks 45 minutes ahead).
+# Asks for a few more redraws a day: the hourly schedule in gitworld.yml often
+# skips hours when GitHub is busy, and four fixed times get through more often.
+# These runs start hours late, so light.yml looks after the exact minute.
 on:
   schedule:
-    - cron: "55 23 * * *" # 05:25 IST, for the dawn at 6
-    - cron: "55 1 * * *" # 07:25 IST, for the day at 8
-    - cron: "55 10 * * *" # 16:25 IST, for the evening at 5
-    - cron: "55 12 * * *" # 18:25 IST, for the night at 7
+    - cron: "55 23 * * *" # 05:25 IST
+    - cron: "55 1 * * *" # 07:25 IST
+    - cron: "55 10 * * *" # 16:25 IST
+    - cron: "55 12 * * *" # 18:25 IST
 
 permissions:
   actions: write

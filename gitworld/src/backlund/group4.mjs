@@ -1,12 +1,12 @@
 // © 2026 Durvesh Niranjan Gangan. All rights reserved. Please don't copy or recreate this: see LICENSE.
 // Group 4: road, trains and trams. Every vehicle, person and board is a Blender figure; only light, sparks, water and words are drawn.
-import { r1, r3, rnd, clamp, FIG, P, dayAgo, hash, esc } from './kit.mjs';
+import { r1, r3, rnd, clamp, FIG, P, dayAgo, hash, esc, shadow } from './kit.mjs';
 import { puff, PX } from './group2.mjs';
 const W = 1800, M = 39.18, KERB = 931, LANE = { R: 974, L: 952 };
 const recent = (d, today, k = 7) => d && Date.parse(today + 'T23:59:59Z') - Date.parse(d) < k * 864e5 && Date.parse(d) <= Date.parse(today + 'T23:59:59Z');
 const hourIST = (t) => (t ? new Date(Date.parse(t) + 5.5 * 36e5).getUTCHours() : -1);
 const weekend = (f) => Array.from({ length: 7 }, (_, k) => k).some((k) => f.on(k) && [0, 6].includes(new Date(dayAgo(f.today, k) + 'T12:00:00Z').getUTCDay()));
-const shade = (S, x, y, w) => { S.def('sh', '<radialGradient id="sh"><stop offset="0" stop-opacity=".6"/><stop offset="1" stop-opacity="0"/></radialGradient>'); return `<ellipse cx="${r1(x)}" cy="${y}" rx="${w}" ry="${r1(3 + w * 0.05)}" fill="url(#sh)"/>`; };
+const shade = shadow;
 const glow = (S, x, y, r, c = 'warm') => { if (c === 'warm') S.def('warm', '<radialGradient id="warm"><stop offset="0" stop-color="#ffc67a" stop-opacity=".6"/><stop offset=".35" stop-color="#ff9d45" stop-opacity=".2"/><stop offset="1" stop-color="#ff8a30" stop-opacity="0"/></radialGradient>'); else S.def(c, `<radialGradient id="${c}"><stop offset="0" stop-color="${{ gred: '#ff5a3c', ggrn: '#5cffa0', gblu: '#8fc4ff' }[c]}" stop-opacity=".9"/><stop offset="1" stop-color="${{ gred: '#ff2a14', ggrn: '#18c060', gblu: '#3c7dff' }[c]}" stop-opacity="0"/></radialGradient>`); return `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r}" fill="url(#${c})"/>`; };
 // a cart with its horses in front. front: how far the cart reaches forward, in metres; pairs: rows of horses
 export function rig(S, name, y, { front = 1.3, rows = 1, two = false, still = false, dark = 0, s = 1, on = '', dur = 0.4 } = {}) {

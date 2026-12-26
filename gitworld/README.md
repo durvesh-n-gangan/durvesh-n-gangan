@@ -23,7 +23,7 @@ Everything is one script: `generate.mjs` plus the files in `src/`. No packages t
 
 With `"daynight": true`, the live city changes with the clock in your `timezone`: dawn from 6:00, day from 8:00, dusk from 17:00 and night from 19:00. Only the light changes (sky, sun or moon, stars, walls, windows and signs); every building keeps its place. The five season themes have these lights: `winter-night`, `sakura-dusk`, `monsoon`, `autumn` and `pastel-day` (`src/daynight.mjs`, with their skies painted by `art/paint.py`). Festival themes and all the others always look the same.
 
-The picture on GitHub changes when the workflow redraws it, and GitHub often starts timed runs late, so the profile can be behind the real sky, sometimes by hours. `.github/workflows/sky.yml` asks for four extra redraws a day to keep that short (its times are for India). The city page doesn't have this delay: all four pictures are saved each time, and the page picks one by the clock.
+The picture on GitHub changes when the workflow redraws it, and GitHub starts timed runs hours late. So every redraw looks at the clock: if the light changes within 4 hours, it starts `.github/workflows/light.yml`, which waits for that minute and asks for the next redraw. `.github/workflows/sky.yml` asks for four extra redraws a day. The city page doesn't have this delay: all four pictures are saved each time, and the page picks one by the clock.
 
 Clicking the city on the profile opens `index.html` (served by GitHub Pages). Visitors can search and scroll through every theme there; it changes only their own view and resets when they leave.
 
@@ -58,7 +58,7 @@ Private repos, the yearly contributions, the streak and open issues can't be rea
 
 ## Backlund
 
-`backlund.svg` (and `backlund-phone.svg`) is the second city: a moving Victorian street at night under a crimson moon, inspired by Backlund from the novel *Lord of the Mysteries*. It is redrawn in the same run as the other city. `"front"` in `gitworld.config.json` chooses which of the two stands at the top of the profile: `"backlund"` or `"city"`.
+`backlund.svg` (and `backlund-phone.svg`) is the second city: a moving Victorian street, inspired by Backlund from the novel *Lord of the Mysteries*. With `"daynight": true` the picture on the profile stands in the light of the morning, the afternoon, the evening or the night, at the same hours as the other city; `backlund.svg` itself and the street you can click are always at night under a crimson moon. Everything means the same in every light. It is redrawn in the same run as the other city. `"front"` in `gitworld.config.json` chooses which of the two stands at the top of the profile: `"backlund"` or `"city"`.
 
 | In the picture | What it means |
 | --- | --- |
@@ -73,11 +73,11 @@ Private repos, the yearly contributions, the streak and open issues can't be rea
 | Chimney smoke | Coding days this week |
 | Rain (heavy snow in winter) | No contribution yet today; in winter light snow stays after it |
 | Fog | Days without coding |
-| The guests of the night | Three on a computer, one on a phone. They take turns by date, and each needs a reason in your activity |
+| The guests | Three on a computer, one on a phone. They take turns by date, and each needs a reason in your activity |
 
 The buildings, the factories, the cathedral and the town behind are scenery, and a house's size has no meaning. Private repos and forks have no shop and are never named. The five newest public repos have the shops, in the order they were made: the oldest on the left, the newest on the right. A new repo comes in on the right, everyone moves one house to the left, and the oldest leaves the street. Its hanging sign and its cocoon move with it (`src/backlund-plan.mjs`).
 
-**How it stays light.** The street and everything in it was made in Blender; the hourly run only puts the finished pictures (`art/backlund/`) together. Every shop, lamp and window is a small picture of its own light, so nothing is blurred, masked or recoloured while it plays. A guest that would bring such an effect, or that fails, is left out and the next one gets the place. `src/backlund.mjs` hands the engine only the facts it may draw, `src/backlund/choice.mjs` lists the ideas that are big enough to see at the size GitHub shows, and `test.backlund.mjs` checks all this over a whole year.
+**How it stays light.** The street and everything in it was made in Blender; the hourly run only puts the finished pictures (`art/backlund/`, and `morning/`, `afternoon/` and `evening/` in it) together. Every shop, lamp and window is a small picture of its own light, so nothing is blurred, masked or recoloured while it plays. A guest that would bring such an effect, or that fails, is left out and the next one gets the place. `src/backlund.mjs` hands the engine only the facts it may draw, `src/backlund/choice.mjs` lists the ideas that are big enough to see at the size GitHub shows, and `test.backlund.mjs` checks all this over a whole year.
 
 **The street you can click.** The picture on the profile can't react to clicks (GitHub shows it as an image), so it links to `backlund/` on GitHub Pages: the same drawing, with shops to enter, lamps to ask and a list of things to do (a shorter list on phones). `src/backlund-page.mjs` writes `backlund/index.html` and `backlund/files/` with every redraw; `app.js`, `page.css` and `art/` only change by hand. With `"front": "city"` the picture and the link go back to the old city together.
 
