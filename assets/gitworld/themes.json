@@ -9,7 +9,7 @@
   "front": "backlund",
   "sky": {
     "theme": "winter-night",
-    "now": "night",
+    "now": "day",
     "timezone": "Asia/Kolkata",
     "lights": {
       "dawn": {
@@ -48,8 +48,8 @@
     },
     {
       "name": "winter-night",
-      "label": "Winter night",
-      "mode": "dark"
+      "label": "Winter day",
+      "mode": "light"
     },
     {
       "name": "diwali",
@@ -203,10 +203,10 @@
     }
   ],
   "state": {
-    "contributions": 468,
-    "streak": 4,
-    "lamps": 4,
-    "awake": false,
+    "contributions": 469,
+    "streak": 5,
+    "lamps": 5,
+    "awake": true,
     "named": [
       "AIFlow",
       "AWS_Route53_Clone",
