@@ -67,6 +67,7 @@ function cut(svg, phone, hour) {
   if (!inner.some((x) => layer(x) === 'near') || !inner.some((x) => x.includes(`#i-${pre}-off`))) return null;
   const swap = (s, n, file, x, y, w, h) => s.replace(new RegExp(`<image id="${n}"[^>]*>`), `<image id="${n}" href="${art(file)}" x="${x}" y="${y}" width="${w}" height="${h}"/>`);
   const out = (x, y, w, h, body, d, more = '') => lean(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${r1(h)}" width="${w}" height="${r1(h)}" preserveAspectRatio="none"><style>${style.replace('@media', more + '@media')}</style><defs>${soft(d)}</defs>${body}</svg>`);
+  const v = hour === 'night' ? 0 : 4; // by day the pictures of the houses overlap a little, or the bright sky would shine through at the cut
   const inH = +head.match(/height="([\d.]+)"/)[1];
   // the sky: everything above the cut. The airship fades into the light of the castle before the edge
   const high = inner.filter((x) => !['walk', 'road'].includes(layer(x)) && !/^<g class="names"|^<use href="#i-\w+-posts"|^<circle class="f /.test(x)).map((x) => {
@@ -78,14 +79,14 @@ function cut(svg, phone, hour) {
   const ship = (x) => { const [, ox, z] = x.match(/translate\(([\d.-]+) [\d.-]+\) scale\(([\d.]+)\)/).map(Number), k = phone ? 0.6 : 1, to = c.x - 125 * k, from = to - 130 * k;
     return x.replace(/(<g class="go"[^>]*style="--a:([\d.-]+)px;--b:([\d.-]+)px;animation:go )([\d.]+s linear )(-?[\d.]+s infinite)"(?=(?:(?!<g class="go")[\s\S])*?(?:class="ship"|#i-airship))/, (_, a, p, q, d, e) => { const at = (v) => r1(((v - ox) / z - p) / (q - p) * 100); moves += p < q ? `@keyframes fade{0%,${at(from)}%{opacity:1}${at(to)}%,100%{opacity:0}}` : `@keyframes fade{0%,${at(to)}%{opacity:0}${at(from)}%,100%{opacity:1}}`; return `${a}${d}${e},fade ${d}${e}"`; }); };
   let moves = ''; const A = high.map((x) => (layer(x) === 'sky' && isShip(x) ? ship(x) : x)).join('');
-  let dA = swap(defs, `i-${pre}-off`, `${pre}-off-A.webp`, 0, 0, c.x, c.y); const win = dA.match(new RegExp(`<image id="i-${pre}-win"[^>]*width="(\\d+)"`)); // the lit windows of the top floors
+  let dA = swap(defs, `i-${pre}-off`, `${pre}-off-A.webp`, 0, 0, c.x + v, c.y + v); const win = dA.match(new RegExp(`<image id="i-${pre}-win"[^>]*width="(\\d+)"`)); // the lit windows of the top floors
   if (win && !phone) { const y = 250; dA = swap(dA, `i-${pre}-win`, `${pre}-win-A.webp`, 0, 0, win[1], c.y - y); }
   const B = high.filter((x) => !/^<g class="up"/.test(x)).map((x) => { if (layer(x) !== 'sky' || !isShip(x)) return x; const t = x.match(/^<g[^>]*>/)[0]; return t + children(x.slice(t.length, -4)).filter((q) => !isShip(q)).join('') + '</g>'; }), snow = B.findIndex((x) => layer(x) === 'near');
   B.splice(snow, 0, castle(kind, defs.includes('id="ov"'))); // in front of the town, behind the snow
-  const dB = swap(defs, `i-${pre}-off`, `${pre}-off-B.webp`, c.x, 0, c.w - c.x, c.y);
+  const dB = swap(defs, `i-${pre}-off`, `${pre}-off-B.webp`, c.x - v, 0, c.w - c.x + v, c.y + v);
   const low = inner.filter( // by day a little of the bright sky shows over the roofs
     (x) => !['moon', 'cloud', 'sky', 'air'].includes(layer(x)) && !(hour === 'night' && x.includes('href="#i-sky"')));
-  const dC = swap(defs, `i-${pre}-off`, `${pre}-off-C.webp`, 0, c.y, c.w, inH - c.y);
+  const dC = swap(defs, `i-${pre}-off`, `${pre}-off-C.webp`, 0, c.y - v, c.w, inH - c.y + v);
   return {
     sky: out(0, 0, c.x, c.y, A, dA, moves),
     castle: out(c.x, 0, c.w - c.x, c.y, B.join(''), dB + castleDefs(), castleMoves()),
