@@ -9,7 +9,7 @@
   "front": "backlund",
   "sky": {
     "theme": "winter-night",
-    "now": "night",
+    "now": "dawn",
     "timezone": "Asia/Kolkata",
     "lights": {
       "dawn": {
@@ -48,7 +48,7 @@
     },
     {
       "name": "winter-night",
-      "label": "Winter night",
+      "label": "Winter dawn",
       "mode": "dark"
     },
     {
@@ -204,8 +204,8 @@
   ],
   "state": {
     "contributions": 494,
-    "streak": 6,
-    "lamps": 5,
+    "streak": 0,
+    "lamps": 4,
     "awake": false,
     "named": [
       "AIFlow",
