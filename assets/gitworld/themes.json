@@ -9,7 +9,7 @@
   "front": "backlund",
   "sky": {
     "theme": "winter-night",
-    "now": "dawn",
+    "now": "day",
     "timezone": "Asia/Kolkata",
     "lights": {
       "dawn": {
@@ -48,8 +48,8 @@
     },
     {
       "name": "winter-night",
-      "label": "Winter dawn",
-      "mode": "dark"
+      "label": "Winter day",
+      "mode": "light"
     },
     {
       "name": "diwali",
