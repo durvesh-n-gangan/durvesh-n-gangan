@@ -1,35 +1,12 @@
 {
   "user": "durvesh-n-gangan",
-  "date": "2026-12-30",
+  "date": "2026-12-31",
   "live": {
-    "dark": "winter-night",
-    "light": "winter-night",
-    "reason": "season: winter-night"
+    "dark": "new-year",
+    "light": "new-year",
+    "reason": "festival: new-year"
   },
   "front": "backlund",
-  "sky": {
-    "theme": "winter-night",
-    "now": "night",
-    "timezone": "Asia/Kolkata",
-    "lights": {
-      "dawn": {
-        "label": "Winter dawn",
-        "mode": "dark"
-      },
-      "day": {
-        "label": "Winter day",
-        "mode": "light"
-      },
-      "dusk": {
-        "label": "Winter evening",
-        "mode": "dark"
-      },
-      "night": {
-        "label": "Winter night",
-        "mode": "dark"
-      }
-    }
-  },
   "themes": [
     {
       "name": "classic-blue",
@@ -224,7 +201,7 @@
     "prs": 0
   },
   "preview": {
-    "date": "2026-12-30",
-    "theme": "winter-night"
+    "date": "2026-12-31",
+    "theme": "new-year"
   }
 }

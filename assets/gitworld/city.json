@@ -1,7 +1,7 @@
 {
  "height": 340,
  "user": "durvesh-n-gangan",
- "date": "2026-12-30",
+ "date": "2026-12-31",
  "contributions": 494,
  "week": 50,
  "street": {
@@ -414,7 +414,7 @@
  "film": {
   "year": 2026,
   "from": "2026-01-01",
-  "to": "2026-12-30",
+  "to": "2026-12-31",
   "total": 494,
   "active": 39,
   "first": "2026-07-27",
@@ -707,8 +707,8 @@
    },
    {
     "month": "2026-12",
-    "file": "themes/sky/night.svg",
-    "phone": "themes/sky/phone/night.svg",
+    "file": "themes/winter-night.svg",
+    "phone": "themes/phone/winter-night.svg",
     "count": 272,
     "total": 494,
     "buildings": 14,
