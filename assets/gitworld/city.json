@@ -3,15 +3,15 @@
  "user": "durvesh-n-gangan",
  "date": "2027-01-01",
  "contributions": 500,
- "week": 42,
+ "week": 31,
  "street": {
   "lamps": [
    4,
-   4,
    0,
    0,
    0,
-   3
+   3,
+   0
   ],
   "cars": 0,
   "train": 1,
