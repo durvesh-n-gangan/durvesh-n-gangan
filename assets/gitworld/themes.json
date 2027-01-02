@@ -181,8 +181,8 @@
   ],
   "state": {
     "contributions": 500,
-    "streak": 1,
-    "lamps": 2,
+    "streak": 0,
+    "lamps": 1,
     "awake": false,
     "named": [
       "AIFlow",

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 203 900 48" width="900" height="48" role="img" aria-label="The street below durvesh-n-gangan&#39;s GitWorld: 0 contributions today."><title>The street below durvesh-n-gangan&#39;s GitWorld: 0 contributions today.</title><style>
+@media (prefers-reduced-motion:reduce){*{animation-play-state:paused!important}[style*="neon"]{animation:none!important}}
+#still:target *{animation-play-state:paused!important}
+#still:target [style*="neon"]{animation:none!important}
+.fb{transform-box:fill-box;transform-origin:center}
+.tw{animation:tw 3s ease-in-out infinite}
+@keyframes carL{from{transform:translateX(-80px)}to{transform:translateX(980px)}}
+@keyframes carR{from{transform:translateX(980px)}to{transform:translateX(-80px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style><clipPath id="frame"><path d="M0 203H900V239A12 12 0 0 1 888 251H12A12 12 0 0 1 0 239Z"/></clipPath><g clip-path="url(#frame)"><rect x="0" y="210" width="900" height="17.7" fill="#1a2448"/><rect x="0" y="226.7" width="900" height="17.7" fill="#141c3a"/><rect x="0" y="243.3" width="900" height="17.7" fill="#0f152c"/><g class="kerb"><rect x="0" y="220.2" width="900" height="1" fill="#ffffff" opacity="0.2"/><rect x="0" y="221.2" width="900" height="1.4" fill="#000000" opacity="0.3"/><rect x="0" y="222.6" width="900" height="1.6" fill="#000000" opacity="0.1"/><path d="M14 214.5v5.6M42 214.5v5.6M70 214.5v5.6M98 214.5v5.6M126 214.5v5.6M154 214.5v5.6M182 214.5v5.6M210 214.5v5.6M238 214.5v5.6M266 214.5v5.6M294 214.5v5.6M322 214.5v5.6M350 214.5v5.6M378 214.5v5.6M406 214.5v5.6M434 214.5v5.6M462 214.5v5.6M490 214.5v5.6M518 214.5v5.6M546 214.5v5.6M574 214.5v5.6M602 214.5v5.6M630 214.5v5.6M658 214.5v5.6M686 214.5v5.6M714 214.5v5.6M742 214.5v5.6M770 214.5v5.6M798 214.5v5.6M826 214.5v5.6M854 214.5v5.6M882 214.5v5.6M0 214.5h900" stroke="#ffffff" stroke-width="0.5" opacity="0.1"/></g><g class="flowers" data-flowers="0" data-days="2"><rect x="8" y="211.8" width="884" height="2" rx="1" fill="#231f27" opacity="0.9"/></g><path d="M0 236h900" stroke="#ffe08a" stroke-width="1.5" stroke-dasharray="14 12" opacity="0.4"/></g></svg>
